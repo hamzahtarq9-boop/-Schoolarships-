@@ -2,7 +2,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { invalidateByTag } = require("@vercel/functions");
-const { load, update, stats } = require("../lib/store");
+const { load, update } = require("../lib/store");
 const seed = require("../lib/seed");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
@@ -253,12 +253,6 @@ module.exports = async (req, res) => {
 
     switch (parts[0]) {
       case "health":
-        if (parts[1] === "storage") {
-          // Temporary write check: one small read-modify-write, reports conflicts seen.
-          const before = stats.conflicts;
-          const d = await update("health", () => ({ n: 0 }), (d) => { d.n++; d.at = new Date().toISOString(); return d; });
-          return send(res, 200, { ok: true, n: d.n, conflicts: stats.conflicts - before }, NO_STORE);
-        }
         return send(res, 200, { status: "UP" }, NO_STORE);
 
       case "scholarships":
