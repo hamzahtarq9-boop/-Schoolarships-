@@ -73,6 +73,17 @@ function codeEmail(name, code) {
   };
 }
 
+function resetEmail(name, code) {
+  return {
+    subject: `رمز إعادة تعيين كلمة المرور: ${code}`,
+    html: layout(`<p>أهلاً ${esc(name)} 👋</p>
+<p>وصلنا طلب لإعادة تعيين كلمة المرور لحسابك على موقع Tawjihi Channel. هذا هو الرمز:</p>
+<p style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#0A1F44;text-align:center;background:#f7f1de;border-radius:12px;padding:14px 0;direction:ltr">${code}</p>
+<p style="color:#7a8698;font-size:13px">الرمز صالح لمدة 15 دقيقة. إذا لم تطلب ذلك، تجاهل هذه الرسالة وكلمة مرورك ستبقى كما هي.</p>`),
+    text: `رمز إعادة تعيين كلمة المرور على Tawjihi Channel: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
+  };
+}
+
 const COVERAGE = { "Fully Funded": "ممولة بالكامل", "Partially Funded": "ممولة جزئياً", "Tuition Only": "رسوم دراسية فقط" };
 const DEGREES = { Bachelor: "بكالوريوس", Master: "ماجستير", PhD: "دكتوراه", Any: "جميع المراحل" };
 
@@ -143,4 +154,4 @@ async function sendMany(messages) {
 const unsubSig = (id, secret) => crypto.createHmac("sha256", secret).update("unsub:" + id).digest("hex").slice(0, 32);
 const unsubUrl = (id, secret) => `${SITE_URL}/api/users/unsubscribe?u=${id}&t=${unsubSig(id, secret)}`;
 
-module.exports = { enabled, sendOne, sendMany, codeEmail, scholarshipEmail, receiptEmail, unsubSig, unsubUrl, layout };
+module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, receiptEmail, unsubSig, unsubUrl, layout };

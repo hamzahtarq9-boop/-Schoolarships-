@@ -592,6 +592,18 @@ tr:last-child td { border-bottom: 0; }
 .share-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .share-btn svg { width: 16px; height: 16px; }
 .share-btn.wa { background: #25d366; } .share-btn.tg { background: #229ed9; }
-.share-btn.cp { background: var(--brand-ink, #0A1F44); color: #F3E3B0; }
+.share-btn.cp { background: #0A1F44; color: #F3E3B0; }
 .news-item h3 a { color: inherit; } .news-item h3 a:hover { color: var(--blue); }
 .news-title { font-size: 1.6rem; margin: 8px 0 10px; }
+
+/* Sign-in extras: Google button, forgot link, level picker */
+.g-slot { display: grid; gap: 14px; justify-items: center; }
+.g-btn { min-height: 44px; display: flex; justify-content: center; width: 100%; }
+.or-line { display: flex; align-items: center; gap: 12px; width: 100%; color: var(--muted); font-size: .85rem; }
+.or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.forgot { text-align: start; margin-top: -6px; }
+.deg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.deg-opt { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 10px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; transition: border-color .2s, background .2s, transform .15s; }
+.deg-opt span { font-size: 1.3rem; }
+.deg-opt:hover { transform: translateY(-2px); }
+.deg-opt.on { border-color: var(--brand-gold, #D4AF37); background: rgba(212,175,55,.14); box-shadow: 0 0 0 3px rgba(212,175,55,.18); }

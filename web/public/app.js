@@ -870,6 +870,125 @@
     const i = b.previousElementSibling; i.type = i.type === "password" ? "text" : "password";
   });
   const afterLogin = () => { const h = sessionStorage.getItem("afterLogin"); sessionStorage.removeItem("afterLogin"); go(h && !/login|register/.test(h) ? h : "/account"); };
+  // Every successful sign-in ends here: new students first pick the levels they care about.
+  function finishAuth(r, msg) {
+    setUser(r.user, r.token);
+    if (msg) toast(msg);
+    if (!r.user.degrees) return DegreesPick(afterLogin);
+    afterLogin();
+  }
+
+  // ---- Levels the student wants (used for email alerts) ----
+  const LEVEL_OPTS = [["Bachelor", "🎓", "بكالوريوس"], ["Master", "📘", "ماجستير"], ["PhD", "🔬", "دكتوراه"], ["all", "✨", "الكل"]];
+  const degreeChips = (sel) => `<div class="deg-grid">${LEVEL_OPTS.map(([k, i, t]) =>
+    `<button type="button" class="deg-opt ${sel.includes(k) || (k !== "all" && sel.includes("all")) ? "on" : ""}" data-deg="${k}"><span>${i}</span>${t}</button>`).join("")}</div>`;
+  function wireDegrees(root) {
+    const opts = [...root.querySelectorAll("[data-deg]")];
+    opts.forEach((b) => (b.onclick = () => {
+      const k = b.dataset.deg, all = opts.find((x) => x.dataset.deg === "all");
+      if (k === "all") { const on = !b.classList.contains("on"); opts.forEach((x) => x.classList.toggle("on", on)); return; }
+      b.classList.toggle("on");
+      all.classList.toggle("on", opts.filter((x) => x !== all).every((x) => x.classList.contains("on")));
+    }));
+    return () => { const on = opts.filter((x) => x.classList.contains("on")).map((x) => x.dataset.deg); return on.includes("all") ? ["all"] : on; };
+  }
+  function DegreesPick(done) {
+    app.innerHTML = `
+      <div class="container auth-wrap">
+        <form class="auth-card form" id="degForm">
+          <div class="head"><img src="/logo.png" alt=""><h2>شو المنح اللي بتهمك؟ 🎯</h2><p class="muted">اختار المرحلة (أو أكثر)، وبنبعتلك تنبيهات بالمنح المناسبة إلك بس</p></div>
+          ${degreeChips(user && user.degrees ? user.degrees : [])}
+          <button class="btn btn-primary">حفظ ومتابعة</button>
+          <div class="switch"><button type="button" class="link-btn" id="degSkip">تخطي الآن</button> · بتقدر تغيّرها من صفحة حسابك</div>
+        </form>
+      </div>`;
+    const read = wireDegrees($("#degForm"));
+    $("#degSkip").onclick = done;
+    $("#degForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const degrees = read();
+      if (!degrees.length) return toast("اختار مرحلة وحدة على الأقل");
+      try { setUser(await api("/users/me", { method: "PUT", user: true, body: JSON.stringify({ degrees }) })); toast("تم الحفظ ✓"); done(); }
+      catch { toast("تعذّر الحفظ، حاول مجدداً"); }
+    };
+  }
+
+  // ---- Google sign-in (shown only when the site has a Google client ID) ----
+  let authCfg;
+  const loadAuthCfg = () => (authCfg ||= api("/users/config").catch(() => ({})));
+  const googleSlot = () => `<div class="g-slot" hidden><div class="g-btn"></div><div class="or-line"><span>أو</span></div></div>`;
+  async function mountGoogle(text) {
+    const slot = $(".g-slot"); if (!slot) return;
+    const cfg = await loadAuthCfg();
+    if (!cfg.googleClientId) return;
+    if (!window.google || !google.accounts) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }).catch(() => null);
+    if (!window.google || !google.accounts || !document.body.contains(slot)) return;
+    google.accounts.id.initialize({
+      client_id: cfg.googleClientId, ux_mode: "popup",
+      callback: async ({ credential }) => {
+        try {
+          const r = await api("/users/google", { method: "POST", body: JSON.stringify({ credential }) });
+          if (r && r.needVerify) return Verify(r.email);
+          finishAuth(r, "أهلاً " + r.user.name + " 👋");
+        } catch (err) { toast(err.status === 502 ? "تعذّر إرسال رمز التحقق، حاول لاحقاً" : "تعذّر الدخول عبر Google، حاول مجدداً"); }
+      },
+    });
+    const w = Math.min(380, slot.clientWidth || 320);
+    google.accounts.id.renderButton(slot.querySelector(".g-btn"), { theme: document.documentElement.dataset.theme === "dark" ? "filled_black" : "outline", size: "large", shape: "pill", text: text, locale: "ar", width: w });
+    slot.hidden = false;
+  }
+
+  // ---- Forgot password: code by email, then a new password ----
+  function Forgot(prefill) {
+    app.innerHTML = `
+      <div class="container auth-wrap">
+        <form class="auth-card form" id="forgotForm">
+          <div class="head"><div style="font-size:2.6rem">🔑</div><h2>نسيت كلمة المرور؟</h2><p class="muted">اكتب بريدك وبنبعتلك رمز لإعادة تعيينها</p></div>
+          <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email" value="${esc(prefill || "")}"></div>
+          <button class="btn btn-primary">إرسال الرمز</button>
+          <div class="switch"><a href="/login">رجوع لتسجيل الدخول</a></div>
+        </form>
+      </div>`;
+    const f = $("#forgotForm"); f.email.focus();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector(".btn"); btn.disabled = true;
+      const email = f.email.value.trim().toLowerCase();
+      try { await api("/users/forgot", { method: "POST", body: JSON.stringify({ email }) }); Reset(email); }
+      catch (err) { toast(err.status === 502 ? "تعذّر إرسال الإيميل، حاول لاحقاً" : err.status === 400 ? "تأكد من البريد الإلكتروني" : "تعذّر الاتصال بالخادم"); btn.disabled = false; }
+    };
+  }
+  function Reset(email) {
+    app.innerHTML = `
+      <div class="container auth-wrap">
+        <form class="auth-card form" id="resetForm">
+          <div class="head"><div style="font-size:2.6rem">📧</div><h2>اكتب الرمز وكلمة المرور الجديدة</h2>
+            <p class="muted">إذا البريد مسجّل عندنا، بيوصلك رمز من 6 أرقام على<br><b dir="ltr">${esc(email)}</b></p></div>
+          <div><label>الرمز</label><input class="field code-input" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}" placeholder="••••••" dir="ltr"></div>
+          ${pwField("password", "كلمة المرور الجديدة (8 أحرف على الأقل)", "new-password")}
+          ${pwField("confirm", "تأكيد كلمة المرور", "new-password")}
+          <button class="btn btn-primary">حفظ كلمة المرور والدخول</button>
+          <div class="switch">ما وصلك الرمز؟ افحص الـ Spam، أو <button type="button" class="link-btn" id="againBtn">اطلب رمز جديد</button></div>
+        </form>
+      </div>`;
+    const f = $("#resetForm"); f.code.focus();
+    f.code.oninput = () => { f.code.value = f.code.value.replace(/\D/g, "").slice(0, 6); if (f.code.value.length === 6) f.password.focus(); };
+    $("#againBtn").onclick = () => Forgot(email);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      if (f.password.value !== f.confirm.value) return toast("كلمتا المرور غير متطابقتين");
+      const btn = f.querySelector(".btn"); btn.disabled = true;
+      try {
+        const r = await api("/users/reset", { method: "POST", body: JSON.stringify({ email, code: f.code.value, password: f.password.value }) });
+        finishAuth(r, "تم تغيير كلمة المرور ✓");
+      } catch (err) {
+        const left = err.data && err.data.left;
+        toast(err.status === 410 ? "انتهت صلاحية الرمز — اطلب رمز جديد" : err.status === 429 ? "محاولات كثيرة — اطلب رمز جديد"
+          : err.status === 400 ? "الرمز غير صحيح" + (left ? ` (باقي ${left} محاولات)` : "") : "تعذّر الاتصال بالخادم");
+        btn.disabled = false;
+      }
+    };
+  }
 
   function Login() {
     if (user) { go("/account", true); return; }
@@ -877,18 +996,22 @@
       <div class="container auth-wrap">
         <form class="auth-card form" id="loginForm">
           <div class="head"><img src="/logo.png" alt=""><h2>أهلاً بعودتك 👋</h2><p class="muted">سجّل دخولك لمتابعة منحك المحفوظة</p></div>
+          ${googleSlot()}
           <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email"></div>
           ${pwField("password", "كلمة المرور", "current-password")}
+          <div class="forgot"><button type="button" class="link-btn" id="forgotBtn">نسيت كلمة المرور؟</button></div>
           <button class="btn btn-primary">دخول</button>
           <div class="switch">ما عندك حساب؟ <a href="/register">أنشئ حساباً مجانياً</a></div>
         </form>
       </div>`;
+    mountGoogle("signin_with");
+    $("#forgotBtn").onclick = () => Forgot($("#loginForm").email.value.trim());
     $("#loginForm").onsubmit = async (e) => {
       e.preventDefault();
-      const btn = e.target.querySelector(".btn"); btn.disabled = true;
+      const btn = e.target.querySelector(".btn.btn-primary"); btn.disabled = true;
       try {
         const r = await api("/users/login", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
-        setUser(r.user, r.token); toast("أهلاً " + r.user.name + " 👋"); afterLogin();
+        finishAuth(r, "أهلاً " + r.user.name + " 👋");
       } catch (err) {
         if (err.status === 403 && err.data && err.data.needVerify) return Verify(err.data.email, true);
         toast(err.status === 401 ? "البريد أو كلمة المرور غير صحيحة" : "تعذّر الاتصال بالخادم");
@@ -904,6 +1027,7 @@
         <form class="auth-card form" id="regForm">
           <div class="head"><img src="/logo.png" alt=""><h2>أنشئ حسابك المجاني ✨</h2></div>
           <div class="perks"><span>❤️ احفظ المنح اللي بتهمك</span><span>⏳ تابع العدّاد التنازلي لكل منحة</span><span>⚡ تعبئة تلقائية لنموذج التواصل</span></div>
+          ${googleSlot()}
           <div><label>الاسم</label><input class="field" name="name" required maxlength="80" autocomplete="name"></div>
           <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email"></div>
           ${pwField("password", "كلمة المرور (8 أحرف على الأقل)", "new-password")}
@@ -913,14 +1037,15 @@
           <div class="switch">عندك حساب؟ <a href="/login">سجّل دخولك</a></div>
         </form>
       </div>`;
+    mountGoogle("signup_with");
     $("#regForm").onsubmit = async (e) => {
       e.preventDefault();
-      const btn = e.target.querySelector(".btn"); btn.disabled = true;
+      const btn = e.target.querySelector(".btn.btn-primary"); btn.disabled = true;
       try {
         const d = Object.fromEntries(new FormData(e.target)); d.notify = e.target.notify.checked;
         const r = await api("/users/register", { method: "POST", body: JSON.stringify(d) });
         if (r && r.needVerify) return Verify(r.email);
-        setUser(r.user, r.token); toast("تم إنشاء حسابك بنجاح 🎉"); afterLogin();
+        finishAuth(r, "تم إنشاء حسابك بنجاح 🎉");
       } catch (err) {
         toast(err.status === 409 ? "هذا البريد مسجّل مسبقاً — سجّل دخولك" : err.status === 400 ? "تأكد من البيانات (كلمة المرور 8 أحرف على الأقل)"
           : err.status === 429 ? "انتظر دقيقة قبل طلب رمز جديد" : err.status === 502 ? "تعذّر إرسال رمز التحقق، تأكد من البريد وحاول لاحقاً" : "تعذّر الاتصال بالخادم");
@@ -960,7 +1085,7 @@
       const btn = f.querySelector(".btn"); btn.disabled = true;
       try {
         const r = await api("/users/verify", { method: "POST", body: JSON.stringify({ email, code: f.code.value }) });
-        clearInterval(wait); setUser(r.user, r.token); toast("تم تفعيل حسابك 🎉"); afterLogin();
+        clearInterval(wait); finishAuth(r, "تم تفعيل حسابك 🎉");
       } catch (err) {
         const left = err.data && err.data.left;
         toast(err.status === 410 ? "انتهت صلاحية الرمز — اضغط أعد الإرسال" : err.status === 429 ? "محاولات كثيرة — اطلب رمزاً جديداً"
@@ -978,6 +1103,7 @@
       const [me, l] = await Promise.all([api("/users/me", { user: true }), loadScholarships()]);
       setUser(me); list = l;
     } catch (err) { if (err.status === 401) { toast("انتهت الجلسة، سجّل الدخول مجدداً"); go("/login"); return; } throw err; }
+    if (!user.degrees && !sessionStorage.getItem("degAsked")) { sessionStorage.setItem("degAsked", "1"); return DegreesPick(() => route()); }
     const tab = params.get("tab") || "saved";
     const f = favs();
     const saved = list.filter((s) => f.has(s.id)).sort((a, b) => (daysLeft(a.deadline) ?? 1e6) - (daysLeft(b.deadline) ?? 1e6));
@@ -993,13 +1119,14 @@
         <h2>الملف الشخصي</h2>
         <div><label>الاسم</label><input class="field" name="name" required maxlength="80" value="${esc(user.name)}"></div>
         <div><label>البريد الإلكتروني</label><input class="field" value="${esc(user.email)}" disabled></div>
+        <div><label>🎯 المنح اللي بتهمني</label>${degreeChips(user.degrees || ["all"])}</div>
         <label class="check"><input type="checkbox" name="notify" ${user.notify !== false ? "checked" : ""}> 📧 أرسلوا لي إيميل لما تنزل منحة جديدة</label>
         <button class="btn btn-primary">💾 حفظ</button>
       </form>`;
     if (tab === "password") body = `
       <form class="panel form" id="pwForm" style="max-width:520px">
-        <h2>تغيير كلمة المرور</h2>
-        ${pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
+        <h2>${user.hasPassword === false ? "تعيين كلمة مرور" : "تغيير كلمة المرور"}</h2>
+        ${user.hasPassword === false ? `<p class="muted">دخلت عن طريق Google. إذا بدك، عيّن كلمة مرور عشان تقدر تدخل بالإيميل كمان.</p>` : pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
         ${pwField("newPassword", "كلمة المرور الجديدة (8 أحرف على الأقل)", "new-password")}
         ${pwField("confirm", "تأكيد كلمة المرور الجديدة", "new-password")}
         <button class="btn btn-primary">حفظ</button>
@@ -1025,9 +1152,12 @@
 
     $("#logoutBtn").onclick = () => { setUser(null); toast("تم تسجيل الخروج"); go("/"); };
     const pf = $("#profileForm");
+    const readDeg = pf ? wireDegrees(pf) : null;
     if (pf) pf.onsubmit = async (e) => {
       e.preventDefault();
-      try { setUser(await api("/users/me", { method: "PUT", user: true, body: JSON.stringify({ name: pf.name.value, notify: pf.notify.checked }) })); toast("تم الحفظ ✓"); route(); }
+      const degrees = readDeg();
+      if (!degrees.length) return toast("اختار مرحلة وحدة على الأقل");
+      try { setUser(await api("/users/me", { method: "PUT", user: true, body: JSON.stringify({ name: pf.name.value, notify: pf.notify.checked, degrees }) })); toast("تم الحفظ ✓"); route(); }
       catch { toast("تعذّر الحفظ"); }
     };
     const pw = $("#pwForm");
@@ -1106,8 +1236,8 @@
       </table></div>`;
     if (tab === "password") body = `
       <form class="panel form" id="pwForm" style="max-width:480px">
-        <h2>تغيير كلمة المرور</h2>
-        ${pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
+        <h2>${user.hasPassword === false ? "تعيين كلمة مرور" : "تغيير كلمة المرور"}</h2>
+        ${user.hasPassword === false ? `<p class="muted">دخلت عن طريق Google. إذا بدك، عيّن كلمة مرور عشان تقدر تدخل بالإيميل كمان.</p>` : pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
         ${pwField("newPassword", "كلمة المرور الجديدة (8 أحرف على الأقل)", "new-password")}
         ${pwField("confirm", "تأكيد كلمة المرور الجديدة", "new-password")}
         <button class="btn btn-primary">حفظ</button>

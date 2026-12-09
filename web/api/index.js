@@ -101,7 +101,34 @@ const adminToken = (a) => sign({ sub: a.username, role: "admin", pwv: a.pwv });
 // ---------- users (students) ----------
 const USERS = "users";
 const initUsers = () => ({ nextId: 1, items: [] });
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, favorites: u.favorites || [], createdAt: u.createdAt, verified: u.verified !== false, notify: u.notify !== false });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, favorites: u.favorites || [], createdAt: u.createdAt, verified: u.verified !== false, notify: u.notify !== false,
+  degrees: u.degrees || null, google: !!u.googleSub, hasPassword: !!u.hash });
+
+// Which scholarship levels a student wants: ["all"] or some of Bachelor/Master/PhD.
+const LEVELS = ["Bachelor", "Master", "PhD"];
+function cleanDegrees(v) {
+  if (!Array.isArray(v)) return null;
+  const set = new Set(v.map(String));
+  if (set.has("all")) return ["all"];
+  const out = LEVELS.filter((x) => set.has(x));
+  return out.length === LEVELS.length ? ["all"] : out.length ? out : null;
+}
+// Students with no choice yet, or "all", get every scholarship; so do scholarships open to any level.
+const wantsLevel = (u, level) => !u.degrees || u.degrees.includes("all") || !LEVELS.includes(level) || u.degrees.includes(level);
+
+// ---------- Google sign-in ----------
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
+async function googleProfile(credential) {
+  if (!GOOGLE_CLIENT_ID) throw fail(503, "Google sign-in is not configured");
+  if (typeof credential !== "string" || credential.length > 4096) throw fail(400, "Invalid Google token");
+  const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+  if (!r.ok) throw fail(401, "Invalid Google token");
+  const t = await r.json();
+  const okIss = t.iss === "accounts.google.com" || t.iss === "https://accounts.google.com";
+  if (t.aud !== GOOGLE_CLIENT_ID || !okIss || Number(t.exp) * 1000 < Date.now() || !t.sub || !EMAIL_RE.test(t.email || "") || String(t.email_verified) !== "true")
+    throw fail(401, "Invalid Google token");
+  return { sub: String(t.sub), email: t.email.toLowerCase(), name: str(t.name, 80) || t.email.split("@")[0] };
+}
 
 // ---------- email verification codes ----------
 const CODE_TTL = 15 * 60 * 1000, RESEND_GAP = 60 * 1000, MAX_TRIES = 5;
@@ -127,11 +154,26 @@ async function resendCode(email) {
   return !!r;
 }
 
+// Password-reset codes live in separate fields so they never mix with sign-up codes.
+async function sendResetCode(email) {
+  const r = await update(USERS, initUsers, (d) => {
+    const u = d.items.find((x) => x.email === email);
+    if (!u || Date.now() - (u.rsent || 0) < RESEND_GAP) return null;
+    const code = String(crypto.randomInt(100000, 1000000));
+    u.rcode = codeHash("reset:" + email, code); u.rexp = Date.now() + CODE_TTL; u.rtries = 0; u.rsent = Date.now();
+    return { u: { ...u }, code };
+  });
+  if (r) {
+    try { await mail.sendOne(r.u.email, mail.resetEmail(r.u.name, r.code)); }
+    catch (e) { console.error("reset email failed", e); throw fail(502, "Could not send the code email"); }
+  }
+}
+
 // ---------- scholarship notifications ----------
 async function notifyScholarship(s) {
   if (!mail.enabled()) return { sent: 0, failed: 0, total: 0, error: "email not configured" };
   const d = await load(USERS, initUsers, { fresh: true });
-  const to = d.items.filter((u) => u.verified !== false && u.notify !== false && EMAIL_RE.test(u.email || ""));
+  const to = d.items.filter((u) => u.verified !== false && u.notify !== false && wantsLevel(u, s.degreeLevel) && EMAIL_RE.test(u.email || ""));
   const r = await mail.sendMany(to.map((u) => ({ to: [u.email], ...mail.scholarshipEmail(s, u.name, mail.unsubUrl(u.id, JWT_SECRET)) })));
   if (r.sent) await update(CONTENT, seed, (c) => { const it = c.scholarships.find((x) => x.id === s.id); if (it) it.notifiedAt = new Date().toISOString(); });
   return { ...r, total: to.length };
@@ -219,12 +261,69 @@ async function usersRoute(req, res, parts) {
       : `<h2>الرابط غير صالح</h2><p>تقدر توقف التنبيهات من صفحة حسابك على الموقع.</p>`));
   }
 
+  // Which sign-in options the site offers (the Google client ID is public by design).
+  if (m === "GET" && action === "config") {
+    return send(res, 200, { googleClientId: GOOGLE_CLIENT_ID || null, email: mail.enabled() }, NO_STORE);
+  }
+
+  // Sign in / sign up with Google. A new account (or one never confirmed) still gets the email code.
+  if (m === "POST" && action === "google") {
+    const b = await readBody(req);
+    const g = await googleProfile(b.credential);
+    const verify = mail.enabled();
+    const r = await update(USERS, initUsers, (d) => {
+      let u = d.items.find((x) => x.googleSub === g.sub) || d.items.find((x) => x.email === g.email);
+      if (!u) {
+        u = { id: d.nextId++, name: g.name, email: g.email, hash: null, favorites: [], createdAt: new Date().toISOString(), pwv: 1, notify: true };
+        if (verify) u.verified = false;
+        d.items.push(u);
+      }
+      u.googleSub = g.sub;
+      if (u.verified !== false || !verify) return { u: { ...u } };
+      if (Date.now() - (u.vsent || 0) < RESEND_GAP) return { u: { ...u }, pending: true };
+      return { u: { ...u }, code: newCode(u) };
+    });
+    if (r.code) await mailCode(r.u, r.code);
+    if (r.code || r.pending) return send(res, 202, { needVerify: true, email: r.u.email }, NO_STORE);
+    return send(res, 200, { token: userToken(r.u), user: publicUser(r.u) }, NO_STORE);
+  }
+
+  // Forgot password: email a 6-digit code. Same answer whether or not the address exists.
+  if (m === "POST" && action === "forgot") {
+    const b = await readBody(req);
+    const email = (str(b.email, 200) || "").toLowerCase();
+    if (!EMAIL_RE.test(email)) throw fail(400, "Invalid email");
+    if (!mail.enabled()) throw fail(503, "Email is not configured");
+    await sendResetCode(email);
+    return send(res, 200, { sent: true }, NO_STORE);
+  }
+  if (m === "POST" && action === "reset") {
+    const b = await readBody(req);
+    const email = (str(b.email, 200) || "").toLowerCase(), code = String(b.code || "").replace(/\D/g, "");
+    if (typeof b.password !== "string" || b.password.length < 8) throw fail(400, "Password must be at least 8 characters");
+    const hash = await bcrypt.hash(b.password, 10);
+    const r = await update(USERS, initUsers, (d) => {
+      const u = d.items.find((x) => x.email === email);
+      if (!u || !u.rcode) return { err: [400, "Invalid code"] };
+      if ((u.rtries || 0) >= MAX_TRIES) return { err: [429, "Too many attempts, request a new code"] };
+      if (Date.now() > u.rexp) return { err: [410, "Code expired, request a new code"] };
+      const ok = code.length === 6 && crypto.timingSafeEqual(Buffer.from(codeHash("reset:" + email, code)), Buffer.from(u.rcode));
+      if (!ok) { u.rtries = (u.rtries || 0) + 1; return { err: [400, "Invalid code"], left: MAX_TRIES - u.rtries }; }
+      // The code proves the student owns the address, so this also confirms it.
+      u.hash = hash; u.pwv += 1; u.verified = true;
+      for (const k of ["rcode", "rexp", "rtries", "rsent", "vcode", "vexp", "vtries", "vsent"]) delete u[k];
+      return { u: { ...u } };
+    });
+    if (r.err) throw fail(r.err[0], r.err[1], r.left != null ? { left: r.left } : undefined);
+    return send(res, 200, { token: userToken(r.u), user: publicUser(r.u) }, NO_STORE);
+  }
+
   if (m === "POST" && action === "login") {
     const b = await readBody(req);
     const email = (str(b.email, 200) || "").toLowerCase();
     const d = await load(USERS, initUsers, { fresh: true });
     const u = d.items.find((x) => x.email === email);
-    const ok = u && typeof b.password === "string" && (await bcrypt.compare(b.password, u.hash));
+    const ok = u && u.hash && typeof b.password === "string" && (await bcrypt.compare(b.password, u.hash));
     if (!ok) throw fail(401, "Wrong email or password");
     if (u.verified === false && mail.enabled()) {
       await resendCode(email);
@@ -247,7 +346,9 @@ async function usersRoute(req, res, parts) {
       const b = await readBody(req);
       const name = b.name !== undefined ? str(b.name, 80) : undefined;
       if (name === null) throw fail(400, "Name is required");
-      const u = await withUser(req, (u) => { if (name) u.name = name; if (typeof b.notify === "boolean") u.notify = b.notify; return u; });
+      const degrees = b.degrees !== undefined ? cleanDegrees(b.degrees) : undefined;
+      if (degrees === null) throw fail(400, "Choose at least one level");
+      const u = await withUser(req, (u) => { if (name) u.name = name; if (typeof b.notify === "boolean") u.notify = b.notify; if (degrees) u.degrees = degrees; return u; });
       return send(res, 200, publicUser(u), NO_STORE);
     }
     if (m === "PUT" && sub === "favorites") {
@@ -262,7 +363,8 @@ async function usersRoute(req, res, parts) {
       if (typeof b.newPassword !== "string" || b.newPassword.length < 8) throw fail(400, "Password must be at least 8 characters");
       const hash = await bcrypt.hash(b.newPassword, 10);
       const u = await withUser(req, async (u) => {
-        if (!(await bcrypt.compare(String(b.currentPassword || ""), u.hash))) throw fail(400, "Current password is wrong");
+        // Accounts made with Google have no password yet: they can set one directly.
+        if (u.hash && !(await bcrypt.compare(String(b.currentPassword || ""), u.hash))) throw fail(400, "Current password is wrong");
         u.hash = hash; u.pwv += 1; return u;
       });
       return send(res, 200, { token: userToken(u), user: publicUser(u) }, NO_STORE);
