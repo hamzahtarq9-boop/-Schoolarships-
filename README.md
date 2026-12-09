@@ -29,6 +29,25 @@ scholarship-platform/
         └── dto/, exception/
 ```
 
+## Frontend (الواجهة) — `frontend/`
+
+A static Arabic (RTL) site that needs no build step: `index.html`, `styles.css`, `app.js`, `config.js`, `data.js`.
+
+Pages: home (search, stats, featured, closing soon), scholarships list (filters by degree, country, funding type, open only, plus sorting), scholarship detail (criteria, benefits, countdown, apply link, share buttons), news, about, contact, and `#/admin` (login + add/edit/delete scholarships and news).
+
+Run it locally:
+
+```bash
+# Terminal 1: API (dev profile, port 8082)
+mvn spring-boot:run
+# Terminal 2: site
+cd frontend && python3 -m http.server 5173
+```
+
+Open http://localhost:5173. Set `API_BASE` in `frontend/config.js` to your deployed API URL before going live (and `CORS_ALLOWED_ORIGINS` on the backend to your site URL). If the API can't be reached, the site shows sample data from `data.js`.
+
+Deploy on Vercel/Netlify/GitHub Pages: point it to the `frontend` folder, with no build command.
+
 ## Run locally
 
 ### 1. Backend (Spring Boot)
