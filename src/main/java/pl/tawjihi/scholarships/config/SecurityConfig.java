@@ -39,6 +39,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                // Static website (index.html, css, js, images)
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/*.js", "/*.css", "/*.png", "/*.ico",
+                        "/*.webmanifest", "/assets/**", "/error").permitAll()
                 // Everything else (write operations, admin) requires a valid JWT
                 .anyRequest().authenticated()
             )

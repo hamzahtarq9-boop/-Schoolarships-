@@ -29,24 +29,15 @@ scholarship-platform/
         └── dto/, exception/
 ```
 
-## Frontend (الواجهة) — `frontend/`
+## Website (الموقع)
 
-A static Arabic (RTL) site that needs no build step: `index.html`, `styles.css`, `app.js`, `config.js`, `data.js`.
+The website lives in `src/main/resources/static/` and is served by the same Spring Boot app, so the site, the API (`/api`) and the admin panel (`/#/admin`) all share one URL. No separate frontend deploy is needed.
 
-Pages: home (search, stats, featured, closing soon), scholarships list (filters by degree, country, funding type, open only, plus sorting), scholarship detail (criteria, benefits, countdown, apply link, share buttons), news, about, contact, and `#/admin` (login + add/edit/delete scholarships and news).
-
-Run it locally:
-
-```bash
-# Terminal 1: API (dev profile, port 8082)
-mvn spring-boot:run
-# Terminal 2: site
-cd frontend && python3 -m http.server 5173
-```
-
-Open http://localhost:5173. Set `API_BASE` in `frontend/config.js` to your deployed API URL before going live (and `CORS_ALLOWED_ORIGINS` on the backend to your site URL). If the API can't be reached, the site shows sample data from `data.js`.
-
-Deploy on Vercel/Netlify/GitHub Pages: point it to the `frontend` folder, with no build command.
+- Pages: home, scholarships (filters + sorting), scholarship detail, news, about, contact.
+- Admin (`/#/admin`): add/edit/delete scholarships and news, read contact messages, change password.
+- Settings (site name, Telegram link): `src/main/resources/static/config.js`.
+- Admin account: created from the `ADMIN_USERNAME` / `ADMIN_PASSWORD` env vars. A password changed from the dashboard is kept across restarts.
+- On an empty database, a few well-known scholarships are added as starter content (`ContentSeeder`).
 
 ## Run locally
 
