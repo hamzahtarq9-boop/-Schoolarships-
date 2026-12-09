@@ -396,7 +396,7 @@
       ].filter((x) => x !== null).join("\n");
 
       // 1) Open WhatsApp right away (must happen inside the click, or browsers block the new tab).
-      const num = String(CFG.SERVICES_WHATSAPP_NUMBER || "").replace(/\D/g, "");
+      const num = String(CFG.SERVICES_WHATSAPP_NUMBER || "").replace(/\D/g, ""); // see config.js
       if (num) {
         const url = `https://wa.me/${num}?text=${encodeURIComponent(lines)}`;
         const w = window.open(url, "_blank", "noopener");
@@ -734,34 +734,57 @@
       </div>`;
   }
 
+  const WA_NUM = String(CFG.SERVICES_WHATSAPP_NUMBER || "").replace(/\D/g, "");
+  const waLink = (text) => `https://wa.me/${WA_NUM}${text ? "?text=" + encodeURIComponent(text) : ""}`;
+  // Opens WhatsApp in a new tab; must run inside the click handler or the browser blocks it.
+  const openWa = (text) => { const u = waLink(text); if (!window.open(u, "_blank", "noopener")) location.href = u; };
+
   function Contact() {
     app.innerHTML = `
-      <div class="page-head"><div class="container"><h1>تواصل معنا</h1><p>عندك سؤال أو تعرف منحة نضيفها؟ راسلنا.</p></div></div>
+      <div class="page-head"><div class="container"><h1>تواصل معنا</h1><p>عندك سؤال أو تعرف منحة نضيفها؟ راسلنا — ${WA_NUM ? "رسالتك بتوصلنا مباشرة على الواتساب." : "ورح نرد عليك بأقرب وقت."}</p></div></div>
       <div class="container" style="padding:30px 0 60px;max-width:760px">
         <form class="panel form" id="contactForm">
           <div class="form-row">
-            <div><label>الاسم</label><input class="field" name="name" required value="${esc(user ? user.name : "")}"></div>
-            <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required value="${esc(user ? user.email : "")}"></div>
+            <div><label>الاسم *</label><input class="field" name="name" required maxlength="120" value="${esc(user ? user.name : "")}" autocomplete="name"></div>
+            <div><label>البريد الإلكتروني ${WA_NUM ? "(اختياري)" : "*"}</label><input class="field" type="email" name="email" ${WA_NUM ? "" : "required"} value="${esc(user ? user.email : "")}" autocomplete="email"></div>
           </div>
-          <div><label>رسالتك</label><textarea class="field" name="message" required></textarea></div>
+          <div><label>رسالتك *</label><textarea class="field" name="message" required maxlength="5000"></textarea></div>
           <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
-          <button class="btn btn-primary">إرسال الرسالة ✉️</button>
+          <button class="btn ${WA_NUM ? "btn-wa" : "btn-primary"}">${WA_NUM ? ICONS.whatsapp + " إرسال عبر الواتساب" : "إرسال الرسالة ✉️"}</button>
         </form>
         <div class="panel" style="margin-top:16px"><h2 style="font-size:1.1rem">أو تواصل معنا مباشرة 👇</h2>${socialButtons()}</div>
       </div>`;
     $("#contactForm").onsubmit = async (e) => {
       e.preventDefault();
       const form = e.target, btn = form.querySelector("button");
+      const d = Object.fromEntries(new FormData(form));
+      const text = [
+        "مرحباً 👋 عندي استفسار من موقع منحة توجيهي:",
+        "",
+        `👤 الاسم: ${d.name.trim()}`,
+        d.email && d.email.trim() ? `📧 الإيميل: ${d.email.trim()}` : null,
+        `💬 الرسالة: ${d.message.trim()}`,
+      ].filter((x) => x !== null).join("\n");
+      if (WA_NUM && !d.website) openWa(text);
       btn.disabled = true; btn.textContent = "جارٍ الإرسال…";
       try {
-        await api("/contact", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
-        form.outerHTML = `<div class="panel" style="text-align:center"><div style="font-size:3rem">✅</div><h2>وصلتنا رسالتك، شكراً لك!</h2><p class="muted">رح نرد عليك على بريدك الإلكتروني بأقرب وقت. للرد الأسرع تواصل معنا على الواتساب.</p><button class="btn btn-ghost" style="margin-top:12px" onclick="location.reload()">إرسال رسالة أخرى</button></div>`;
-        toast("تم إرسال رسالتك بنجاح ✓");
-        return;
+        // A copy is always kept in the admin dashboard (Messages tab).
+        await api("/contact", { method: "POST", body: JSON.stringify({ ...d, email: d.email || null }) });
       } catch (err) {
-        toast(err.status === 400 ? "تأكد من الاسم والبريد الإلكتروني والرسالة" : "تعذّر الإرسال حالياً — جرّب مرة ثانية أو راسلنا على الواتساب");
+        if (!WA_NUM) {
+          toast(err.status === 400 ? "تأكد من الاسم والبريد الإلكتروني والرسالة" : "تعذّر الإرسال حالياً — جرّب مرة ثانية أو راسلنا على الواتساب");
+          btn.disabled = false; btn.textContent = "إرسال الرسالة ✉️";
+          return;
+        }
       }
-      btn.disabled = false; btn.textContent = "إرسال الرسالة ✉️";
+      form.outerHTML = `<div class="panel" style="text-align:center"><div style="font-size:3rem">✅</div>
+        <h2>${WA_NUM ? "رسالتك جاهزة على الواتساب!" : "وصلتنا رسالتك، شكراً لك!"}</h2>
+        <p class="muted">${WA_NUM ? "فتحنا لك محادثة الواتساب والرسالة مكتوبة — اضغط «إرسال» هناك لتوصلنا. إذا ما انفتحت، اضغط الزر تحت." : "رح نرد عليك على بريدك الإلكتروني بأقرب وقت."}</p>
+        <div style="display:grid;gap:8px;max-width:360px;margin:14px auto 0">
+          ${WA_NUM ? `<a class="btn btn-wa" href="${esc(waLink(text))}" target="_blank" rel="noopener">${ICONS.whatsapp} فتح الواتساب</a>` : ""}
+          <button class="btn btn-ghost" onclick="location.reload()">إرسال رسالة أخرى</button>
+        </div></div>`;
+      toast(WA_NUM ? "اضغط «إرسال» في الواتساب لتوصلنا رسالتك" : "تم إرسال رسالتك بنجاح ✓");
     };
   }
 
@@ -1147,8 +1170,9 @@
   {
     const wrap = $("#waFloat"), menu = $("#waMenu"), btn = $("#waBtn");
     const group = CFG.WHATSAPP_GROUP_URL, channel = CFG.WHATSAPP_CHANNEL_URL;
-    if (!group && !channel) wrap.remove();
+    if (!group && !channel && !WA_NUM) wrap.remove();
     else {
+      if (WA_NUM) $("#waDirect").href = waLink("مرحباً 👋 عندي استفسار من موقع منحة توجيهي"); else $("#waDirect").remove();
       if (group) $("#waGroup").href = group; else $("#waGroup").remove();
       if (channel) $("#waChannel").href = channel; else $("#waChannel").remove();
       const setOpen = (o) => { menu.hidden = !o; wrap.classList.toggle("open", o); btn.setAttribute("aria-expanded", o); };
