@@ -270,9 +270,12 @@ module.exports = async (req, res) => {
           const b = await readBody(req);
           if (b.website) return send(res, 201, undefined); // honeypot: silently drop bots
           const name = str(b.name, 120), email = str(b.email, 200), message = str(b.message, 5000);
-          if (!name || !message || !email || !EMAIL_RE.test(email)) throw fail(400, "Invalid message");
+          const phone = (str(b.phone, 30) || "").replace(/[^\d+\s-]/g, "").trim() || null;
+          const kind = b.kind === "service" ? "service" : "contact"; // service = order from the Services page
+          // Need at least one way to reply: a valid email or a phone number.
+          if (!name || !message || (email && !EMAIL_RE.test(email)) || (!email && !phone)) throw fail(400, "Invalid message");
           await update("messages", initMessages, (d) => {
-            d.items.push({ id: d.nextId++, name, email, message, submittedAt: new Date().toISOString() });
+            d.items.push({ id: d.nextId++, kind, name, email, phone, message, submittedAt: new Date().toISOString() });
             if (d.items.length > 1000) d.items = d.items.slice(-1000);
           });
           return send(res, 201, undefined, NO_STORE);

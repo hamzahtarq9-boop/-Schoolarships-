@@ -203,6 +203,232 @@
       <a class="btn" href="#/register">إنشاء حساب ←</a>
     </div>`;
 
+  // ============================================================
+  //  خدماتنا (Services) — content lives here, prices & WhatsApp number in config.js
+  // ============================================================
+  const PRICES = CFG.SERVICE_PRICES || {};
+  const SERVICES = [
+    {
+      key: "cv", icon: "📄", color: "#1677d2",
+      title: "السيرة الذاتية الاحترافية", en: "Academic & Europass CV",
+      desc: "سيرة ذاتية أكاديمية بصياغة قوية وتصميم عصري، تبرز مهاراتك وأنشطتك التطوعية وإنجازاتك كما تحب لجان القبول أن تراها.",
+      points: ["صياغة أكاديمية تبرز المهارات والإنجازات والتطوع", "تصميم عصري متوافق مع أنظمة الفرز ATS", "نموذج Europass أو أكاديمي حسب متطلبات الجامعة", "ملف Word + PDF جاهز للرفع"],
+    },
+    {
+      key: "letter", icon: "✍️", color: "#7c3aed",
+      title: "رسالة الدافع / خطاب النية", en: "Motivation Letter / SOP",
+      desc: "رسالة مكتوبة لك أنت — مقنعة وصادقة، تربط شغفك وأهدافك بتخصصك والجامعة المستهدفة، بعيداً عن القوالب الجاهزة المكررة.",
+      points: ["صياغة مخصصة 100% لقصتك وأهدافك", "ربط واضح بين التخصص والجامعة والمنحة", "لغة مقنعة خالية من العبارات المستهلكة", "بالعربية أو الإنجليزية حسب الطلب"],
+    },
+    {
+      key: "application", icon: "🎯", color: "#149954",
+      title: "التقديم الكامل على المنح والجامعات", en: "Full Application Assistance",
+      desc: "نمسك ملفك من البداية حتى الإرسال النهائي: نراجع الأوراق، ننسّقها، ونعبّئ طلب التقديم بدقة لتجنّب أي خطأ يسبب الرفض.",
+      points: ["متابعة الملف خطوة بخطوة حتى الإرسال", "مراجعة وتجهيز الأوراق المطلوبة وتنسيقها", "المساعدة في ترجمة الوثائق وترتيبها", "تعبئة طلب التقديم بدقة وتدقيقه قبل الإرسال"],
+    },
+    {
+      key: "consultation", icon: "🧭", color: "#d99a06",
+      title: "استشارة فردية واختيار المنح", en: "1-on-1 Consultation",
+      desc: "جلسة تقييم لمعدلك ومهاراتك وظروفك، نقترح بعدها أفضل الجامعات والمنح التي تناسبك وترفع فرص قبولك.",
+      points: ["تقييم المعدل والمهارات والوضع الدراسي", "قائمة منح وجامعات مناسبة لك تحديداً", "خطة زمنية واضحة للمواعيد والأوراق", "إجابة كل أسئلتك قبل البدء"],
+    },
+  ];
+  const BUNDLE = {
+    key: "bundle", icon: "💎",
+    title: "الباقة الشاملة", en: "All-in-One Bundle",
+    desc: "كل ما يحتاجه ملفك ليكون جاهزاً للتقديم، في باقة واحدة وبسعر أوفر من طلب كل خدمة لحالها.",
+    points: ["سيرة ذاتية احترافية — أكاديمية أو Europass", "رسالة دافع مخصصة لمنحتك وتخصصك", "مراجعة شاملة لملف التقديم كامل", "أولوية في التسليم وتعديلات مجانية"],
+  };
+  const WHY = [
+    ["🎓", "خبرة في شروط القبول", "نعرف شو بتطلب لجان المنح والجامعات"],
+    ["⚡", "تسليم سريع", "ملفك جاهز قبل الموعد النهائي"],
+    ["🔁", "تعديلات مجانية", "حتى ترضى تماماً عن النتيجة"],
+    ["✨", "صياغة مخصصة 100%", "لا قوالب جاهزة ولا نسخ ولصق"],
+  ];
+  const ORDER_STEPS = [
+    ["اختر الخدمة", "اضغط «اطلب الخدمة الآن» على الخدمة المناسبة"],
+    ["أرسل بياناتك", "اكتب اسمك والمنحة أو التخصص — والرسالة تجهز لحالها"],
+    ["نبدأ العمل", "نتواصل معك على الواتساب ونجمع التفاصيل"],
+    ["استلم ملفك", "تستلم الملف وتطلب التعديلات مجاناً حتى ترضى"],
+  ];
+  const allServices = () => [...SERVICES, BUNDLE];
+  const priceHtml = (key) => {
+    const p = PRICES[key];
+    return p ? `<span class="price"><b>${esc(p)}</b></span>` : `<span class="price muted">السعر حسب الطلب</span>`;
+  };
+
+  function serviceCard(s, i) {
+    return `
+      <article class="svc reveal" style="--c:${s.color};--d:${(i % 2) * 0.08}s">
+        <div class="svc-top">
+          <span class="svc-ico">${s.icon}</span>
+          <div><h3>${s.title}</h3><small class="svc-en" dir="ltr">${s.en}</small></div>
+        </div>
+        <p class="muted">${s.desc}</p>
+        <ul class="svc-list">${s.points.map((p) => `<li>${p}</li>`).join("")}</ul>
+        <div class="svc-foot">
+          ${priceHtml(s.key)}
+          <button class="btn btn-primary" data-order="${s.key}">اطلب الخدمة الآن ←</button>
+        </div>
+      </article>`;
+  }
+
+  function bundleCard() {
+    const old = PRICES.bundleOld;
+    return `
+      <article class="bundle reveal">
+        <span class="bundle-badge">🔥 الأكثر طلباً</span>
+        <div class="bundle-grid">
+          <div>
+            <span class="svc-ico big">${BUNDLE.icon}</span>
+            <h2>${BUNDLE.title} <small dir="ltr">${BUNDLE.en}</small></h2>
+            <p>${BUNDLE.desc}</p>
+            <div class="bundle-chips"><span>📄 CV</span><b>+</b><span>✍️ Motivation Letter</span><b>+</b><span>🔍 مراجعة الملف</span></div>
+          </div>
+          <div class="bundle-box">
+            <ul class="svc-list light">${BUNDLE.points.map((p) => `<li>${p}</li>`).join("")}</ul>
+            <div class="bundle-price">
+              ${old ? `<s>${esc(old)}</s>` : ""}
+              ${PRICES.bundle ? `<b>${esc(PRICES.bundle)}</b>` : `<b class="sm">سعر مخفّض للباقة</b>`}
+            </div>
+            <button class="btn btn-gold" data-order="bundle" style="width:100%">اطلب الباقة الآن ←</button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function Services(params) {
+    app.innerHTML = `
+      <section class="svc-hero">
+        <div class="container">
+          <div class="breadcrumb"><a href="#/">الرئيسية</a> / خدماتنا</div>
+          <span class="badge"><span class="dot"></span> خدمات تجهيز ملفات التقديم الجامعي</span>
+          <h1>ملفك القوي يفتح لك <span class="hl-gold">باب المنحة</span></h1>
+          <p class="lead">سيرة ذاتية، رسالة دافع، وتقديم كامل على المنح — بصياغة مخصصة لك ومتابعة شخصية حتى الإرسال النهائي.</p>
+          <div class="svc-hero-cta">
+            <button class="btn btn-gold" data-order="bundle">💎 اطلب الباقة الشاملة</button>
+            <button class="btn btn-ghost-light" data-scroll="services-list">تصفّح الخدمات ↓</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="container">
+        <div class="why">
+          ${WHY.map(([ic, t, d], i) => `<div class="why-item reveal" style="--d:${i * 0.07}s"><span>${ic}</span><div><b>${t}</b><small>${d}</small></div></div>`).join("")}
+        </div>
+      </div>
+
+      <section class="block" id="services-list"><div class="container">
+        <div class="section-head reveal"><h2>خدماتنا</h2><p class="muted">اختر الخدمة اللي بتحتاجها — وكل خدمة بتنعمل لك من الصفر</p></div>
+        <div class="svc-grid">${SERVICES.map(serviceCard).join("")}</div>
+      </div></section>
+
+      <section class="block" style="padding-top:0"><div class="container">${bundleCard()}</div></section>
+
+      <section class="block" style="padding-top:0"><div class="container">
+        <div class="section-head reveal"><h2>كيف تطلب الخدمة؟</h2></div>
+        <div class="steps">${ORDER_STEPS.map(([t, d], i) => `<div class="step reveal" style="--d:${i * 0.08}s"><h3>${t}</h3><p class="muted">${d}</p></div>`).join("")}</div>
+      </div></section>
+
+      <section class="block" style="padding-top:0"><div class="container">${socialHub("انضم لمجتمعنا الرسمي 🤝")}</div></section>`;
+
+    // Deep link: #/services?order=cv opens the form directly.
+    const pre = params && params.get("order");
+    if (pre && allServices().some((s) => s.key === pre)) setTimeout(() => openOrder(pre), 300);
+  }
+
+  // Order form → WhatsApp chat with a ready, formatted message.
+  function openOrder(key) {
+    const list = allServices();
+    const bg = document.createElement("div");
+    bg.className = "modal-bg";
+    bg.innerHTML = `
+      <form class="modal form order-modal" id="orderForm">
+        <button type="button" class="modal-x" aria-label="إغلاق">✕</button>
+        <div class="order-head"><span class="svc-ico">🧾</span><div><h2>طلب خدمة</h2><p class="muted">عبّي البيانات ورح نحوّلك للواتساب برسالة جاهزة</p></div></div>
+        <div><label>الخدمة المطلوبة</label>
+          <select class="field" name="service">${list.map((s) => `<option value="${s.key}" ${s.key === key ? "selected" : ""}>${s.icon} ${s.title}</option>`).join("")}</select></div>
+        <div class="form-row">
+          <div><label>الاسم الكامل *</label><input class="field" name="name" required maxlength="80" value="${esc(user ? user.name : "")}" autocomplete="name"></div>
+          <div><label>رقم الواتساب ${CFG.SERVICES_WHATSAPP_NUMBER ? "(اختياري)" : "*"}</label><input class="field" name="phone" type="tel" dir="ltr" maxlength="25" placeholder="+970 59 xxx xxxx" ${CFG.SERVICES_WHATSAPP_NUMBER ? "" : "required"} autocomplete="tel"></div>
+        </div>
+        <div><label>اسم المنحة / التخصص المستهدف</label><input class="field" name="target" maxlength="200" placeholder="مثال: منحة الحكومة التركية — هندسة حاسوب"></div>
+        <div><label>ملاحظات إضافية</label><textarea class="field" name="notes" maxlength="1500" placeholder="معدلك، موعد التقديم، أي تفاصيل بتساعدنا…"></textarea></div>
+        <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+        <button class="btn btn-wa">${ICONS.whatsapp} ${CFG.SERVICES_WHATSAPP_NUMBER ? "إرسال الطلب عبر واتساب" : "إرسال الطلب"}</button>
+        <p class="muted order-note">🔒 بياناتك تُستخدم فقط للتواصل معك بخصوص طلبك.</p>
+      </form>`;
+    document.body.appendChild(bg);
+    document.body.style.overflow = "hidden";
+    const close = () => { bg.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    bg.onclick = (e) => { if (e.target === bg) close(); };
+    bg.querySelector(".modal-x").onclick = close;
+    setTimeout(() => bg.querySelector(user ? '[name="target"]' : '[name="name"]').focus(), 50);
+
+    bg.querySelector("#orderForm").onsubmit = (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(e.target));
+      const svc = list.find((s) => s.key === d.service) || list[0];
+      const lines = [
+        "مرحباً 👋 أرغب بطلب خدمة من منحة توجيهي:",
+        "",
+        `🔹 الخدمة: ${svc.title} (${svc.en})`,
+        `👤 الاسم: ${d.name.trim()}`,
+        d.phone && d.phone.trim() ? `📱 رقم التواصل: ${d.phone.trim()}` : null,
+        d.target && d.target.trim() ? `🎓 المنحة / التخصص: ${d.target.trim()}` : null,
+        d.notes && d.notes.trim() ? `📝 ملاحظات: ${d.notes.trim()}` : null,
+      ].filter((x) => x !== null).join("\n");
+
+      // 1) Open WhatsApp right away (must happen inside the click, or browsers block the new tab).
+      const num = String(CFG.SERVICES_WHATSAPP_NUMBER || "").replace(/\D/g, "");
+      if (num) {
+        const url = `https://wa.me/${num}?text=${encodeURIComponent(lines)}`;
+        const w = window.open(url, "_blank", "noopener");
+        if (!w) location.href = url;
+      }
+      // 2) Keep a copy in the admin dashboard (Messages tab) so no order is lost.
+      api("/contact", { method: "POST", body: JSON.stringify({ kind: "service", name: d.name, phone: d.phone, email: user ? user.email : null, message: lines, website: d.website }) })
+        .catch(() => { if (!num) toast("تعذّر إرسال الطلب — راسلنا على مجموعة الواتساب"); });
+
+      bg.querySelector(".modal").innerHTML = `
+        <div style="text-align:center;padding:10px 0">
+          <div style="font-size:3.2rem">✅</div>
+          <h2>${num ? "تم تجهيز طلبك!" : "وصلنا طلبك!"}</h2>
+          <p class="muted" style="margin:8px 0 16px">${num ? "فتحنا لك محادثة الواتساب والرسالة جاهزة — اضغط «إرسال» هناك. إذا ما انفتحت، اضغط الزر تحت." : "رح نتواصل معك على رقم الواتساب اللي كتبته بأقرب وقت."}</p>
+          <div style="display:grid;gap:8px">
+            ${num ? `<a class="btn btn-wa" href="https://wa.me/${num}?text=${encodeURIComponent(lines)}" target="_blank" rel="noopener">${ICONS.whatsapp} فتح الواتساب</a>` : ""}
+            <button class="btn btn-ghost" id="doneBtn">تم</button>
+          </div>
+        </div>`;
+      bg.querySelector("#doneBtn").onclick = close;
+    };
+  }
+  document.addEventListener("click", (e) => {
+    const sc = e.target.closest("[data-scroll]");
+    if (sc) { const t = document.getElementById(sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: "smooth" }); return; }
+    const b = e.target.closest("[data-order]");
+    if (!b) return;
+    e.preventDefault();
+    openOrder(b.dataset.order);
+  });
+
+  // Small teaser for the home page.
+  const servicesTeaser = () => `
+    <div class="svc-teaser reveal">
+      <div>
+        <span class="badge-soft">✨ جديد: خدماتنا</span>
+        <h2>بدك ملف تقديم قوي؟ إحنا بنجهّزه معك</h2>
+        <p class="muted">سيرة ذاتية احترافية، رسالة دافع مقنعة، تقديم كامل على المنح، واستشارة فردية لاختيار المنحة الأنسب.</p>
+        <div class="svc-teaser-tags">${SERVICES.map((s) => `<span>${s.icon} ${s.title}</span>`).join("")}</div>
+      </div>
+      <div class="svc-teaser-cta">
+        <a class="btn btn-primary" href="#/services">تعرّف على خدماتنا ←</a>
+        <button class="btn btn-gold" data-order="bundle">💎 الباقة الشاملة</button>
+      </div>
+    </div>`;
+
   // ---------- Pages ----------
   async function Home() {
     const [list, news] = await Promise.all([loadScholarships(), loadNews().catch(() => [])]);
@@ -263,6 +489,8 @@
         <div class="section-head reveal"><h2>⭐ منح مميزة</h2><a class="btn btn-ghost btn-sm" href="#/scholarships">عرض كل المنح ←</a></div>
         <div class="grid">${featured.map(card).join("") || emptyGrid("سيتم نشر المنح قريباً")}</div>
       </div></section>
+
+      <section class="block" style="padding-top:0"><div class="container">${servicesTeaser()}</div></section>
 
       <section class="block" style="padding-top:0"><div class="container">${socialHub()}${accountCta()}</div></section>
 
@@ -682,7 +910,7 @@
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["password", "🔑 كلمة المرور"]];
     let body = "";
     if (tab === "scholarships") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة منحة جديدة</button>
@@ -707,9 +935,9 @@
       </table></div>`;
     if (tab === "messages") body = `
       <div class="table-wrap"><table>
-        <tr><th>الاسم</th><th>البريد</th><th>الرسالة</th><th>التاريخ</th><th></th></tr>
-        ${msgs.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a></td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
-          <td><button class="btn btn-danger btn-sm" data-del="${m.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">لا توجد رسائل</td></tr>`}
+        <tr><th>النوع</th><th>الاسم</th><th>التواصل</th><th>الرسالة</th><th>التاريخ</th><th></th></tr>
+        ${msgs.map((m) => `<tr><td>${m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
+          <td><button class="btn btn-danger btn-sm" data-del="${m.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد رسائل</td></tr>`}
       </table></div>`;
     if (tab === "password") body = `
       <form class="panel form" id="pwForm" style="max-width:480px">
@@ -869,6 +1097,8 @@
       a.classList.toggle("active", href === "/" ? path === "/" : path.startsWith(href));
     });
     $("#navLinks").classList.remove("open");
+    $$(".modal-bg").forEach((m) => m.remove());
+    document.body.style.overflow = "";
     const parts = path.split("/").filter(Boolean);
     app.innerHTML = ["login", "register", "about", "contact"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
@@ -879,6 +1109,7 @@
       else if (parts[0] === "news") await News();
       else if (parts[0] === "about") About();
       else if (parts[0] === "contact") Contact();
+      else if (parts[0] === "services") Services(params);
       else if (parts[0] === "login") Login();
       else if (parts[0] === "register") Register();
       else if (parts[0] === "account") await Account(params);
