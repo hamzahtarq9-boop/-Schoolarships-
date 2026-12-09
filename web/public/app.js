@@ -35,7 +35,8 @@
     if (!res.ok) {
       if (opts.auth && (res.status === 401 || res.status === 403)) { localStorage.removeItem("adminToken"); throw Object.assign(new Error("unauthorized"), { status: res.status }); }
       if (opts.user && res.status === 401) { setUser(null); throw Object.assign(new Error("unauthorized"), { status: 401 }); }
-      throw Object.assign(new Error("HTTP " + res.status), { status: res.status });
+      const data = await res.json().catch(() => ({}));
+      throw Object.assign(new Error("HTTP " + res.status), { status: res.status, data });
     }
     const text = await res.text();
     return text ? JSON.parse(text) : null;
@@ -814,7 +815,10 @@
       try {
         const r = await api("/users/login", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
         setUser(r.user, r.token); toast("أهلاً " + r.user.name + " 👋"); afterLogin();
-      } catch (err) { toast(err.status === 401 ? "البريد أو كلمة المرور غير صحيحة" : "تعذّر الاتصال بالخادم"); }
+      } catch (err) {
+        if (err.status === 403 && err.data && err.data.needVerify) return Verify(err.data.email, true);
+        toast(err.status === 401 ? "البريد أو كلمة المرور غير صحيحة" : "تعذّر الاتصال بالخادم");
+      }
       btn.disabled = false;
     };
   }
@@ -829,6 +833,8 @@
           <div><label>الاسم</label><input class="field" name="name" required maxlength="80" autocomplete="name"></div>
           <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email"></div>
           ${pwField("password", "كلمة المرور (8 أحرف على الأقل)", "new-password")}
+          <label class="check"><input type="checkbox" name="notify" checked> 📧 أرسلوا لي إيميل لما تنزل منحة جديدة</label>
+          <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="btn btn-primary">إنشاء الحساب</button>
           <div class="switch">عندك حساب؟ <a href="/login">سجّل دخولك</a></div>
         </form>
@@ -837,9 +843,56 @@
       e.preventDefault();
       const btn = e.target.querySelector(".btn"); btn.disabled = true;
       try {
-        const r = await api("/users/register", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+        const d = Object.fromEntries(new FormData(e.target)); d.notify = e.target.notify.checked;
+        const r = await api("/users/register", { method: "POST", body: JSON.stringify(d) });
+        if (r && r.needVerify) return Verify(r.email);
         setUser(r.user, r.token); toast("تم إنشاء حسابك بنجاح 🎉"); afterLogin();
-      } catch (err) { toast(err.status === 409 ? "هذا البريد مسجّل مسبقاً — سجّل دخولك" : err.status === 400 ? "تأكد من البيانات (كلمة المرور 8 أحرف على الأقل)" : "تعذّر الاتصال بالخادم"); }
+      } catch (err) {
+        toast(err.status === 409 ? "هذا البريد مسجّل مسبقاً — سجّل دخولك" : err.status === 400 ? "تأكد من البيانات (كلمة المرور 8 أحرف على الأقل)"
+          : err.status === 429 ? "انتظر دقيقة قبل طلب رمز جديد" : err.status === 502 ? "تعذّر إرسال رمز التحقق، تأكد من البريد وحاول لاحقاً" : "تعذّر الاتصال بالخادم");
+      }
+      btn.disabled = false;
+    };
+  }
+
+  // Email code step after sign-up (or when an unconfirmed account logs in).
+  function Verify(email, fromLogin) {
+    app.innerHTML = `
+      <div class="container auth-wrap">
+        <form class="auth-card form" id="verifyForm">
+          <div class="head"><div style="font-size:2.6rem">📧</div><h2>تحقق من بريدك</h2>
+            <p class="muted">${fromLogin ? "حسابك لسا مش مفعّل. " : ""}بعتنالك رمز من 6 أرقام على<br><b dir="ltr">${esc(email)}</b></p></div>
+          <div><label>رمز التحقق</label><input class="field code-input" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}" placeholder="••••••" dir="ltr"></div>
+          <button class="btn btn-primary">تأكيد وتفعيل الحساب</button>
+          <div class="switch">ما وصلك الرمز؟ افحص مجلد الرسائل غير المرغوبة (Spam)، أو <button type="button" class="link-btn" id="resendBtn">أعد الإرسال</button></div>
+        </form>
+      </div>`;
+    const f = $("#verifyForm"), rb = $("#resendBtn");
+    f.code.focus();
+    f.code.oninput = () => { f.code.value = f.code.value.replace(/\D/g, "").slice(0, 6); if (f.code.value.length === 6) f.requestSubmit(); };
+    let wait;
+    const cooldown = (sec) => {
+      clearInterval(wait); rb.disabled = true;
+      const tick = () => { rb.textContent = sec > 0 ? `أعد الإرسال (${sec})` : "أعد الإرسال"; if (sec-- <= 0) { clearInterval(wait); rb.disabled = false; } };
+      tick(); wait = setInterval(tick, 1000);
+    };
+    cooldown(60);
+    rb.onclick = async () => {
+      try { await api("/users/resend", { method: "POST", body: JSON.stringify({ email }) }); toast("بعتنالك رمز جديد 📧"); cooldown(60); }
+      catch { toast("تعذّر الإرسال، حاول بعد قليل"); }
+    };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector(".btn"); btn.disabled = true;
+      try {
+        const r = await api("/users/verify", { method: "POST", body: JSON.stringify({ email, code: f.code.value }) });
+        clearInterval(wait); setUser(r.user, r.token); toast("تم تفعيل حسابك 🎉"); afterLogin();
+      } catch (err) {
+        const left = err.data && err.data.left;
+        toast(err.status === 410 ? "انتهت صلاحية الرمز — اضغط أعد الإرسال" : err.status === 429 ? "محاولات كثيرة — اطلب رمزاً جديداً"
+          : err.status === 400 ? "الرمز غير صحيح" + (left ? ` (باقي ${left} محاولات)` : "") : "تعذّر الاتصال بالخادم");
+        f.code.select();
+      }
       btn.disabled = false;
     };
   }
@@ -866,6 +919,7 @@
         <h2>الملف الشخصي</h2>
         <div><label>الاسم</label><input class="field" name="name" required maxlength="80" value="${esc(user.name)}"></div>
         <div><label>البريد الإلكتروني</label><input class="field" value="${esc(user.email)}" disabled></div>
+        <label class="check"><input type="checkbox" name="notify" ${user.notify !== false ? "checked" : ""}> 📧 أرسلوا لي إيميل لما تنزل منحة جديدة</label>
         <button class="btn btn-primary">💾 حفظ</button>
       </form>`;
     if (tab === "password") body = `
@@ -899,7 +953,7 @@
     const pf = $("#profileForm");
     if (pf) pf.onsubmit = async (e) => {
       e.preventDefault();
-      try { setUser(await api("/users/me", { method: "PUT", user: true, body: JSON.stringify({ name: pf.name.value }) })); toast("تم الحفظ ✓"); route(); }
+      try { setUser(await api("/users/me", { method: "PUT", user: true, body: JSON.stringify({ name: pf.name.value, notify: pf.notify.checked }) })); toast("تم الحفظ ✓"); route(); }
       catch { toast("تعذّر الحفظ"); }
     };
     const pw = $("#pwForm");
@@ -954,7 +1008,7 @@
       <div class="table-wrap"><table>
         <tr><th>العنوان</th><th>الدولة</th><th>المرحلة</th><th>آخر موعد</th><th>العدّاد</th><th></th></tr>
         ${sch.slice().sort((a, b) => b.id - a.id).map((s) => `<tr><td><b>${esc(s.title)}</b>${s.featured ? " ⭐" : ""}</td><td>${flagOf(s.country)} ${esc(s.country || "")}</td><td>${esc(DEGREES[s.degreeLevel] || s.degreeLevel || "")}</td><td>${esc(s.deadline || "—")}</td><td>${deadlineTag(s.deadline)}</td>
-          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="/scholarship/${s.id}" target="_blank">عرض</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
+          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="/scholarship/${s.id}" target="_blank">عرض</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-ghost btn-sm" data-notify="${s.id}" title="${s.notifiedAt ? "آخر إشعار: " + fmtDate(s.notifiedAt) : "إرسال إيميل للمشتركين"}">📧${s.notifiedAt ? " ✓" : ""}</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
       </table></div>`;
     if (tab === "news") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة خبر</button>
@@ -964,11 +1018,11 @@
           <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit="${a.id}">تعديل</button> <button class="btn btn-danger btn-sm" data-del="${a.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="4" class="muted">لا توجد أخبار بعد</td></tr>`}
       </table></div>`;
     if (tab === "users") body = `
-      <p class="muted" style="margin-bottom:12px">عدد المستخدمين المسجّلين: <b>${users.length}</b></p>
+      <p class="muted" style="margin-bottom:12px">عدد المستخدمين المسجّلين: <b>${users.length}</b> · مشتركين بتنبيهات المنح: <b>${users.filter((u) => u.verified && u.notify).length}</b></p>
       <div class="table-wrap"><table>
-        <tr><th>الاسم</th><th>البريد</th><th>المنح المحفوظة</th><th>تاريخ التسجيل</th><th></th></tr>
-        ${users.map((u) => `<tr><td><span style="display:inline-flex;gap:8px;align-items:center"><span class="avatar" style="width:28px;height:28px;font-size:.8rem">${initial(u.name)}</span>${esc(u.name)}</span></td><td><a href="mailto:${esc(u.email)}" style="color:var(--blue)">${esc(u.email)}</a></td><td>${u.favorites.length}</td><td>${fmtDate(u.createdAt)}</td>
-          <td><button class="btn btn-danger btn-sm" data-del="${u.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">لا يوجد مستخدمون بعد</td></tr>`}
+        <tr><th>الاسم</th><th>البريد</th><th>الحالة</th><th>التنبيهات</th><th>المنح المحفوظة</th><th>تاريخ التسجيل</th><th></th></tr>
+        ${users.map((u) => `<tr><td><span style="display:inline-flex;gap:8px;align-items:center"><span class="avatar" style="width:28px;height:28px;font-size:.8rem">${initial(u.name)}</span>${esc(u.name)}</span></td><td><a href="mailto:${esc(u.email)}" style="color:var(--blue)">${esc(u.email)}</a></td><td>${u.verified ? `<span class="tag green">✓ مفعّل</span>` : `<span class="tag amber">بانتظار الرمز</span>`}</td><td>${u.notify ? "📧" : "—"}</td><td>${u.favorites.length}</td><td>${fmtDate(u.createdAt)}</td>
+          <td><button class="btn btn-danger btn-sm" data-del="${u.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">لا يوجد مستخدمون بعد</td></tr>`}
       </table></div>`;
     if (tab === "messages") body = `
       <div class="table-wrap"><table>
@@ -1004,6 +1058,13 @@
       try { await api(`${path}/${b.dataset.del}`, { method: "DELETE", auth: true }); store.scholarships = store.news = null; toast("تم الحذف"); Admin(tab); }
       catch (err) { handleAdminErr(err); }
     }));
+    $$("[data-notify]").forEach((b) => (b.onclick = async () => {
+      const s = sch.find((x) => String(x.id) === b.dataset.notify);
+      if (!confirm(`إرسال إيميل عن «${s.title}» لكل المشتركين؟` + (s.notifiedAt ? "\n\n⚠️ تم إرسال إشعار عنها من قبل." : ""))) return;
+      b.disabled = true;
+      try { notifyToast(await api(`/scholarships/${s.id}/notify`, { method: "POST", auth: true })); store.scholarships = null; Admin(tab); }
+      catch (err) { b.disabled = false; handleAdminErr(err); }
+    }));
     const pw = $("#pwForm");
     if (pw) pw.onsubmit = async (e) => {
       e.preventDefault();
@@ -1012,6 +1073,13 @@
       try { const r = await api("/auth/change-password", { method: "POST", auth: true, body: JSON.stringify({ currentPassword: d.currentPassword, newPassword: d.newPassword }) }); if (r && r.token) localStorage.setItem("adminToken", r.token); toast("تم تغيير كلمة المرور ✓"); pw.reset(); }
       catch (err) { if (err.status === 400) toast("كلمة المرور الحالية غير صحيحة"); else handleAdminErr(err); }
     };
+  }
+
+  function notifyToast(n) {
+    if (!n) return;
+    if (n.error === "email not configured") return toast("⚠️ الإيميل لسا مش مفعّل على الموقع — ما انبعت إشعار");
+    if (!n.total) return toast("ما في مشتركين بالتنبيهات لسا");
+    toast(n.failed ? `📧 انبعت لـ ${n.sent} من ${n.total} — الباقي ما انبعت (غالباً وصلنا الحد اليومي)` : `📧 انبعت الإشعار لـ ${n.sent} مشترك ✓`);
   }
 
   function handleAdminErr(err) {
@@ -1044,6 +1112,7 @@
         <div><label>الشروط (كل شرط في سطر)</label><textarea class="field" name="criteria">${esc(v.criteria)}</textarea></div>
         <div><label>المزايا (كل ميزة في سطر)</label><textarea class="field" name="benefits">${esc(v.benefits)}</textarea></div>
         <label class="check"><input type="checkbox" name="featured" ${v.featured ? "checked" : ""}> ⭐ منحة مميزة (تظهر في الصفحة الرئيسية)</label>
+        ${item ? "" : `<label class="check"><input type="checkbox" name="notify" checked> 📧 أرسل إيميل للمشتركين عن هاي المنحة</label>`}
       ` : `
         <div><label>النص</label><textarea class="field" name="body">${esc(v.body)}</textarea></div>
         <label class="check"><input type="checkbox" name="urgent" ${v.urgent ? "checked" : ""}> 🔴 خبر عاجل</label>
@@ -1059,11 +1128,13 @@
       const f = e.target;
       const data = Object.fromEntries(new FormData(f));
       for (const k in data) if (data[k] === "") data[k] = null;
-      if (isS) data.featured = f.featured.checked; else data.urgent = f.urgent.checked;
+      if (isS) { data.featured = f.featured.checked; data.notify = !!(f.notify && f.notify.checked); } else data.urgent = f.urgent.checked;
       const path = isS ? "/scholarships" : "/announcements";
       try {
-        await api(item ? `${path}/${item.id}` : path, { method: item ? "PUT" : "POST", auth: true, body: JSON.stringify(data) });
+        const btn = f.querySelector(".btn-primary"); btn.disabled = true; if (data.notify) btn.textContent = "⏳ جاري الحفظ والإرسال…";
+        const saved = await api(item ? `${path}/${item.id}` : path, { method: item ? "PUT" : "POST", auth: true, body: JSON.stringify(data) }).finally(() => { btn.disabled = false; });
         close(); store.scholarships = store.news = null; toast("تم الحفظ ✓"); Admin(tab);
+        if (saved && saved.notified) setTimeout(() => notifyToast(saved.notified), 1200);
       } catch (err) { handleAdminErr(err); }
     };
   }

@@ -535,3 +535,8 @@ tr:last-child td { border-bottom: 0; }
   .svc-paused b small { display: block; margin: 0; }
   .svc-paused .tag { margin-inline-start: 74px; }
 }
+
+/* email verification */
+.code-input{font-size:1.9rem;letter-spacing:.6em;text-align:center;font-weight:800;padding-inline-start:.6em}
+.link-btn{background:none;border:0;padding:0;color:var(--blue);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+.link-btn:disabled{color:var(--muted);cursor:default;text-decoration:none}

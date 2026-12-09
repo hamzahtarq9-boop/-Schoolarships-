@@ -5,6 +5,8 @@ const { invalidateByTag } = require("@vercel/functions");
 const { load, update } = require("../lib/store");
 const seed = require("../lib/seed");
 const seo = require("../lib/seo");
+const mail = require("../lib/mail");
+const crypto = require("crypto");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -18,7 +20,7 @@ const send = (res, status, body, headers = {}) => {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.end(JSON.stringify(body));
 };
-const fail = (status, message) => Object.assign(new Error(message), { status });
+const fail = (status, message, extra) => Object.assign(new Error(message), { status, extra });
 const NO_STORE = { "Cache-Control": "no-store" };
 // Public content is cached on Vercel's CDN and purged on every admin edit (see purgeContent).
 const CDN_CACHE = {
@@ -99,7 +101,41 @@ const adminToken = (a) => sign({ sub: a.username, role: "admin", pwv: a.pwv });
 // ---------- users (students) ----------
 const USERS = "users";
 const initUsers = () => ({ nextId: 1, items: [] });
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, favorites: u.favorites || [], createdAt: u.createdAt });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, favorites: u.favorites || [], createdAt: u.createdAt, verified: u.verified !== false, notify: u.notify !== false });
+
+// ---------- email verification codes ----------
+const CODE_TTL = 15 * 60 * 1000, RESEND_GAP = 60 * 1000, MAX_TRIES = 5;
+const codeHash = (email, code) => crypto.createHmac("sha256", JWT_SECRET || "dev").update(email + ":" + code).digest("hex");
+// Stores a fresh code on the user record (inside update) and returns it.
+function newCode(u) {
+  const code = String(crypto.randomInt(100000, 1000000));
+  u.vcode = codeHash(u.email, code); u.vexp = Date.now() + CODE_TTL; u.vtries = 0; u.vsent = Date.now();
+  return code;
+}
+async function mailCode(u, code) {
+  try { await mail.sendOne(u.email, mail.codeEmail(u.name, code)); }
+  catch (e) { console.error("code email failed", e); throw fail(502, "Could not send the code email"); }
+}
+// Issues and emails a new code unless one went out under a minute ago.
+async function resendCode(email) {
+  const r = await update(USERS, initUsers, (d) => {
+    const u = d.items.find((x) => x.email === email);
+    if (!u || u.verified !== false || Date.now() - (u.vsent || 0) < RESEND_GAP) return null;
+    return { u: { ...u }, code: newCode(u) };
+  });
+  if (r) await mailCode(r.u, r.code);
+  return !!r;
+}
+
+// ---------- scholarship notifications ----------
+async function notifyScholarship(s) {
+  if (!mail.enabled()) return { sent: 0, failed: 0, total: 0, error: "email not configured" };
+  const d = await load(USERS, initUsers, { fresh: true });
+  const to = d.items.filter((u) => u.verified !== false && u.notify !== false && EMAIL_RE.test(u.email || ""));
+  const r = await mail.sendMany(to.map((u) => ({ to: [u.email], ...mail.scholarshipEmail(s, u.name, mail.unsubUrl(u.id, JWT_SECRET)) })));
+  if (r.sent) await update(CONTENT, seed, (c) => { const it = c.scholarships.find((x) => x.id === s.id); if (it) it.notifiedAt = new Date().toISOString(); });
+  return { ...r, total: to.length };
+}
 const userToken = (u) => sign({ sub: "u:" + u.id, role: "user", pwv: u.pwv });
 function userIdFrom(req) {
   const p = bearer(req);
@@ -126,14 +162,61 @@ async function usersRoute(req, res, parts) {
     if (!name) throw fail(400, "Name is required");
     if (!EMAIL_RE.test(email)) throw fail(400, "Invalid email");
     if (typeof b.password !== "string" || b.password.length < 8) throw fail(400, "Password must be at least 8 characters");
+    if (b.website) return send(res, 201, {}, NO_STORE); // honeypot
     const hash = await bcrypt.hash(b.password, 10);
-    const u = await update(USERS, initUsers, (d) => {
-      if (d.items.some((x) => x.email === email)) throw fail(409, "Email already registered");
-      const u = { id: d.nextId++, name, email, hash, pwv: 1, favorites: [], createdAt: new Date().toISOString() };
-      d.items.push(u);
-      return u;
+    const verify = mail.enabled();
+    const notify = b.notify !== false;
+    const r = await update(USERS, initUsers, (d) => {
+      const old = d.items.find((x) => x.email === email);
+      // An address that never confirmed its code can sign up again (e.g. a typo in the password).
+      if (old && !(verify && old.verified === false)) throw fail(409, "Email already registered");
+      if (old && Date.now() - (old.vsent || 0) < RESEND_GAP) throw fail(429, "Please wait a minute before asking for another code");
+      const u = old || { id: d.nextId++, favorites: [], createdAt: new Date().toISOString(), pwv: 1 };
+      Object.assign(u, { name, email, hash, notify });
+      if (old) u.pwv += 1;
+      if (!old) d.items.push(u);
+      if (!verify) return { u: { ...u } };
+      u.verified = false;
+      return { u: { ...u }, code: newCode(u) };
     });
-    return send(res, 201, { token: userToken(u), user: publicUser(u) }, NO_STORE);
+    if (r.code) { await mailCode(r.u, r.code); return send(res, 202, { needVerify: true, email }, NO_STORE); }
+    return send(res, 201, { token: userToken(r.u), user: publicUser(r.u) }, NO_STORE);
+  }
+
+  if (m === "POST" && action === "verify") {
+    const b = await readBody(req);
+    const email = (str(b.email, 200) || "").toLowerCase(), code = String(b.code || "").replace(/\D/g, "");
+    const r = await update(USERS, initUsers, (d) => {
+      const u = d.items.find((x) => x.email === email);
+      if (!u || u.verified !== false || !u.vcode) throw fail(400, "Invalid code");
+      if ((u.vtries || 0) >= MAX_TRIES) return { err: [429, "Too many attempts, request a new code"] };
+      if (Date.now() > u.vexp) return { err: [410, "Code expired, request a new code"] };
+      const ok = code.length === 6 && crypto.timingSafeEqual(Buffer.from(codeHash(email, code)), Buffer.from(u.vcode));
+      if (!ok) { u.vtries = (u.vtries || 0) + 1; return { err: [400, "Invalid code"], left: MAX_TRIES - u.vtries }; }
+      u.verified = true; delete u.vcode; delete u.vexp; delete u.vtries; delete u.vsent;
+      return { u: { ...u } };
+    });
+    if (r.err) throw fail(r.err[0], r.err[1], r.left != null ? { left: r.left } : undefined);
+    return send(res, 200, { token: userToken(r.u), user: publicUser(r.u) }, NO_STORE);
+  }
+
+  if (m === "POST" && action === "resend") {
+    const b = await readBody(req);
+    const email = (str(b.email, 200) || "").toLowerCase();
+    // Same answer whether or not the address exists.
+    const sent = mail.enabled() ? await resendCode(email) : false;
+    return send(res, 200, { sent }, NO_STORE);
+  }
+
+  if (action === "unsubscribe" && (m === "GET" || m === "POST")) {
+    const id = Number(req.query.u), t = String(req.query.t || "");
+    const good = Number.isInteger(id) && JWT_SECRET && t.length === 32 && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(mail.unsubSig(id, JWT_SECRET)));
+    if (good) await update(USERS, initUsers, (d) => { const u = d.items.find((x) => x.id === id); if (u) u.notify = false; });
+    res.statusCode = good ? 200 : 400;
+    res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
+    return res.end(mail.layout(good
+      ? `<h2 style="color:#0b3f8a">تم إلغاء الاشتراك ✓</h2><p>لن تصلك رسائل عن المنح الجديدة بعد الآن. تقدر ترجع تفعّلها من صفحة حسابك على الموقع.</p>`
+      : `<h2>الرابط غير صالح</h2><p>تقدر توقف التنبيهات من صفحة حسابك على الموقع.</p>`));
   }
 
   if (m === "POST" && action === "login") {
@@ -143,6 +226,10 @@ async function usersRoute(req, res, parts) {
     const u = d.items.find((x) => x.email === email);
     const ok = u && typeof b.password === "string" && (await bcrypt.compare(b.password, u.hash));
     if (!ok) throw fail(401, "Wrong email or password");
+    if (u.verified === false && mail.enabled()) {
+      await resendCode(email);
+      throw fail(403, "Email not verified", { needVerify: true, email });
+    }
     return send(res, 200, { token: userToken(u), user: publicUser(u) }, NO_STORE);
   }
 
@@ -158,9 +245,9 @@ async function usersRoute(req, res, parts) {
     }
     if (m === "PUT" && !sub) {
       const b = await readBody(req);
-      const name = str(b.name, 80);
-      if (!name) throw fail(400, "Name is required");
-      const u = await withUser(req, (u) => { u.name = name; return u; });
+      const name = b.name !== undefined ? str(b.name, 80) : undefined;
+      if (name === null) throw fail(400, "Name is required");
+      const u = await withUser(req, (u) => { if (name) u.name = name; if (typeof b.notify === "boolean") u.notify = b.notify; return u; });
       return send(res, 200, publicUser(u), NO_STORE);
     }
     if (m === "PUT" && sub === "favorites") {
@@ -217,8 +304,11 @@ async function crud(req, res, key, id, clean, sortFn) {
   if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
 
   let result, status = 200;
+  let notify = false;
   if (m === "POST" && id == null) {
-    const item = clean(await readBody(req));
+    const raw = await readBody(req);
+    notify = key === "scholarships" && raw.notify === true;
+    const item = clean(raw);
     result = await update(CONTENT, seed, (d) => {
       const it = { id: d.nextId++, ...item, [key === "scholarships" ? "createdAt" : "publishedAt"]: new Date().toISOString() };
       d[key].push(it);
@@ -240,6 +330,7 @@ async function crud(req, res, key, id, clean, sortFn) {
     throw fail(405, "Method not allowed");
   }
   await purgeContent();
+  if (notify) result = { ...result, notified: await notifyScholarship(result).catch((e) => ({ sent: 0, error: e.message })) };
   return send(res, status, status === 204 ? undefined : result, NO_STORE);
 }
 
@@ -277,9 +368,15 @@ module.exports = async (req, res) => {
       }
 
       case "health":
-        return send(res, 200, { status: "UP" }, NO_STORE);
+        return send(res, 200, { status: "UP", email: mail.enabled() }, NO_STORE);
 
       case "scholarships":
+        if (parts[2] === "notify" && req.method === "POST") {
+          if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+          const s = (await load(CONTENT, seed, { fresh: true })).scholarships.find((x) => x.id === numId());
+          if (!s) throw fail(404, "Not found");
+          return send(res, 200, await notifyScholarship(s), NO_STORE);
+        }
         return await crud(req, res, "scholarships", numId(), cleanScholarship, newest);
 
       case "announcements":
@@ -344,7 +441,7 @@ module.exports = async (req, res) => {
     }
   } catch (e) {
     if (e instanceof SyntaxError) return send(res, 400, { status: 400, message: "Invalid JSON" });
-    if (e.status) return send(res, e.status, { status: e.status, message: e.message }, NO_STORE);
+    if (e.status) return send(res, e.status, { status: e.status, message: e.message, ...(e.extra || {}) }, NO_STORE);
     console.error(e);
     return send(res, 500, { status: 500, message: "Server error" }, NO_STORE);
   }

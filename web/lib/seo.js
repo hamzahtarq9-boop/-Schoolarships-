@@ -120,4 +120,4 @@ ${urls.map((u) => `  <url><loc>${SITE_URL}${u.loc}</loc><lastmod>${u.lastmod}</l
 `;
 }
 
-module.exports = { PAGES, renderPage, sitemap };
+module.exports = { PAGES, renderPage, sitemap, SITE_URL };
