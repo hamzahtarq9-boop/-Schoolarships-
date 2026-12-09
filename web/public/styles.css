@@ -585,3 +585,13 @@ tr:last-child td { border-bottom: 0; }
 .faq-cta-top > * { min-width: 0; } .faq-cta-top .btn { white-space: normal; text-align: center; }
 @media (max-width: 760px) { .faq-socials { grid-template-columns: 1fr 1fr; } .faq-cta-top .btn { width: 100%; justify-content: center; } }
 @media (max-width: 400px) { .faq-socials { grid-template-columns: 1fr; } }
+
+/* Share buttons on posts */
+.share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.share-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; border: 0; font: inherit; font-size: .85rem; font-weight: 700; color: #fff; cursor: pointer; transition: transform .2s, filter .2s; }
+.share-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.share-btn svg { width: 16px; height: 16px; }
+.share-btn.wa { background: #25d366; } .share-btn.tg { background: #229ed9; }
+.share-btn.cp { background: var(--brand-ink, #0A1F44); color: #F3E3B0; }
+.news-item h3 a { color: inherit; } .news-item h3 a:hover { color: var(--blue); }
+.news-title { font-size: 1.6rem; margin: 8px 0 10px; }

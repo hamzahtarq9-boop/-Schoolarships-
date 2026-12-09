@@ -42,6 +42,10 @@
       "destination": "/api/index?__p=page&id=:id"
     },
     {
+      "source": "/news/:id",
+      "destination": "/api/index?__p=page&news=:id"
+    },
+    {
       "source": "/:page(scholarships|services|news|faq|about|contact|login|register|account|admin)",
       "destination": "/api/index?__p=page&page=:page"
     }

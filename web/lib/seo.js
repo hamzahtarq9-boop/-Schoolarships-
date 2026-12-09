@@ -5,9 +5,8 @@ const path = require("path");
 
 const SITE_URL = (process.env.SITE_URL || "https://minahgaza.org").replace(/\/$/, "");
 const SITE_NAME = "Tawjihi Channel — منح دراسية";
-// The share image lives on the vercel.app host: WhatsApp builds link previews on the
-// sender's phone, and that host resolves everywhere even while a new domain's DNS spreads.
-const DEFAULT_IMAGE = (process.env.SHARE_IMAGE_URL || "https://minahgaza.vercel.app/share.jpg");
+// Image shown in link previews (WhatsApp, Telegram, Facebook…), 1200×630.
+const DEFAULT_IMAGE = process.env.SHARE_IMAGE_URL || `${SITE_URL}/share.jpg`;
 
 const DEGREES = { Bachelor: "البكالوريوس", Master: "الماجستير", PhD: "الدكتوراه", Diploma: "الدبلوم", Training: "التدريب" };
 const COVERAGE = { "Fully Funded": "ممولة بالكامل", Partial: "ممولة جزئياً" };
@@ -81,9 +80,23 @@ function scholarshipBody(s) {
 }
 
 // Returns { status, html } for a page request.
-function renderPage({ page, scholarship, id }) {
+function renderPage({ page, scholarship, id, news }) {
   let meta, body = "", status = 200;
-  if (id != null) {
+  if (news != null) {
+    if (news) {
+      meta = {
+        title: `${news.urgent ? "🔴 " : "📰 "}${news.title}`,
+        desc: clip(news.body, 230) || PAGES.news.desc,
+        url: `${SITE_URL}/news/${news.id}`,
+        image: DEFAULT_IMAGE,
+        type: "article",
+      };
+      body = `<article class="container" style="padding:40px 0"><h1>${esc(news.title)}</h1><p style="white-space:pre-line">${esc(news.body)}</p></article>`;
+    } else {
+      status = 404;
+      meta = { title: "الخبر غير موجود", desc: "هذا الخبر غير موجود أو تم حذفه.", url: SITE_URL + "/news", image: DEFAULT_IMAGE, noindex: true };
+    }
+  } else if (id != null) {
     if (scholarship) {
       const t = `${scholarship.title}${scholarship.country ? " — " + scholarship.country : ""}`;
       meta = {
@@ -136,6 +149,7 @@ function sitemap(content) {
     { loc: "/about", lastmod: today, priority: "0.3", changefreq: "monthly" },
     { loc: "/contact", lastmod: today, priority: "0.3", changefreq: "monthly" },
     ...content.scholarships.map((s) => ({ loc: `/scholarship/${s.id}`, lastmod: day(s.updatedAt || s.createdAt), priority: "0.8", changefreq: "weekly" })),
+    ...(content.announcements || []).map((a) => ({ loc: `/news/${a.id}`, lastmod: day(a.publishedAt), priority: "0.5", changefreq: "monthly" })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

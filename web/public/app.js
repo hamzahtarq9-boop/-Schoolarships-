@@ -424,6 +424,8 @@
     };
   }
   document.addEventListener("click", (e) => {
+    const cp = e.target.closest("[data-copy]");
+    if (cp) { navigator.clipboard.writeText(cp.dataset.copy).then(() => toast("تم نسخ الرابط ✓")); return; }
     const sc = e.target.closest("[data-scroll]");
     if (sc) { const t = document.getElementById(sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: "smooth" }); return; }
     const b = e.target.closest("[data-order]");
@@ -529,7 +531,7 @@
 
       ${news.length ? `<section class="block" style="padding-top:0"><div class="container">
         <div class="section-head reveal"><h2>📰 آخر الأخبار</h2><a class="btn btn-ghost btn-sm" href="/news">كل الأخبار ←</a></div>
-        <div class="news-mini">${news.slice(0, 3).map(newsItem).join("")}</div>
+        <div class="news-mini">${news.slice(0, 3).map((a) => newsItem(a)).join("")}</div>
       </div></section>` : ""}`;
 
     // Rotating headline word
@@ -708,19 +710,40 @@
     };
   }
 
-  const newsItem = (a) => `
-    <article class="news-item reveal ${a.urgent ? "urgent" : ""}">
+  // Share buttons for one post. WhatsApp/Telegram build the preview from the page's own link.
+  const shareRow = (url, title) => `
+    <div class="share-row">
+      <span class="muted">شارك:</span>
+      <a class="share-btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(title + "\n" + url)}">${ICONS.whatsapp}<span>واتساب</span></a>
+      <a class="share-btn tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}">${ICONS.telegram}<span>تيليجرام</span></a>
+      <button type="button" class="share-btn cp" data-copy="${esc(url)}">🔗<span>نسخ الرابط</span></button>
+    </div>`;
+  const newsUrl = (a) => location.origin + "/news/" + a.id;
+  const newsItem = (a, full) => `
+    <article class="news-item reveal ${a.urgent ? "urgent" : ""}" id="news-${a.id}">
       <div class="meta">${a.urgent ? `<span class="tag red">🔴 عاجل</span>` : ""}<span class="tag">${fmtDate(a.publishedAt)}</span></div>
-      <h3>${esc(a.title)}</h3>
+      ${full ? `<h1 class="news-title">${esc(a.title)}</h1>` : `<h3><a href="/news/${a.id}">${esc(a.title)}</a></h3>`}
       <p class="muted" style="white-space:pre-line">${esc(a.body)}</p>
+      ${shareRow(newsUrl(a), a.title)}
     </article>`;
+  async function NewsPost(id) {
+    const a = (await loadNews()).find((x) => String(x.id) === String(id));
+    if (!a) { app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><div style="font-size:2.5rem">📰</div><h3>الخبر غير موجود</h3><a class="btn btn-primary" href="/news" style="margin-top:12px">كل الأخبار</a></div></div>`; return; }
+    document.title = a.title + " | Tawjihi Channel";
+    app.innerHTML = `
+      <div class="container" style="padding:34px 0 60px;max-width:820px">
+        <a href="/news" class="muted" style="display:inline-block;margin-bottom:14px">→ كل الأخبار</a>
+        ${newsItem(a, true)}
+        <div style="margin-top:30px">${socialHub("تابعنا ليصلك كل جديد 📣")}</div>
+      </div>`;
+  }
 
   async function News() {
     const list = await loadNews();
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>📰 الأخبار والإعلانات</h1><p>آخر التحديثات حول المنح ومواعيد التقديم</p></div></div>
       <div class="container" style="padding:30px 0 60px">
-        <div class="news">${list.map(newsItem).join("") || `<div class="empty">لا توجد أخبار حالياً</div>`}</div>
+        <div class="news">${list.map((a) => newsItem(a)).join("") || `<div class="empty">لا توجد أخبار حالياً</div>`}</div>
         <div style="margin-top:30px">${socialHub("تابعنا ليصلك كل جديد 📣")}</div>
       </div>`;
   }
@@ -1265,6 +1288,7 @@
       if (!parts.length) await Home();
       else if (parts[0] === "scholarships") await Listing(params);
       else if (parts[0] === "scholarship" && parts[1]) await Detail(decodeURIComponent(parts[1]));
+      else if (parts[0] === "news" && parts[1]) await NewsPost(decodeURIComponent(parts[1]));
       else if (parts[0] === "news") await News();
       else if (parts[0] === "faq") await Faq();
       else if (parts[0] === "about") About();

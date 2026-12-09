@@ -14,6 +14,8 @@ http.createServer((req, res) => {
   if (p === "/sitemap.xml") return toApi("__p=sitemap");
   let m = p.match(/^\/scholarship\/([^/]+)$/);
   if (m) return toApi("__p=page&id=" + encodeURIComponent(m[1]));
+  m = p.match(/^\/news\/([^/]+)$/);
+  if (m) return toApi("__p=page&news=" + encodeURIComponent(m[1]));
   m = p.match(PAGES);
   if (m) return toApi("__p=page&page=" + m[1]);
   let f = path.join(__dirname, "public", decodeURIComponent(p));

@@ -354,11 +354,14 @@ module.exports = async (req, res) => {
       // HTML pages with per-page <head> tags (see vercel.json rewrites).
       case "page": {
         if (req.method !== "GET" && req.method !== "HEAD") throw fail(405, "Method not allowed");
-        const id = req.query.id != null ? (/^\d+$/.test(req.query.id) ? Number(req.query.id) : -1) : null;
+        const asId = (v) => (v == null ? null : /^\d+$/.test(v) ? Number(v) : -1);
+        const id = asId(req.query.id), newsId = asId(req.query.news);
         const page = req.query.page;
-        if (id == null && !seo.PAGES[page]) throw fail(404, "Not found");
-        const scholarship = id != null ? (await load(CONTENT, seed, { fresh: true })).scholarships.find((x) => x.id === id) : null;
-        const out = seo.renderPage({ page, id, scholarship });
+        if (id == null && newsId == null && !seo.PAGES[page]) throw fail(404, "Not found");
+        const data = id != null || newsId != null ? await load(CONTENT, seed, { fresh: true }) : null;
+        const scholarship = id != null ? data.scholarships.find((x) => x.id === id) : null;
+        const news = newsId != null ? data.announcements.find((x) => x.id === newsId) || false : null;
+        const out = seo.renderPage({ page, id, scholarship, news });
         return sendText(res, out.status, out.html, "text/html; charset=utf-8");
       }
 
