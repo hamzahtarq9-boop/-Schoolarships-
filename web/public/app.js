@@ -725,7 +725,7 @@
   // ---------- FAQ ----------
   // Questions live in /faq-data.js (also used by the server for Google's FAQ markup).
   const loadFaq = () => window.FAQ_DATA ? Promise.resolve(window.FAQ_DATA) : new Promise((ok, no) => {
-    const s = document.createElement("script"); s.src = "/faq-data.js?v=10";
+    const s = document.createElement("script"); s.src = "/faq-data.js?v=11";
     s.onload = () => ok(window.FAQ_DATA); s.onerror = no; document.head.appendChild(s);
   });
   async function Faq() {
@@ -733,15 +733,18 @@
     const total = data.reduce((n, c) => n + c.items.length, 0);
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>❓ الأسئلة الشائعة</h1><p>إجابات مبسطة لأكثر الأسئلة اللي بتوصلنا عن المنح والتقديم</p>
-        <div class="faq-search"><span>🔍</span><input id="faqQ" type="search" placeholder="ابحث في ${total} سؤال… مثلاً: آيلتس، رسالة الدافع، ممولة" autocomplete="off"></div>
+        <div class="faq-search"><span>🔍</span><input id="faqQ" type="search" placeholder="ابحث في ${total} سؤال… مثلاً: آيلتس، رسالة الدافع، الإجلاء" autocomplete="off"></div>
       </div></div>
       <div class="container faq-wrap">
         <div class="faq-cats">${[["all", "✨", "الكل"], ...data.map((c) => [c.cat, c.icon, c.title])].map(([k, i, t], n) => `<button class="chip ${n ? "" : "on"}" data-cat="${k}">${i} ${esc(t)}</button>`).join("")}</div>
         ${data.map((c) => `<section class="faq-sec reveal" data-sec="${c.cat}"><h2><span>${c.icon}</span>${esc(c.title)}</h2>
           ${c.items.map((it) => `<details class="faq-item" data-k="${esc(it.k || "")}"><summary>${esc(it.q)}<i aria-hidden="true">+</i></summary><div class="faq-a">${it.a}</div></details>`).join("")}</section>`).join("")}
         <div class="empty faq-none" hidden><div style="font-size:2.4rem">🤔</div><h3>ما لقينا سؤال بهالكلمات</h3><p class="muted">جرّب كلمة ثانية، أو اسألنا مباشرة.</p></div>
-        <div class="faq-cta reveal"><div><h3>ما لقيت جواب سؤالك؟</h3><p>اسألنا مباشرة، بنرد عليك بأسرع وقت 💬</p></div>
-          <div class="faq-cta-btns">${WA_NUM ? `<a class="btn btn-wa" href="${waLink("مرحباً 👋 عندي سؤال عن المنح:")}" target="_blank" rel="noopener">راسلنا على الواتساب</a>` : ""}<a class="btn btn-ghost" href="/contact">صفحة التواصل</a></div></div>
+        <div class="faq-cta reveal">
+          <div class="faq-cta-top"><div><h3>ما لقيت جواب سؤالك؟ 💬</h3><p>انضم لمجتمعنا واسألنا مباشرة، أو اطلب مساعدتنا بتجهيز ملفك</p></div>
+            <a class="btn btn-gold" href="/services">✍️ اطلب خدمة: CV / رسالة دافع / متابعة تقديم</a></div>
+          <div class="faq-socials">${SOCIALS.map((x) => `<a class="sbtn ${x.key}" href="${esc(x.url)}" target="_blank" rel="noopener">${ICONS[x.icon]}<span>${{ telegram: "قناة التليجرام", wachannel: "قناة الواتساب", wagroup: "مجموعة الواتساب", instagram: "إنستغرام" }[x.key] || x.name}</span></a>`).join("")}</div>
+        </div>
       </div>`;
     const q = $("#faqQ"), items = $$(".faq-item"), secs = $$(".faq-sec");
     let cat = "all";
