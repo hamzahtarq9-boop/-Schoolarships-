@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Certificate of Volunteer Service — TK-VOL-2026-1209</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  /* =========================================================
+     A4 landscape — exactly one page
+     ========================================================= */
+  @page { size: A4 landscape; margin: 0; }
+
+  :root {
+    --navy:  #1B365D;
+    --olive: #2C4C3B;
+    --warm:  #8A8378;
+    --rule:  #D6D2C8;
+    --ink:   #1F2328;
+    --soft:  #4A4F57;
+    --paper: #FDFDFB;
+    --tint:  #F4F3EE;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 297mm; height: 210mm;
+    background: #E6E5E0;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+
+  .sheet {
+    position: relative;
+    width: 297mm; height: 210mm;
+    margin: 0 auto;
+    background: var(--paper);
+    overflow: hidden;
+    break-inside: avoid; break-after: avoid;
+    color: var(--ink);
+    font-family: 'Merriweather', Georgia, serif;
+  }
+
+  /* ---------- Frame: navy rule + microtext band + olive hairline ---------- */
+  .frame-outer { position: absolute; inset: 6mm; border: 1.2pt solid var(--navy); }
+  .frame-inner { position: absolute; inset: 9.2mm; border: 0.5pt solid var(--olive); }
+
+  .micro {
+    position: absolute; overflow: hidden; white-space: nowrap;
+    font-family: 'Inter', sans-serif; font-size: 4.2pt; letter-spacing: 0.9pt;
+    color: #A9A396; line-height: 1;
+  }
+  .micro.top    { top: 7mm;    left: 7mm; right: 7mm; height: 1.8mm; }
+  .micro.bottom { bottom: 7mm; left: 7mm; right: 7mm; height: 1.8mm; }
+  .micro.left, .micro.right { top: 7mm; bottom: 7mm; width: 1.8mm; writing-mode: vertical-rl; }
+  .micro.left  { left: 7mm;  transform: rotate(180deg); }
+  .micro.right { right: 7mm; }
+
+  .watermark {
+    position: absolute; left: 50%; top: 58%;
+    width: 86mm; transform: translate(-50%, -50%);
+    opacity: 0.03; filter: grayscale(100%); pointer-events: none;
+  }
+
+  .content {
+    position: absolute; inset: 12.5mm 15mm 10.5mm 15mm;
+    display: flex; flex-direction: column;
+  }
+
+  /* ---------- Header ---------- */
+  .header {
+    display: grid; grid-template-columns: 1fr 22mm 1fr;
+    align-items: center; column-gap: 6mm;
+    padding-bottom: 2.4mm; border-bottom: 0.5pt solid var(--rule);
+  }
+  .header .logo { width: 16mm; display: block; justify-self: center; }
+  .org-en .name { font-weight: 700; font-size: 13pt; color: var(--navy); letter-spacing: 0.2pt; }
+  .org-en .sub, .org-ar .sub {
+    font-family: 'Inter', sans-serif; font-size: 6.8pt; color: var(--warm);
+    letter-spacing: 1.6pt; text-transform: uppercase; margin-top: 1mm;
+  }
+  .org-ar { direction: rtl; text-align: right; }
+  .org-ar .name { font-family: 'Cairo', sans-serif; font-weight: 700; font-size: 15pt; color: var(--navy); line-height: 1.25; }
+  .org-ar .sub { font-family: 'Cairo', sans-serif; font-size: 8pt; letter-spacing: 0; text-transform: none; margin-top: 0; }
+  .org-en .coop { font-family: 'Merriweather', serif; font-style: italic; font-size: 7.6pt; color: var(--olive); margin-top: 0.6mm; }
+  .org-en .coop b { font-style: normal; font-weight: 700; }
+  .org-ar .coop { font-family: 'Cairo', sans-serif; font-size: 8.6pt; color: var(--olive); line-height: 1.35; }
+  .org-ar .coop b { font-weight: 700; }
+  .doc-tag {
+    display: inline-block; margin-top: 1.4mm; padding: 0.5mm 2mm;
+    border: 0.5pt solid var(--olive); color: var(--olive);
+    font-family: 'Inter', sans-serif; font-size: 5.8pt; font-weight: 600; letter-spacing: 1.2pt;
+  }
+  .org-ar .doc-tag { font-family: 'Cairo', sans-serif; font-size: 7pt; letter-spacing: 0; padding: 0 2mm; }
+
+  /* ---------- Title ---------- */
+  .title { text-align: center; margin-top: 1.6mm; }
+  .title .en {
+    font-family: 'Inter', sans-serif; font-weight: 600; font-size: 9pt;
+    color: var(--olive); letter-spacing: 4.2pt; text-transform: uppercase;
+  }
+  .title .ar {
+    font-family: 'Amiri', serif; font-weight: 700; font-size: 18pt;
+    color: var(--navy); direction: rtl; line-height: 1.1; margin-top: 0.3mm;
+  }
+  .lead {
+    text-align: center; margin-top: 1mm;
+    font-family: 'Merriweather', serif; font-style: italic; font-size: 7.8pt; color: var(--soft);
+  }
+  .lead .ar { font-family: 'Amiri', serif; font-style: normal; font-size: 10pt; }
+
+  /* ---------- Holder (focal point) ---------- */
+  .holder { text-align: center; margin-top: 1.2mm; }
+  .holder .en {
+    font-family: 'Merriweather', serif; font-weight: 700; font-size: 17pt;
+    color: var(--navy); letter-spacing: 1.6pt; line-height: 1.2;
+  }
+  .holder .ar {
+    font-family: 'Amiri', serif; font-weight: 700; font-size: 15pt;
+    color: var(--olive); direction: rtl; line-height: 1.25;
+  }
+
+  /* ---------- Data strip ---------- */
+  .data {
+    display: grid; grid-template-columns: 0.9fr 1.25fr 1fr 1fr 1fr;
+    margin: 2.4mm 6mm 0; background: var(--tint);
+    border-top: 0.8pt solid var(--navy); border-bottom: 0.5pt solid var(--rule);
+  }
+  .data > div { padding: 1mm 3mm; text-align: center; border-left: 0.5pt solid var(--rule); }
+  .data > div:first-child { border-left: 0; }
+  .data .k {
+    font-family: 'Inter', sans-serif; font-size: 5.6pt; font-weight: 600;
+    color: var(--warm); letter-spacing: 0.9pt; text-transform: uppercase;
+  }
+  .data .k .ar { font-family: 'Cairo', sans-serif; text-transform: none; letter-spacing: 0; font-size: 6.6pt; }
+  .data .v {
+    font-family: 'Inter', sans-serif; font-size: 8.4pt; font-weight: 600;
+    color: var(--ink); letter-spacing: 0.4pt; margin-top: 0.3mm;
+  }
+
+  /* ---------- Bilingual body ---------- */
+  .body {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: 1fr 0 1fr; column-gap: 7mm;
+    margin-top: 2.4mm;
+  }
+  .divider { border-left: 0.5pt solid var(--rule); }
+  .col-en { direction: ltr; counter-reset: d; }
+  .col-ar { counter-reset: d; }
+  .col-ar { direction: rtl; }
+
+  .h {
+    font-family: 'Inter', sans-serif; font-size: 6.8pt; font-weight: 700;
+    color: var(--olive); letter-spacing: 1.4pt; text-transform: uppercase;
+    padding-bottom: 0.4mm; margin: 1.2mm 0 0.7mm; border-bottom: 0.5pt solid var(--rule);
+  }
+  .col-ar .h { font-family: 'Cairo', sans-serif; font-size: 8pt; letter-spacing: 0; line-height: 1.4; }
+
+  .col-en p, .col-en li {
+    font-family: 'Merriweather', serif; font-size: 7.5pt; line-height: 1.5;
+    text-align: justify; hyphens: auto; color: var(--ink);
+  }
+  .col-ar p, .col-ar li {
+    font-family: 'Amiri', serif; font-size: 9.9pt; line-height: 1.38;
+    text-align: justify; color: var(--ink);
+  }
+
+  ol.duties { list-style: none; margin: 1mm 0 1.2mm; }
+  ol.duties li { counter-increment: d; position: relative; margin-bottom: 0.4mm; }
+  .col-en ol.duties li { padding-left: 5.6mm; }
+  .col-ar ol.duties li { padding-right: 5.6mm; }
+  ol.duties li::before {
+    content: counter(d, decimal-leading-zero);
+    position: absolute; top: 0.2mm;
+    font-family: 'Inter', sans-serif; font-size: 6.6pt; font-weight: 700; color: var(--olive);
+  }
+  .col-en ol.duties li::before { left: 0; }
+  .col-ar ol.duties li::before { right: 0; top: 0.9mm; }
+  .term { font-style: italic; }
+  .col-ar .term { font-family: 'Inter', sans-serif; font-style: normal; font-size: 7pt; direction: ltr; unicode-bidi: isolate; }
+  .closing { color: var(--soft) !important; }
+
+  /* ---------- Footer: verification · stamp · signature ---------- */
+  .footer {
+    display: grid; grid-template-columns: 1.3fr 1fr 1.3fr;
+    align-items: end; column-gap: 6mm; margin-top: 1.6mm;
+  }
+  .verify { display: flex; align-items: flex-end; gap: 3mm;
+    font-family: 'Inter', sans-serif; font-size: 6.4pt; color: var(--soft); line-height: 1.5; }
+  .qr { flex: none; width: 17mm; height: 17mm; padding: 1.1mm; background: #fff; border: 0.5pt solid var(--rule); }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .verify .lbl { font-weight: 700; color: var(--navy); letter-spacing: 1pt; text-transform: uppercase; font-size: 6pt; }
+  .verify .url { color: var(--navy); font-weight: 600; }
+  .verify .ar { font-family: 'Cairo', sans-serif; direction: rtl; text-align: left; font-size: 6.6pt; }
+
+  .stamp {
+    width: 42mm; height: 22mm; margin: 0 auto; border-radius: 1.5mm;
+    border: 0.6pt solid var(--warm); position: relative;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+  }
+  .stamp::before { content: ""; position: absolute; inset: 1.5mm; border-radius: 1mm; border: 0.5pt dashed var(--rule); }
+  .stamp span { font-family: 'Inter', sans-serif; font-size: 5.4pt; color: var(--warm); letter-spacing: 0.9pt; text-transform: uppercase; line-height: 1.5; }
+  .stamp .ar { display: block; font-family: 'Cairo', sans-serif; font-size: 6.8pt; letter-spacing: 0; text-transform: none; }
+
+  .sign { text-align: center; }
+  .sign .line { height: 8mm; border-bottom: 0.6pt solid var(--ink); margin: 0 5mm 1.2mm; }
+  .sign .names { display: flex; justify-content: center; align-items: baseline; gap: 3mm; }
+  .sign .who-en { font-weight: 700; font-size: 8pt; color: var(--navy); }
+  .sign .who-ar { font-family: 'Amiri', serif; font-weight: 700; font-size: 11pt; color: var(--navy); direction: rtl; }
+  .sign .role { font-family: 'Inter', sans-serif; font-size: 6.6pt; color: var(--soft); margin-top: 0.3mm; }
+  .sign .role .ar { font-family: 'Cairo', sans-serif; }
+  .sign .id { font-family: 'Inter', sans-serif; font-size: 6.6pt; color: var(--soft); }
+  .sign .id b { color: var(--ink); font-weight: 600; letter-spacing: 0.5pt; }
+
+  /* ---------- Bottom contact band ---------- */
+  .band {
+    margin-top: 1.6mm; background: var(--navy); color: #E9EDF3;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1.5mm 5mm;
+    font-family: 'Inter', sans-serif; font-size: 6.4pt; letter-spacing: 0.3pt;
+  }
+  .band b { color: #fff; font-weight: 600; }
+  .band .sep { opacity: 0.45; }
+  .band .ar { font-family: 'Cairo', sans-serif; direction: rtl; font-size: 7pt; }
+
+  @media screen { body { height: auto; padding: 10mm 0; } .sheet { box-shadow: 0 3px 18px rgba(0,0,0,.14); } }
+  @media print  { html, body { background: none; } body { padding: 0; } .sheet { box-shadow: none; } }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <div class="frame-outer"></div>
+  <div class="frame-inner"></div>
+  <div class="micro top">TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · </div>
+  <div class="micro bottom">TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · </div>
+  <div class="micro left">TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · </div>
+  <div class="micro right">TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · TAKIYAT AL-KHAIR · AL-KHAIR SHELTER CENTER · تكية الخير · مركز إيواء الخير · TK-VOL-2026-1209 · </div>
+  <img class="watermark" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIAN4A4gMBIgACEQEDEQH/xAAcAAEAAgIDAQAAAAAAAAAAAAAABgcEBQEDCAL/xABREAABAwMCAwQFBwcIBwcFAAABAgMEAAURBhIhMUEHE1FhFCIycYEjQlKRlKHRCBUWVGJysRckM1aCkqLBNHOTwuHw8UNTY2SDsrQlN0RGVf/EABoBAQADAQEBAAAAAAAAAAAAAAABAgQDBQb/xAAuEQACAgEDAgMHBAMAAAAAAAAAAQIRAwQSMRMhQVFxBRQiYYGRsTKhwdFCUuH/2gAMAwEAAhEDEQA/ALxpSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSul95phtTjziG0p9pSlYA+NAd1KjK9e6RQVJOobcccymQFD6xWztV+tV3SVWq4xJgHMMPJWU+/B4UBs6UpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAcVgXe6wLLCcm3OU1Fjo5uOqwPcPE+Q4mo5r7X1u0fECVfzm6Oj5CGg+srzV4D/AJGarJvT931VKRftfvSO4B+QgR0KJAPHAQM7QfiTjj0NZ8+fHgjum/7foWjBydIkUztNvGpJCoWg7Ue7T6q7lMGEp58Qn7xk56bawZWnI5U1I1rd5l8muK+RhpUdi1+DbYxn3+qAOJwONZUzUi7aqHZLHpmWmQ8k+hsutpZawOajxyAOZyBnqetfFnh6siuOzX7Vb13F5OHZb83ecZyEJSkeogfRB49cmvE1GszzVyahHwVpN/XwXoaYQhH5v9jf262x2bf3Dlsgx0L/APxkIStIT0CjjCj49PM8zo7n2eWOW96RDS9bZafWS/EWU7T44/AitglGsVjiqwo96XVH7qyGW9SIPy5szg/Y71H34P8ACvEU9Rim5wzJP5S/s1vpyVOL+xpYkvtB0r/QyGtSwG/+yeJD4GOiuZP96ppo/X1m1QoxGlLh3JvPeQZI2uJxzx0UPdy6gVhNLuO35aFH3f8AhP7v4pFazUekbdqFKZEhtca4IwUS2ODiFDiMkcDj39OYr1dN7ecWo6lL1VfvRmyaZPvD7Fn0qrrJq266Ufj2vXDnfwXVd3FvaPZHgl7w/e+vhk1ZyVBadyCCk+FfS48kMkVODtMxtNOmdlKUroQKUpQClKUApSlAKUpQClKUApSlAKUpQClKUBxmoR2ka7b0pGahwUCVfJfCLGHHbxxvUB0zwA6n4kbrWWo4uldPybtLAPdjDTecFxw+ykf88Bk9Kq/Qdofdff11qtW6fMO+OlQ/okHgFAdCRwSOg99ZdVqY6fG5vv5LzZaEdzoy9GaLeizV6h1Q6Zt8kHflziGSf94chjgMYHLhKb3dI1ntr0+WFKSkYQ2j23VnglCR1KjXQ5qGFu2tR7g+rl6kJz7jiohF1A7qPUgubNgu8u32vKYbbTaMF/5ziwVAZHAJAzjieHKvkfd9Vrc7y6hfCu9ceiXqbd8McdseSU6ds77Djt2vG1V3mgF7HFLCPmso8h1PU8ePOs2bMLE62wGU7nJS1FX7DSE5Uo/EoT71Vp1aouwG1vR17V+8lA/3jWlsN9vV0v1zubOmpC0tAQGgt4J7jYSXE56kqIzjokeFVeg1OWcs2ZKkuytV5Jc8L+CerGKSTLA21ztrRC56h/qwv7YisO937UVvtM2X+jwaLLKlhZlpUE8OBIHE4PSsEPZeeUkrX3R1eeJurXMXNenLCUpjsyTGYP09gG9Xu37k/wBis+ofp6RqK22OFCTpVeGmUpKly0pK181KIxwKlblfGtl+ctTf1XR9vT+FddT7Nm8j6dV6rw8fryVhmVdzcTIMe4RXIk1lD0d1O1xtQ4K/4jmCOIqM6dvLuiJ0e3zpCpOlZq9kCao7vQ15/oln6OcgHp7gcbAXHUv9Wm/t6PwrRRHZsifeNOXnTqlxpf8APO6akIWW23FYV4f9olShjiCcV6nshZ9I5bpJx8rX1fqjjncZlx5zSoF2c3eVHemaRvLpcn2wBUZ9R4yop9hfmUjCT8OuantfXRkpJSXDMRzSlKsBSlKAUpSgFKUoBSlKAUpSgFKUoBSla3UFyTZ7HcLmsbhDjre2/S2pyB8cYoCptXrPaB2nsaebUpVmsvry9p9Va8jcPfnajy9arMDaQkBO0ADACeAAHLHlUI7F7MuLphd3netNuzypCnFD1igZCc+OTuV/aFWAEDwr5f2rN5su1cR/Jpw/CrIrr66yLVp1z0A5uU1xMOEM8e9cOAR5gZPwFbOyWhmyWiHbIu3uorIRlIxuPzlHzKsn41oZTYvPaa02oj0TT0PvVJJ5yXvZz7kYI8KmC3orftvtJ/tis+XTyjhjjXj3f8L6L8llL4rMC8zU2qzzbi4MiJHW8R9IpSSB8cYrV6CgOQdG2pDxUXnmPSHVL9orcJcJPn6+PhWD2k3C2y9OptKLhHSu4zI8VZS6MpQXAVHyGEnNSEah0+2AE3aClI4BPfp4AchU+6yjpdqXL/C/6xvW6zN2V1SYyJDPdu8UlSVHzAUFY+6utF9si/YukNXueTWQJsBbe5EtlSfEOCssdJki00i+9M520218idb/ANcjf7UV2olQl+xJZV7liqe6T8h1EfGyoxfQuDrbTc0AbZaZEB4+Skhxsf3kGpcO7X7C0K9ygai3aDGWqNYZbSiPRb5DdVw+aVbCP8YrTo9O1l2vxTX3TKznaMXXiHLUIGq4SN0qzvAvIQPWdiqOHEffnjy4mrEjvNSmG3mVhxp1IUhY5KSRkEVqpENiSw9FkI3sOoU04hXzkqBBH1GtN2USXjpT82y1lUqzSXbe6SMZ7tXq48tpTXueycj6Txv/AB/BwyrvZNKUpXrnIUpSgFKUoBSlKAUpSgOKUFa6+3WPZLVIuMzPcsJyvaMk8QOHxIoQ3RsaVp9Paht2oYZk25/eE+q4g8FIPgR0rcZqE7CafdHNQfthDz2h37fF/wBIuMmPFbwcespxP4Y+NTbJ+ia0WpbW7dXbGEpBaiXNuU+FH5qEObff65RRvsSY6IVzixWoNrRDjRo7aWmVOkrUEpAA9UcOQ8axXNM3KY6VztSz9ix/QxkIaQn3EZP31KQmseeXG4EpbCCp5LSi2kc1KCTgfXXkqMr7JHSyttCaPtd2gzbzLenSvTpz5aK5S8FpDhQjPH1jhJ4nxxUjHZ1pQqKnLLHcV9JwlR/jW30hbTatK2iA4gIcjw2kOAfT2jd/izW42VbJ1XN0+wVFdXPRunjqiwW+PZ4jbIRJlPIQjgsICEpB8tzgP9mpOdLWP/8AkQv9kKzDbQrUAui1jCIZjtp+jle5R+O1H1VqL/r3TFhcUzcLm13yTjumcuKHhkJ5UlDLKkmwmjud0dp1z27HBP8A6VY69AaTVxOnoBP+r/41Hj216V7zbsmFP0+64VILD2h6WvzqWYd0Qh9Rwlt8FtSj5Z51V4tQvFi0cHs90if/ANeg/wB0j/OutXZxpEqybDFA8ADUnZksOO9zu2u89iuBI/zrK21Ws3+zHYirWhrCz/o8V1n/AFMlaP4Gse+6cbYtjLcNyasifDOxb6nAQJLWSc+AyfhUy21xsolkTtuyex1bKjmmGVRNbarj5HcvpiTEpxyUtC0L+9oGpTtrWRIDzWpp9w2p7l+DGZSc8StC3yeHucRXXR4nCb9CJO0bqlKx5cpiHHXIkupaZbSVLWs4AA6mvUOZ30qP6a1ZbNSPy2rcpxRi7CtSk7chWcEf3TUgqE0+6ITTVo5pSlSSKUpQClKUB85qFdrwWrREkoBwHmSrHhvHP7qk93usKzxPSblIRHYBCN6j1PSo1c9S6V1HZpdrXd2EJkNKR6xwUHooZ8Dgj3VSbTTRzyNOLjfcqnQ98csGo4jodKY7ziWpI6KSSRk/ulWf+tXRddXWm13uJaJTu1+TjiPZbycJ3eGTnHuqgbpbJcKWu3yWz3/FCSnk4DwCk+IPT31laomyLlqC5SJgw4X1t7R80J9QD/D9dY4ZXCNGDFmeOLR6WzSopoC+/nXS9vkS3EiRxjHcr21o4Z8yQM/XUrFbk7VnoxkpK0cbU+FNtfVKhxTLHziuFEJBKiABxJNfdVn28ajVZtJJgRnNkm5rLWQcENDisj3+qn+0ajpomyCdpnanNu0p60aXeW1AQdjklr25B5eqeieI5cTwqqXW3G8KcQpO4AgnrkZqUaAtolvyn18Q09Dbx+/Jb/yBrs1DDA0o1K28UPxG9370NCsfdVkkuCCOWm1T7xORDtkV2VIWMpbbGTjxPgPfXbe7Hc7DJ9GvEF2K6RuSlwe0PEHka9G9i+mGLHo+LOLaTOuTaZDrnXYeKEg+GCD7ya2fadppnUukpjJaBmR2lPxV49YLSM7c+CuXxqQUroLtHegqZtOpXHZFtUra1J3fLRCSPWSrngc8fxHCr7sNwcedet85xLkthCHEvpHqyWVZ2Ojp0II6EeBFeOqvbsYvjtwgQmXlgv2eR6OVnmYj6SEoHueQ37gBUOKYLr2021zSq7Iixiua4roekstLCHHEhRQpQBPEhPM4qySQNHfdX2mx3WHb5zxS9KPTiGk8gpXgCeH1+FQjtmvrhfjWFhwhot9/JA+cCcJH+En6qr2+XFy9XSZPfOTJcKgOPBPQDPQD/Ou/UEqXcrjHmS0KMiVEZKcDPeYTsBA81JV9dYp5tyaR5+TUOUZJEv7E0r/SG4qwramGkKPTJWMZ8+B++rm4VWOgF2nR9pdXerhHjXKWpKnGVrBU2kA7EHHXiT/aI6VM7JqmzX11TNtmtvOJRvLY4KCfHFaMPaCT5NGD4YJPk3lKUrsaBSlKAUpSgNPqayx9QWeRb5IwHB6iwOLax7Kh7jXnu+WiXY7iq33Fva4g+qrHquDxT4/5V6bqFdo97t1phsN3K0i4IklQSFpGwEEcCTyJzwrhmxqSszajFGS3N0U/a7ophbbMtQcZSpK2HV+sYjiTlK0/sg+0nqM113/cu8y31Mqa9IecdKVKztUVErGeuFbvhispd4trj6XFaagpCEAFpDqwkkHPHxzyrbLvGnbzcLe9c4C4zQ7tEptC/kgEj1Vg+GPVUOowegrJSaqzEkpKrI+/Nejw7dDYdW2Y6zM3I5h5WNqvgjZ9Zq+9GXv8/wCnIlwUkJeUCh9I6OJOFfAkZHkapHXMVyJq65oJyh5zvmV4GFIUMpxjoPZB/ZrO0zrKVpizejwdjrjk8uLaXxAaCEg48Conn+ya6YsnTk1Lg64svTm1Lgv6la2xXVi9WiJcox+TkI3beqTyKT5g5HwrZVuPQTs5rz3+UhKcc1PaofHu24RcSemVrUD/AOwV6EqkPykbStSLNd20ZbQVxnVeBOFI/guhJqOwe1fnaNfG9wSpmTbngSM8G3lOEfEIx8aze1rTKdNaDZaS6HO9ucZIOOQRELf+5Wk7B9TsWPUj1umDa1du7aQ59F0E7AfI7iPfit3+UHqqPLdY0zGRuXEeEiS4eQXsISkePBeT8KAt3RJQdF2AtjCPzbHwD4d2mtw8pCWnFOEbAklWfDHGqS7E+0QBMTSd2xkZRBkZ59Q2r78H3Ctl20doabYxJ0zaf9Mdb2ynv+5QseyP2iD8AaA891Z/5Pzff6ylMqJ2GFvI6ZQ80ofw++q2baU4F7U52p3HpgCrp/J809NiXe6XOdGej7YqGmg4gp3hwheR8Ep+ugL0pSuCaA+VkDielefLrq1+frAXwLV6M0soba/8ueCk4/aTx95HhUo1F2ivSrjcrZDLbUBUaRGbkde+2K2uA9E5GPjmqyx8nhKSTyCRz91Y8+W6UTBqc10os7VxVtSFREpUp1twtpH0iDgVvbndfRkRERgBIZhMx2JBIJZaTxBH7SyVKz0SUgcSa3ep29P2yVao8oOvTWIbTc9TZwv1UDCcdFqwElXQDzrTXjUVvuc5Us6diIK17ie9UCsDluA4dAPhXFpRtWcGlC1ZHvWdfCUpU686rISAVKUT95NXb2aaQXp+GudcEA3GUACn/uUcDt9+efuHhUd7PdS2h28tQmNNMxJUk8HYo3AYyeOeIAGatytGDEv1XZq02KP67s5pSlajYKUpQClKUBxWDdLZEu0NcW4R0PsLwShYyOHKs+uKhqyGk1TKevnZWqKXH4F0bRGTkq9KHFtOPpdaiAs1vbkLbm36KhLeNxYbU7uOcEDlxqye1DT+orttet75egNoO6Ej1VZ6n9rI6dKqx2x3Zl4sOWqaHgFHaGFHlzwQOPMfXWLLFRl2R52aKjLsiQXe2RbgINvs9yZnBs9zDlOr2kjmWXMeHFSFYxzT4Z0uqLcLRfX7YVBXoyG0bwMbyUJUo/EqJ+qs3T+kn7jJbNwks26JkFa3nUpcI5+qnOQffyrK7Q7ZIgzWJjz6JjLidgnox8qE+z3mOG/bgZ+cAPCqSVx3UUlG47qPuw6slWTQ0uHCcLct+cUMq6tILYUpQ8wR9a6tPQWpk6lsnfu4TLZV3chA+l0I8iMVSN4tci1QraJjDjK5TS3w2pJBA3YA9+1KSf3hWXpe+zLHEvS4RCVvRW0gnjtV3gTke4LWfiPCrwyuLSfB0x5pQklLij0O0828nc0tK05Iyk5GQcEfXWp1dYIuptPzLTL9VD6fUWObaxxSoe4/dmqu7ItQPQrqixPKLkWYFqaCjnY6AVHHkoBRPnirGtmsbTc77KszD385ZOEk+y6R7W09cda1QyKSs2Y8sZpM842eyTtPdpVmtdzZ7t9q6Rh5LHepwpJ6g+Nd3bInZ2k3v/WNn62kGvSl507bb1JgSZ8cKk2+Qh+M8OCkKSoKxnwOBkVUPar2ZajvGqp97tTLUpiR3e1pLm1wFLaUngeHzT1rodSrdHFSNYWIjgpNxjkf7RNbXtYUpfaLfSr9YA+pIArZaV0DqiLquzPTLLJbZansKdWduEpDiSTz5AVNdS9lV31F2g3K5Ex2LY46lSVukqK/k05ISMdc9elAVfarM/cLqu0QAHn1sbmN7JPfd5swcZ9T1Vbt3TFepNL2ldkscO3vSVyn2mkpdfWeK1AAfUMADyAqMRLbpvsssvpO1Tkl3a2XVes8+rAwB4ADpyFfHaDrAMaViO2d75S7ZDTqTgobxlSh5jKU+81WU1FdykskYp34E1mXKJGtr9wceSYrLRcUtBz6oHHH1VU1v7SJ8p6+plkIbkQ3VwUDj3K0oJSnzyMk+YqNQL3JToy7WMqywVNOI4+ynvEhSfd7P3+Na2zMGVeYMZCSe/kttkAZ4KUEqP1Emsk8zk1tMWTUOTSiYCj3bB28kDhU4l6bVYNRsyHXYu1ZEmK24vAaPAlS+uxBPAD2iEjxqOwbJPXfkWdyFvltr+UZcOEADHFR+h5+B86lmtNKPPvG4R71FuM1af5w2t5CDkcg2M8h9En41zhHs3Ryxwai3V0aS9WyxrkLdg6n9IccAWpcto5WtXP1hge/hWysPZ6/eAh9i8QlxgfWUzlSh4ZHjxz+NRY2i5ApxbphyraClhSgo+Rxg1LNEaV1Ui5My43eWtpBHeLdHtpwDjZ87PAccY4+GKmFSl3ROP4pd4lnaU0lbtNsYit75CgA5JWBvX+A8qkVBSt6SSpHpxioqkc0pSpJFKUoBSlKAUpSgOMVW3atO1FHbaatjLzduKPl5Mf1l5JIKSOYTjj51ZNfCk7uB4iqyjuVWUnHdGro8rKdacO5TgWfM5P31utPxLlOloiwlJDTwwsSV4ZKPMHn8ONXBryNcmLSo6etDEh95RDywhO5CccSAeZIGPKqLffcdfPpLii6k+tvOFZx4cMcOFYJ49j7nmzx9ORYOuLfIVY46BNauUeEoqamNub1sZHrNuYzlHD1Vc+AB8TohpqZH0HLvEhtxAdlslKCMHuk70lR8iXP8IPWo/AVKQ8FW5TgWjjuaOAOnrHgB8atS2XS3nTiYdyvlvkyH21JlxFkhpYOTwVj1VYxxHAnJxmrxrI2zpDblbb8itdPSVwrzGmNpKnGA46nH7LSz/CsKDMdtciPNjn5aKpLqVZ5kdD7+IPxqzdBaNYauVzXKkJdaXHXHjpJG9SF+0o44EgYTlJPM5xyFavW+XGnKtbrSjNQ6I/dkcS4SEjHvyOvUVzcJRSs5SxzgkenY7gcZQ50UkKHxFd1YNoh/m61Q4PeKd9FYQz3i+a9qQMnzOKzq9FHqrgVxXNKkkobtYuLk3WT8RwnuYDaGm044ZUlK1H3+sB8Kjsh952x25spPdxZElCFHkN4aXj68mtz2lwHLfrOapaioStspJUMcDwx8CmpDC0kp7stT35SzOfkGe0l3PMgJCRjj6yAOHia89xlKcjzJQlPJIjOi7A9qFd5iMABQtyghSuADhcQpsE9OKCOXTyrI0PBnM39UlMcNSom5O6UChuMrBBW58DgJzxJzyGalulDatO270KTd48Nbp3ynUr+WePgMZ2JHLx68CTVf6ifuLst70mamWwgnY7GyGSn3fN68D1qXGMEn4kuEccYvxN5rW23GE+p6HckT4knCnXmHQXnHB9MDiR4Y4AcMCoQS2FHeod51zwOa5DiEEALCcZ5K5f9as/sv/PM1eyZbUv2h0KzIfSAUkDGB1UOnhjrVK6kqRzS606Ro+zm46iaujCbQh6ZBKgH21k92kcMkKPAKA/541e9dbbLbQCWkJQkcAEjFdtbscNiq7PRxY9kauzmlKV0OopSlAKUpQClKUApSlAKUpQHFYMq1QJY/nMNh3jn1mweOMdaz64qGk+SGk+Shdb2TUjM512ZCJgl1Xc+hDLQSTw9UcQTgZyPiaiCEl1xLbSFLWo4SlKCST4ACvU5Tkcs18BhoKyGkg887RWaWmTd2ZJ6RSdplSdnmjb4mal+4hyDb0gEsqV6zp6YHzMZJzzqZSdKIRf416SymdIjpwkuqKHORAJUOCyBy3DPnUtFcmu8YKMa5NEMajHbya5m7xFOht4qivnALUhOw5PQHkr4E1sq6XmW30FLraVoIwQoZBrA/MzbI/8Ap8iRD8EtLygeQQrKR9VXOhtaw5txiQ/VkvhKyMpbTlS1e5I4n4Cuhy2OSHFGTcJSm+Hybag0OXikBR68Ccca74dvjQgr0ZhDe7idqeJPUk9aAj1/sSNUSIi5VuCG4q9yHZJyVDIJHdg4IOPnHpyrXa70pdJ1sS5Z5brsoH5ZDi8KeHgD80D6IwPjU9zTNUcE7+ZRwTv5nl2db5lteUzcYj0d4HGHk8zzODyPvGay7DAvEyW2bHGkOPAbkrRwSByzuOBjj4+Nek1MoURuQk+8ZoG0IGEISBnoMVnWlV8mVaNXyaPTtjEe3RXLnBgJuYb2urYaG3w4cPACt8hKUJCUJAA5ACvquc1pSS4NiilwKUpmrEilM0oBSlKAUpSgFKUoBSlKAUpUfOr7L+lP6Nelq/O2cdx3asf0fec8Y9nj91ASClKUApVe6O1/I1Fri76degMtNwA+Q6hRJX3bqUDIPiDmpZqOfMtlllTbdbnLlIZTuTFQrapY644ccDjjmcYHGgNLdO0C0WzWMbTEhuT6ZIU2gOJRlCVOeyP4cemfKphVMr1R2jOKTef0Eiq2IOxSmT3yU9Rt3b/hipd2f9ocDWIci9yqFc2EkuRXDnIBxuSevmOnnzoCcVCtO9oEW/arumnmoLzT1uS8VuqUCFd24EcB55zU1qiuzD/70ay/dnf/ACUUBYvZ/ruLrhua5EhvRvRCgKDqgc7gTwx+7UvyPGqT/Jo/0bUH77H8HKszWeqoOkLIu5Tty8kNsMI4KdWRwTnoOHE9ADzOBQGs1/r1vRr1ubctUmcZiiAWTgJwRgDxUc8q4Vr5tPaEnSP5ql71JB9Kzw4o352/R6Z8ahtsunanrBr852wQLXb14UwH0ABY8RlKlEeZ4HpWKjUWu7J2hWTT+obrEeEpxor9HaSQptSyMZKQc+qfxoC8aZrS6vu7lh0zcbq0yl5cRvvA2s8FcR+NYnZ9qN7VemWLu/HRHU844kNoJIASoj/KgJG44hptTjq0oQgFSlKOAkDmSahtp7RbLedXfo9bFKfV3K1+lJ9hSk49VPDjw3cf2ccc5qq+2DVE2VraTpy43B2NY4ym96IyAVKy2lZJBI3HJxxOB4c8yLs+1z2dWRKLdbWpMBbmErmS2k7nT0K1g8OJ8AB5UBZerNRxNLWR263BDjjLako2tJySScCoxce1iwQLLabq8xNUxdO8LSUtDKQ2varPHHP6/Kp061HmR1NPIbeYcABSoApUOn41XurNXItGu7HpX8zQ348ksFDi08Wd7iknaOXDANAWQlQUkEAjPHBHKvquAK5oBSlKAUpSgFKUoBSlKAVQ8yVHhflJrkzZDUdhGNzrywhKcwscSeA4kVfFeeJdst2ue3SbGwqVbFZ79bK8cG2AjIUOneADPWgLt/SzTf8AWG1fbW/xrn9LNN/1gtX21v8AGop/Ivoz9TlfaVfjWm1Z2caC0vYZN3mW+e6yxtyhqQrcSpQSOZxzIoCOdl91t0Ptd1PMlz4jEV1Mvu33XkpQvMhBGFE4OQM1c/6Wab/rDavtrf41R8+N2ZQdPWq8Ls16U1clupabD+CjuyAvJ3Y4kjGOflVgMdjuiX2W3kQ5YS4kKAVIWCMjr50BMBqzTf8AWG1fbW/xqm7tcLPC7d7fcrdOhiI8EqkSG30lvcpCkqyQcDIxnz99Tn+RfRn6nK+0q/Gn8i+jP1SV9pV+NASv9LNN/wBYbV9tb/Gqe7JXUSO13VbzS0uNuszFpWg5CgZCCCD1FTb+RfRn6nK+0q/Gt5pbQlh0o687ZYakPvp2LecdUte3h6oJ5DIycY6eAwBXX5NHCLqDP02P4OV3flIwZb1rs05pJVFjOOtvlPzFLCNhI8PUUM+Y8asTSWi7PpBMkWVt5AlFBdDjhXnbnHPl7Rrdy4zMyK7GlMIfZdSUONuDclYPMEHnQEbsOutLXG1R5LN3gRUKQMR33ktKZ/ZKSRy5cOHDhVY66u1tkdtWm5se4xHYjSY/ePtvpU2jDi85UDgc6nsrsg0VIdKxanGSVZIakuBP1Z4fCuj+RfRn6pK+0q/GgO3tJ1HYpehL1Hi3q3PPORiENtS21KUcjgADk1rOxe/2WB2fwo867QIz6XXstPSUIUMrOOBOajet9NdnOjbhBiXC1XV1Usbgph8kITnHU8T5Dy8a+mtM9nTuvlaP/NN0EwZAeMg92VBG/HPONvXx+ugLVVqPSqlFSr1ZSo8z6W1k/fVcdtt20hM0wG4siBLuu9Poioi0qLYyN+4p+btyME88cOGRIv5F9Gfqcr7Sr8afyMaL/UpX2pf40B9dmWo7ZE0DZmLvfrYiWhggocmNhSUbiUAjPAhG0YqD66uEK4dt2l34EyPKZCoiC4w6laQrvlcMg8+I4VNv5F9Gfqcr7Sr8az7B2YaWsFzZuMGC6qSySWlPPKWEHGMgZxn+FATWlKUApSlAKUpQClKUApSlAVVqbQuudQXeck6qRFsj7pLbCHHCpKD80pAAPu3VKNCaEtmjIKm4e5+Y8AJEtxOFOeQHzU+X1k1LaUArqdbQ8gtutpcQcZSoZB+uu2lAYyocZbSGVRmSy2QUNlsFKMcsDHCsgDA4DHlXNKAUpSgFKUoBSlKAUpSgOh2Mw8UKeZbWpCtyStIO055g9DyoIzPfmR3LYfKdpcCRuKfDPPHlXfSgFKUoBSlKAUpSgFKUoBSlKA//2Q==" alt="">
+
+  <div class="content">
+
+    <header class="header">
+      <div class="org-en">
+        <div class="name">Takiyat Al-Khair</div>
+        <div class="coop">in cooperation with <b>Al-Khair Shelter Center</b></div>
+        <div class="sub">Deir al-Balah · Gaza · Palestine</div>
+      </div>
+      <img class="logo" src="data:image/jpeg;base64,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" alt="Takiyat Al-Khair logo">
+      <div class="org-ar">
+        <div class="name">تكية الخير</div>
+        <div class="coop">بالتعاون مع <b>مركز إيواء الخير</b></div>
+        <div class="sub">دير البلح – غزة – فلسطين</div>
+      </div>
+    </header>
+
+    <div class="title">
+      <div class="ar">شهادة تطوّع</div>
+      <div class="en">Certificate of Volunteer Service</div>
+    </div>
+
+    <div class="lead">Takiyat Al-Khair, in cooperation with Al-Khair Shelter Center, certifies that &nbsp;·&nbsp; <span class="ar">تشهد تكية الخير بالتعاون مع مركز إيواء الخير بأنّ</span></div>
+
+    <div class="holder">
+      <div class="en">HAMZA T. F. ALNABAHIN</div>
+      <div class="ar">حمزة طارق فواز النباهين</div>
+    </div>
+
+    <div class="data">
+      <div><div class="k">Passport No. · <span class="ar">رقم الجواز</span></div><div class="v">5825168</div></div>
+      <div><div class="k">Volunteer Period · <span class="ar">مدة التطوع</span></div><div class="v">01 Jan 2024 – Present</div></div>
+      <div><div class="k">Ref. No. · <span class="ar">الرقم المرجعي</span></div><div class="v">TK-VOL-2026-1209</div></div>
+      <div><div class="k">Date of Issue · <span class="ar">تاريخ الإصدار</span></div><div class="v">09 December 2026</div></div>
+      <div><div class="k">Place of Issue · <span class="ar">مكان الإصدار</span></div><div class="v">Deir al-Balah, Gaza</div></div>
+    </div>
+
+    <section class="body">
+      <div class="col-en">
+        <p>has served as a volunteer on an active and continuous basis from 01 January 2024 to date, contributing primarily to the technical and digital work of the organisation, in addition to its field operations, namely:</p>
+        <div class="h">Technical &amp; Software Contributions</div>
+        <ol class="duties">
+          <li>Participating in the development of the organisation’s website at source-code level, including building and updating pages, implementing new features and resolving technical issues.</li>
+          <li>Designing and managing electronic registration workflows (<span class="term">Registration Workflows</span>) and validating beneficiary data to ensure that assistance reaches eligible recipients.</li>
+          <li>Digitising and organising beneficiary databases and daily distribution records to support accurate reporting.</li>
+          <li>Managing the website’s digital content and improving its search-engine visibility (<span class="term">SEO</span>).</li>
+        </ol>
+        <div class="h">Field &amp; Media Contributions</div>
+        <ol class="duties">
+          <li>Field supervision of campaigns for the preparation and distribution of meals and relief assistance to affected and displaced families.</li>
+          <li>Media documentation, field photography and the production of visual content for the organisation’s campaigns.</li>
+        </ol>
+        <p class="closing">His contributions reflect practical competence in software development, data management and digital systems, relevant to the fields of Software Engineering and Computer Science. This certificate is issued at his request, to be presented to whom it may concern.</p>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="col-ar" lang="ar">
+        <p>قد تطوّع بصورة فعّالة ومستمرة منذ تاريخ 1/1/2024 وحتى تاريخه، وتركّزت مساهماته في الجوانب التقنية والرقمية لعمل التكية، إلى جانب العمل الميداني، وذلك على النحو الآتي:</p>
+        <div class="h">المساهمات التقنية والبرمجية</div>
+        <ol class="duties">
+          <li>المشاركة في تطوير الموقع الإلكتروني للتكية على مستوى الشيفرة البرمجية (<span class="term">Source Code</span>)، بما يشمل بناء الصفحات وتحديثها وتنفيذ خصائص جديدة ومعالجة المشكلات التقنية.</li>
+          <li>تصميم وإدارة مسارات التسجيل الإلكترونية (<span class="term">Registration Workflows</span>) والتحقق من بيانات المستفيدين لضمان وصول الدعم إلى مستحقيه.</li>
+          <li>رقمنة قواعد بيانات المستفيدين وتنظيم سجلات التوزيع اليومية بما يدعم دقة التقارير.</li>
+          <li>إدارة المحتوى الرقمي للموقع الإلكتروني وتحسين ظهوره في محركات البحث (<span class="term">SEO</span>).</li>
+        </ol>
+        <div class="h">المساهمات الميدانية والإعلامية</div>
+        <ol class="duties">
+          <li>الإشراف الميداني على حملات تجهيز وتوزيع الوجبات الغذائية والمساعدات الإغاثية للأسر المتضررة والنازحة.</li>
+          <li>التوثيق الإعلامي والتصوير الميداني وإنتاج المحتوى المرئي للحملات الخيرية.</li>
+        </ol>
+        <p class="closing">وتعكس مساهماته كفاءة عملية في تطوير البرمجيات وإدارة البيانات والأنظمة الرقمية، بما يتصل بمجالي هندسة البرمجيات وعلوم الحاسوب. وقد أُعطيت له هذه الشهادة بناءً على طلبه لتقديمها إلى من يهمه الأمر.</p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="verify">
+        <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#1B365D" d="M0,0h1v1h-1zM1,0h1v1h-1zM2,0h1v1h-1zM3,0h1v1h-1zM4,0h1v1h-1zM5,0h1v1h-1zM6,0h1v1h-1zM9,0h1v1h-1zM12,0h1v1h-1zM13,0h1v1h-1zM16,0h1v1h-1zM17,0h1v1h-1zM18,0h1v1h-1zM19,0h1v1h-1zM22,0h1v1h-1zM23,0h1v1h-1zM24,0h1v1h-1zM25,0h1v1h-1zM26,0h1v1h-1zM27,0h1v1h-1zM28,0h1v1h-1zM0,1h1v1h-1zM6,1h1v1h-1zM9,1h1v1h-1zM10,1h1v1h-1zM13,1h1v1h-1zM14,1h1v1h-1zM15,1h1v1h-1zM18,1h1v1h-1zM20,1h1v1h-1zM22,1h1v1h-1zM28,1h1v1h-1zM0,2h1v1h-1zM2,2h1v1h-1zM3,2h1v1h-1zM4,2h1v1h-1zM6,2h1v1h-1zM10,2h1v1h-1zM13,2h1v1h-1zM16,2h1v1h-1zM17,2h1v1h-1zM19,2h1v1h-1zM22,2h1v1h-1zM24,2h1v1h-1zM25,2h1v1h-1zM26,2h1v1h-1zM28,2h1v1h-1zM0,3h1v1h-1zM2,3h1v1h-1zM3,3h1v1h-1zM4,3h1v1h-1zM6,3h1v1h-1zM10,3h1v1h-1zM11,3h1v1h-1zM12,3h1v1h-1zM13,3h1v1h-1zM14,3h1v1h-1zM15,3h1v1h-1zM18,3h1v1h-1zM19,3h1v1h-1zM22,3h1v1h-1zM24,3h1v1h-1zM25,3h1v1h-1zM26,3h1v1h-1zM28,3h1v1h-1zM0,4h1v1h-1zM2,4h1v1h-1zM3,4h1v1h-1zM4,4h1v1h-1zM6,4h1v1h-1zM9,4h1v1h-1zM10,4h1v1h-1zM11,4h1v1h-1zM13,4h1v1h-1zM14,4h1v1h-1zM16,4h1v1h-1zM17,4h1v1h-1zM18,4h1v1h-1zM22,4h1v1h-1zM24,4h1v1h-1zM25,4h1v1h-1zM26,4h1v1h-1zM28,4h1v1h-1zM0,5h1v1h-1zM6,5h1v1h-1zM8,5h1v1h-1zM9,5h1v1h-1zM10,5h1v1h-1zM11,5h1v1h-1zM12,5h1v1h-1zM13,5h1v1h-1zM14,5h1v1h-1zM18,5h1v1h-1zM19,5h1v1h-1zM20,5h1v1h-1zM22,5h1v1h-1zM28,5h1v1h-1zM0,6h1v1h-1zM1,6h1v1h-1zM2,6h1v1h-1zM3,6h1v1h-1zM4,6h1v1h-1zM5,6h1v1h-1zM6,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1zM12,6h1v1h-1zM14,6h1v1h-1zM16,6h1v1h-1zM18,6h1v1h-1zM20,6h1v1h-1zM22,6h1v1h-1zM23,6h1v1h-1zM24,6h1v1h-1zM25,6h1v1h-1zM26,6h1v1h-1zM27,6h1v1h-1zM28,6h1v1h-1zM9,7h1v1h-1zM10,7h1v1h-1zM12,7h1v1h-1zM14,7h1v1h-1zM17,7h1v1h-1zM18,7h1v1h-1zM19,7h1v1h-1zM20,7h1v1h-1zM0,8h1v1h-1zM3,8h1v1h-1zM5,8h1v1h-1zM6,8h1v1h-1zM8,8h1v1h-1zM10,8h1v1h-1zM15,8h1v1h-1zM18,8h1v1h-1zM19,8h1v1h-1zM21,8h1v1h-1zM23,8h1v1h-1zM0,9h1v1h-1zM2,9h1v1h-1zM4,9h1v1h-1zM7,9h1v1h-1zM9,9h1v1h-1zM11,9h1v1h-1zM14,9h1v1h-1zM15,9h1v1h-1zM21,9h1v1h-1zM22,9h1v1h-1zM25,9h1v1h-1zM28,9h1v1h-1zM0,10h1v1h-1zM1,10h1v1h-1zM5,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM9,10h1v1h-1zM12,10h1v1h-1zM16,10h1v1h-1zM17,10h1v1h-1zM19,10h1v1h-1zM20,10h1v1h-1zM23,10h1v1h-1zM24,10h1v1h-1zM25,10h1v1h-1zM26,10h1v1h-1zM27,10h1v1h-1zM0,11h1v1h-1zM1,11h1v1h-1zM2,11h1v1h-1zM7,11h1v1h-1zM9,11h1v1h-1zM11,11h1v1h-1zM12,11h1v1h-1zM14,11h1v1h-1zM15,11h1v1h-1zM18,11h1v1h-1zM20,11h1v1h-1zM24,11h1v1h-1zM26,11h1v1h-1zM27,11h1v1h-1zM0,12h1v1h-1zM1,12h1v1h-1zM2,12h1v1h-1zM4,12h1v1h-1zM5,12h1v1h-1zM6,12h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM12,12h1v1h-1zM16,12h1v1h-1zM17,12h1v1h-1zM21,12h1v1h-1zM22,12h1v1h-1zM23,12h1v1h-1zM25,12h1v1h-1zM27,12h1v1h-1zM28,12h1v1h-1zM0,13h1v1h-1zM1,13h1v1h-1zM3,13h1v1h-1zM4,13h1v1h-1zM7,13h1v1h-1zM8,13h1v1h-1zM9,13h1v1h-1zM10,13h1v1h-1zM15,13h1v1h-1zM17,13h1v1h-1zM19,13h1v1h-1zM20,13h1v1h-1zM21,13h1v1h-1zM0,14h1v1h-1zM1,14h1v1h-1zM5,14h1v1h-1zM6,14h1v1h-1zM8,14h1v1h-1zM12,14h1v1h-1zM15,14h1v1h-1zM16,14h1v1h-1zM17,14h1v1h-1zM18,14h1v1h-1zM20,14h1v1h-1zM21,14h1v1h-1zM22,14h1v1h-1zM25,14h1v1h-1zM26,14h1v1h-1zM27,14h1v1h-1zM28,14h1v1h-1zM1,15h1v1h-1zM2,15h1v1h-1zM3,15h1v1h-1zM8,15h1v1h-1zM10,15h1v1h-1zM12,15h1v1h-1zM13,15h1v1h-1zM14,15h1v1h-1zM16,15h1v1h-1zM17,15h1v1h-1zM18,15h1v1h-1zM19,15h1v1h-1zM23,15h1v1h-1zM24,15h1v1h-1zM25,15h1v1h-1zM27,15h1v1h-1zM0,16h1v1h-1zM1,16h1v1h-1zM2,16h1v1h-1zM3,16h1v1h-1zM6,16h1v1h-1zM7,16h1v1h-1zM8,16h1v1h-1zM11,16h1v1h-1zM13,16h1v1h-1zM14,16h1v1h-1zM15,16h1v1h-1zM16,16h1v1h-1zM17,16h1v1h-1zM20,16h1v1h-1zM21,16h1v1h-1zM27,16h1v1h-1zM2,17h1v1h-1zM5,17h1v1h-1zM7,17h1v1h-1zM11,17h1v1h-1zM12,17h1v1h-1zM15,17h1v1h-1zM18,17h1v1h-1zM21,17h1v1h-1zM22,17h1v1h-1zM23,17h1v1h-1zM25,17h1v1h-1zM28,17h1v1h-1zM0,18h1v1h-1zM2,18h1v1h-1zM3,18h1v1h-1zM5,18h1v1h-1zM6,18h1v1h-1zM7,18h1v1h-1zM8,18h1v1h-1zM9,18h1v1h-1zM11,18h1v1h-1zM12,18h1v1h-1zM13,18h1v1h-1zM17,18h1v1h-1zM18,18h1v1h-1zM21,18h1v1h-1zM23,18h1v1h-1zM24,18h1v1h-1zM27,18h1v1h-1zM28,18h1v1h-1zM2,19h1v1h-1zM5,19h1v1h-1zM9,19h1v1h-1zM10,19h1v1h-1zM13,19h1v1h-1zM15,19h1v1h-1zM16,19h1v1h-1zM17,19h1v1h-1zM21,19h1v1h-1zM22,19h1v1h-1zM27,19h1v1h-1zM28,19h1v1h-1zM0,20h1v1h-1zM2,20h1v1h-1zM3,20h1v1h-1zM4,20h1v1h-1zM6,20h1v1h-1zM7,20h1v1h-1zM9,20h1v1h-1zM10,20h1v1h-1zM11,20h1v1h-1zM14,20h1v1h-1zM16,20h1v1h-1zM18,20h1v1h-1zM20,20h1v1h-1zM21,20h1v1h-1zM22,20h1v1h-1zM23,20h1v1h-1zM24,20h1v1h-1zM26,20h1v1h-1zM8,21h1v1h-1zM10,21h1v1h-1zM13,21h1v1h-1zM15,21h1v1h-1zM16,21h1v1h-1zM19,21h1v1h-1zM20,21h1v1h-1zM24,21h1v1h-1zM26,21h1v1h-1zM27,21h1v1h-1zM28,21h1v1h-1zM0,22h1v1h-1zM1,22h1v1h-1zM2,22h1v1h-1zM3,22h1v1h-1zM4,22h1v1h-1zM5,22h1v1h-1zM6,22h1v1h-1zM10,22h1v1h-1zM11,22h1v1h-1zM13,22h1v1h-1zM14,22h1v1h-1zM15,22h1v1h-1zM17,22h1v1h-1zM20,22h1v1h-1zM22,22h1v1h-1zM24,22h1v1h-1zM27,22h1v1h-1zM0,23h1v1h-1zM6,23h1v1h-1zM8,23h1v1h-1zM11,23h1v1h-1zM13,23h1v1h-1zM16,23h1v1h-1zM18,23h1v1h-1zM20,23h1v1h-1zM24,23h1v1h-1zM25,23h1v1h-1zM26,23h1v1h-1zM27,23h1v1h-1zM0,24h1v1h-1zM2,24h1v1h-1zM3,24h1v1h-1zM4,24h1v1h-1zM6,24h1v1h-1zM10,24h1v1h-1zM14,24h1v1h-1zM15,24h1v1h-1zM18,24h1v1h-1zM20,24h1v1h-1zM21,24h1v1h-1zM22,24h1v1h-1zM23,24h1v1h-1zM24,24h1v1h-1zM27,24h1v1h-1zM0,25h1v1h-1zM2,25h1v1h-1zM3,25h1v1h-1zM4,25h1v1h-1zM6,25h1v1h-1zM8,25h1v1h-1zM11,25h1v1h-1zM13,25h1v1h-1zM14,25h1v1h-1zM15,25h1v1h-1zM16,25h1v1h-1zM22,25h1v1h-1zM23,25h1v1h-1zM24,25h1v1h-1zM25,25h1v1h-1zM26,25h1v1h-1zM28,25h1v1h-1zM0,26h1v1h-1zM2,26h1v1h-1zM3,26h1v1h-1zM4,26h1v1h-1zM6,26h1v1h-1zM9,26h1v1h-1zM11,26h1v1h-1zM12,26h1v1h-1zM13,26h1v1h-1zM14,26h1v1h-1zM20,26h1v1h-1zM24,26h1v1h-1zM25,26h1v1h-1zM26,26h1v1h-1zM28,26h1v1h-1zM0,27h1v1h-1zM6,27h1v1h-1zM9,27h1v1h-1zM10,27h1v1h-1zM12,27h1v1h-1zM13,27h1v1h-1zM15,27h1v1h-1zM19,27h1v1h-1zM20,27h1v1h-1zM21,27h1v1h-1zM22,27h1v1h-1zM23,27h1v1h-1zM27,27h1v1h-1zM0,28h1v1h-1zM1,28h1v1h-1zM2,28h1v1h-1zM3,28h1v1h-1zM4,28h1v1h-1zM5,28h1v1h-1zM6,28h1v1h-1zM8,28h1v1h-1zM9,28h1v1h-1zM10,28h1v1h-1zM12,28h1v1h-1zM13,28h1v1h-1zM20,28h1v1h-1zM21,28h1v1h-1zM22,28h1v1h-1zM23,28h1v1h-1zM24,28h1v1h-1zM27,28h1v1h-1z"/></svg></div>
+        <div>
+          <div class="lbl">Verification</div>
+          Ref. TK-VOL-2026-1209<br>
+          Scan to visit the official website, or contact<br>the administration to verify this certificate.<br>
+          <span class="url">tekyaelkhair.com</span>
+          <div class="ar">للتحقق من صحة الشهادة يُرجى مسح الرمز أو التواصل مع إدارة التكية.</div>
+        </div>
+      </div>
+
+      <div class="stamp"><span><span class="ar">ختم مركز إيواء الخير</span>Official Stamp</span></div>
+
+      <div class="sign">
+        <div class="line"></div>
+        <div class="names"><span class="who-en">Saed Ziad Zayed</span><span class="who-ar">سائد زياد زايد</span></div>
+        <div class="role">Authorized Official &nbsp;·&nbsp; <span class="ar" dir="rtl">المسؤول المفوّض بالتوقيع</span></div>
+        <div class="id">ID No. <b>931521884</b> &nbsp;·&nbsp; <span dir="rtl">رقم الهوية <b>931521884</b></span></div>
+      </div>
+    </footer>
+
+    <div class="band">
+      <span>Gaza – Deir al-Balah, Palestine</span>
+      <span>Tel / WhatsApp: <b>+972 56 704 0307</b> <span class="sep">&nbsp;|&nbsp;</span> Email: <b>info@tekyaelkhair.com</b> <span class="sep">&nbsp;|&nbsp;</span> Web: <b>tekyaelkhair.com</b></span>
+      <span class="ar">المقر: غزة – دير البلح</span>
+    </div>
+
+  </div>
+</main>
+</body>
+</html>
