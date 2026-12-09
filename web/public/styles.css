@@ -518,3 +518,20 @@ tr:last-child td { border-bottom: 0; }
 .bundle { padding-top: 70px; }
 .bundle h2 small { text-align: right; }
 @media (max-width: 680px) { .bundle { padding-top: 24px; } }
+
+/* Services: 3 active cards + paused notice */
+.svc-grid { grid-template-columns: repeat(3, 1fr); }
+.svc-paused { display: flex; align-items: center; gap: 16px; margin-top: 20px; padding: 18px 22px; border-radius: 20px; border: 2px dashed var(--line); background: var(--surface-2); opacity: .9; }
+.svc-paused > div { flex: 1; }
+.svc-paused b { font-family: "Cairo"; }
+.svc-paused b small { color: var(--muted); font-weight: 600; margin-inline-start: 6px; }
+.svc-paused p { font-size: .92rem; margin-top: 2px; }
+.svc-paused .svc-ico { filter: grayscale(1); }
+@media (max-width: 1000px) { .svc-grid { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .svc-paused { flex-wrap: wrap; } }
+@media (max-width: 680px) {
+  .svc-paused { padding: 16px; gap: 12px; }
+  .svc-paused > div { flex: 1 1 calc(100% - 76px); min-width: 0; }
+  .svc-paused b small { display: block; margin: 0; }
+  .svc-paused .tag { margin-inline-start: 74px; }
+}

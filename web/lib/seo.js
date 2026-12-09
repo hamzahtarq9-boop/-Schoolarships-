@@ -1,0 +1,123 @@
+// Server-rendered <head> tags for each page, so Google and link previews
+// (WhatsApp, Telegram, Facebook…) see the right title, description and image.
+const fs = require("fs");
+const path = require("path");
+
+const SITE_URL = (process.env.SITE_URL || "https://minahgaza.vercel.app").replace(/\/$/, "");
+const SITE_NAME = "Tawjihi Channel — منح دراسية";
+const DEFAULT_IMAGE = SITE_URL + "/og-image.jpg";
+
+const DEGREES = { Bachelor: "البكالوريوس", Master: "الماجستير", PhD: "الدكتوراه", Diploma: "الدبلوم", Training: "التدريب" };
+const COVERAGE = { "Fully Funded": "ممولة بالكامل", Partial: "ممولة جزئياً" };
+
+// Static pages: title, description, and whether search engines should index them.
+const PAGES = {
+  scholarships: { path: "/scholarships", title: "جميع المنح الدراسية المتاحة الآن لطلاب غزة والتوجيهي", desc: "ابحث وفلتر المنح الدراسية حسب الدولة والمرحلة ونوع التمويل — بكالوريوس، ماجستير، دكتوراه — مع عدّاد مباشر لآخر موعد لكل منحة." },
+  services: { path: "/services", title: "خدماتنا: سيرة ذاتية احترافية، رسالة دافع، تعهد لغة", desc: "جهّز ملف التقديم على المنح باحتراف: سيرة ذاتية أكاديمية و Europass، رسالة دافع مخصصة، وتعهد لغة بالصيغة الرسمية — مع تعديلات مجانية." },
+  news: { path: "/news", title: "أخبار المنح الدراسية ومواعيد التقديم", desc: "آخر الإعلانات والتحديثات حول المنح الدراسية ومواعيد التقديم لطلاب فلسطين والتوجيهي." },
+  about: { path: "/about", title: "من نحن", desc: "Tawjihi Channel منصة مجانية تساعد طلاب التوجيهي والخريجين في غزة وفلسطين والوطن العربي في الوصول إلى المنح الدراسية الموثوقة." },
+  contact: { path: "/contact", title: "تواصل معنا", desc: "عندك سؤال أو تعرف منحة نضيفها؟ تواصل معنا عبر الموقع أو الواتساب أو التليجرام." },
+  login: { path: "/login", title: "تسجيل الدخول", noindex: true },
+  register: { path: "/register", title: "إنشاء حساب مجاني", noindex: true },
+  account: { path: "/account", title: "حسابي", noindex: true },
+  admin: { path: "/admin", title: "لوحة التحكم", noindex: true },
+};
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
+const lines = (s) => String(s || "").split(/\n|•/).map((x) => x.trim().replace(/^[-–*]\s*/, "")).filter(Boolean);
+const fmtDate = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+
+let template;
+function getTemplate() {
+  if (!template) template = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  return template;
+}
+
+function headTags({ title, desc, url, image, type = "website", noindex }) {
+  const full = title ? `${title} | Tawjihi Channel` : "منح دراسية لطلاب غزة وفلسطين والتوجيهي | Tawjihi Channel";
+  return [
+    `<title>${esc(full)}</title>`,
+    `<meta name="description" content="${esc(desc)}">`,
+    noindex ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${esc(url)}">`,
+    `<meta property="og:type" content="${type}">`,
+    `<meta property="og:site_name" content="${esc(SITE_NAME)}">`,
+    `<meta property="og:locale" content="ar_AR">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    `<meta property="og:title" content="${esc(title || "منح دراسية لطلاب غزة وفلسطين والتوجيهي 🎓")}">`,
+    `<meta property="og:description" content="${esc(desc)}">`,
+    `<meta property="og:image" content="${esc(image)}">`,
+    image === DEFAULT_IMAGE ? `<meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
+    `<meta name="twitter:card" content="summary_large_image">`,
+  ].filter(Boolean).join("\n  ");
+}
+
+function scholarshipDesc(s) {
+  const parts = [];
+  const cov = COVERAGE[s.coverageType], deg = DEGREES[s.degreeLevel];
+  parts.push(`منحة ${cov || "دراسية"}${deg ? ` لمرحلة ${deg}` : ""}${s.country ? ` في ${s.country}` : ""}.`);
+  parts.push(s.deadline ? `⏳ آخر موعد للتقديم: ${fmtDate(s.deadline)}.` : "📅 الموعد يُعلن على الموقع الرسمي.");
+  const b = lines(s.benefits).slice(0, 3);
+  if (b.length) parts.push(`المزايا: ${b.join("، ")}.`);
+  return clip(parts.join(" "), 230);
+}
+
+// Plain HTML that crawlers can read before the app script runs (the app replaces it).
+function scholarshipBody(s) {
+  const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
+  return `<article class="container" style="padding:40px 0">
+      <h1>${esc(s.title)}</h1>
+      <p>${esc(scholarshipDesc(s))}</p>
+      ${s.university ? `<p>الجهة: ${esc(s.university)}</p>` : ""}
+      ${lines(s.criteria).length ? `<h2>شروط التقديم</h2><ul>${li(lines(s.criteria))}</ul>` : ""}
+      ${lines(s.benefits).length ? `<h2>مزايا المنحة</h2><ul>${li(lines(s.benefits))}</ul>` : ""}
+    </article>`;
+}
+
+// Returns { status, html } for a page request.
+function renderPage({ page, scholarship, id }) {
+  let meta, body = "", status = 200;
+  if (id != null) {
+    if (scholarship) {
+      const t = `${scholarship.title}${scholarship.country ? " — " + scholarship.country : ""}`;
+      meta = {
+        title: `🎓 ${t}`,
+        desc: scholarshipDesc(scholarship),
+        url: `${SITE_URL}/scholarship/${scholarship.id}`,
+        image: /^https:\/\//i.test(scholarship.imageUrl || "") ? scholarship.imageUrl : DEFAULT_IMAGE,
+        type: "article",
+      };
+      body = scholarshipBody(scholarship);
+    } else {
+      status = 404;
+      meta = { title: "المنحة غير موجودة", desc: "هذه المنحة غير موجودة أو تم حذفها.", url: SITE_URL + "/scholarships", image: DEFAULT_IMAGE, noindex: true };
+    }
+  } else {
+    const p = PAGES[page];
+    meta = { title: p.title, desc: p.desc || PAGES.scholarships.desc, url: SITE_URL + p.path, image: DEFAULT_IMAGE, noindex: p.noindex };
+  }
+  let html = getTemplate().replace(/<!--SEO-->[\s\S]*?<!--\/SEO-->/, `<!--SEO-->\n  ${headTags(meta)}\n  <!--/SEO-->`);
+  if (body) html = html.replace('<main id="app"></main>', `<main id="app">${body}</main>`);
+  return { status, html };
+}
+
+function sitemap(content) {
+  const today = new Date().toISOString().slice(0, 10);
+  const day = (d) => (d ? String(d).slice(0, 10) : today);
+  const urls = [
+    { loc: "/", lastmod: today, priority: "1.0", changefreq: "daily" },
+    { loc: "/scholarships", lastmod: today, priority: "0.9", changefreq: "daily" },
+    { loc: "/services", lastmod: today, priority: "0.8", changefreq: "weekly" },
+    { loc: "/news", lastmod: today, priority: "0.6", changefreq: "daily" },
+    { loc: "/about", lastmod: today, priority: "0.3", changefreq: "monthly" },
+    { loc: "/contact", lastmod: today, priority: "0.3", changefreq: "monthly" },
+    ...content.scholarships.map((s) => ({ loc: `/scholarship/${s.id}`, lastmod: day(s.updatedAt || s.createdAt), priority: "0.8", changefreq: "weekly" })),
+  ];
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `  <url><loc>${SITE_URL}${u.loc}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join("\n")}
+</urlset>
+`;
+}
+
+module.exports = { PAGES, renderPage, sitemap };

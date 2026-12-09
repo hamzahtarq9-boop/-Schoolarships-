@@ -1,13 +1,22 @@
 // Local preview: node dev-server.js  (data is kept in ./.local-data)
+// Mirrors the rewrites in vercel.json.
 process.env.LOCAL_STORE_DIR = process.env.LOCAL_STORE_DIR || __dirname + "/.local-data";
 process.env.JWT_SECRET = process.env.JWT_SECRET || "local-dev-secret";
 process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin12345";
 const http = require("http"), fs = require("fs"), path = require("path");
 const api = require("./api/index.js");
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".txt": "text/plain", ".xml": "application/xml" };
+const PAGES = /^\/(scholarships|services|news|about|contact|login|register|account|admin)$/;
 http.createServer((req, res) => {
-  if (req.url.startsWith("/api/")) return api(req, res);
-  let f = path.join(__dirname, "public", decodeURIComponent(req.url.split("?")[0]));
+  const [p, qs] = req.url.split("?");
+  const toApi = (q) => { req.url = "/api/index?" + q + (qs ? "&" + qs : ""); return api(req, res); };
+  if (p.startsWith("/api/")) return api(req, res);
+  if (p === "/sitemap.xml") return toApi("__p=sitemap");
+  let m = p.match(/^\/scholarship\/([^/]+)$/);
+  if (m) return toApi("__p=page&id=" + encodeURIComponent(m[1]));
+  m = p.match(PAGES);
+  if (m) return toApi("__p=page&page=" + m[1]);
+  let f = path.join(__dirname, "public", decodeURIComponent(p));
   if (f.endsWith("/")) f += "index.html";
   if (!f.startsWith(path.join(__dirname, "public")) || !fs.existsSync(f)) { res.statusCode = 404; return res.end("Not found"); }
   res.setHeader("Content-Type", types[path.extname(f)] || "application/octet-stream");

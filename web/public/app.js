@@ -5,6 +5,9 @@
   const app = document.getElementById("app");
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  // Real URLs (/scholarship/1) instead of #/ so Google and link previews see each page.
+  const go = (url, replace) => { history[replace ? "replaceState" : "pushState"](null, "", url); route(); };
+  const here = () => location.pathname + location.search;
 
   // ---------- Labels ----------
   const DEGREES = { Bachelor: "بكالوريوس", Master: "ماجستير", PhD: "دكتوراه", Diploma: "دبلوم", Training: "تدريب / دورات" };
@@ -82,13 +85,13 @@
   const initial = (n) => esc((n || "؟").trim().charAt(0));
   function renderAccountSlot() {
     $("#accountSlot").innerHTML = user
-      ? `<a class="user-chip" href="#/account" title="حسابي"><span class="n">${esc(user.name.split(" ")[0])}</span><span class="avatar">${initial(user.name)}</span></a>`
-      : `<a class="btn btn-primary btn-sm" href="#/login">👤 دخول</a>`;
+      ? `<a class="user-chip" href="/account" title="حسابي"><span class="n">${esc(user.name.split(" ")[0])}</span><span class="avatar">${initial(user.name)}</span></a>`
+      : `<a class="btn btn-primary btn-sm" href="/login">👤 دخول</a>`;
   }
   const favs = () => new Set(user ? user.favorites : []);
   let favTimer;
   function toggleFav(id, btn) {
-    if (!user) { toast("سجّل دخولك لحفظ المنح في حسابك ❤️"); sessionStorage.setItem("afterLogin", location.hash); location.hash = "#/login"; return; }
+    if (!user) { toast("سجّل دخولك لحفظ المنح في حسابك ❤️"); sessionStorage.setItem("afterLogin", here()); go("/login"); return; }
     const set = favs();
     const on = !set.has(id);
     on ? set.add(id) : set.delete(id);
@@ -102,7 +105,7 @@
         .then((u) => setUser(u))
         .catch((e) => toast(e.status === 401 ? "انتهت الجلسة، سجّل الدخول مجدداً" : "تعذّر حفظ التغيير"));
     }, 600);
-    const c = btn && !on && location.hash.startsWith("#/account") && btn.closest(".card");
+    const c = btn && !on && location.pathname.startsWith("/account") && btn.closest(".card");
     if (c) { c.style.transition = "opacity .3s, transform .3s"; c.style.opacity = "0"; c.style.transform = "scale(.9)"; setTimeout(() => c.remove(), 300); }
   }
   document.addEventListener("click", (e) => {
@@ -149,7 +152,7 @@
   // ---------- Components ----------
   function card(s, i = 0) {
     return `
-      <a class="card reveal" style="--d:${(i % 3) * 0.08}s" href="#/scholarship/${encodeURIComponent(s.id)}">
+      <a class="card reveal" style="--d:${(i % 3) * 0.08}s" href="/scholarship/${encodeURIComponent(s.id)}">
         <div class="card-cover">
           ${s.imageUrl ? `<img class="cover" src="${esc(safeUrl(s.imageUrl))}" alt="" loading="lazy">` : `<span class="flagemoji">${flagOf(s.country)}</span>`}
           ${s.featured ? `<span class="feat tag amber">⭐ مميزة</span>` : ""}
@@ -200,44 +203,47 @@
   const accountCta = () => user ? "" : `
     <div class="cta alt reveal" style="margin-top:22px">
       <div><h2>★ أنشئ حسابك المجاني</h2><p>احفظ المنح اللي بتهمك، وتابع العدّاد التنازلي لكل منحة من صفحة واحدة.</p></div>
-      <a class="btn" href="#/register">إنشاء حساب ←</a>
+      <a class="btn" href="/register">إنشاء حساب ←</a>
     </div>`;
 
   // ============================================================
   //  خدماتنا (Services) — content lives here, prices & WhatsApp number in config.js
   // ============================================================
   const PRICES = CFG.SERVICE_PRICES || {};
+  // ✏️ لإيقاف أو تشغيل أي خدمة: غيّر available إلى false أو true.
+  //    الخدمة المتوقفة تظهر كبطاقة "متوقفة مؤقتاً" ولا تظهر في نموذج الطلب.
   const SERVICES = [
     {
-      key: "cv", icon: "📄", color: "#1677d2",
-      title: "السيرة الذاتية الاحترافية", en: "Academic & Europass CV",
+      key: "cv", icon: "📄", color: "#1677d2", available: true,
+      title: "إنشاء سيرة ذاتية احترافية", en: "Academic & Europass CV",
       desc: "سيرة ذاتية أكاديمية بصياغة قوية وتصميم عصري، تبرز مهاراتك وأنشطتك التطوعية وإنجازاتك كما تحب لجان القبول أن تراها.",
-      points: ["صياغة أكاديمية تبرز المهارات والإنجازات والتطوع", "تصميم عصري متوافق مع أنظمة الفرز ATS", "نموذج Europass أو أكاديمي حسب متطلبات الجامعة", "ملف Word + PDF جاهز للرفع"],
+      points: ["صياغة أكاديمية تبرز المهارات والإنجازات والتطوع", "تصميم عصري متوافق مع أنظمة الفرز ATS", "نموذج Europass أو أكاديمي حسب متطلبات المنحة", "ملف Word + PDF جاهز للرفع"],
     },
     {
-      key: "letter", icon: "✍️", color: "#7c3aed",
+      key: "letter", icon: "✍️", color: "#7c3aed", available: true,
       title: "رسالة الدافع / خطاب النية", en: "Motivation Letter / SOP",
       desc: "رسالة مكتوبة لك أنت — مقنعة وصادقة، تربط شغفك وأهدافك بتخصصك والجامعة المستهدفة، بعيداً عن القوالب الجاهزة المكررة.",
       points: ["صياغة مخصصة 100% لقصتك وأهدافك", "ربط واضح بين التخصص والجامعة والمنحة", "لغة مقنعة خالية من العبارات المستهلكة", "بالعربية أو الإنجليزية حسب الطلب"],
     },
     {
-      key: "application", icon: "🎯", color: "#149954",
-      title: "التقديم الكامل على المنح والجامعات", en: "Full Application Assistance",
-      desc: "نمسك ملفك من البداية حتى الإرسال النهائي: نراجع الأوراق، ننسّقها، ونعبّئ طلب التقديم بدقة لتجنّب أي خطأ يسبب الرفض.",
-      points: ["متابعة الملف خطوة بخطوة حتى الإرسال", "مراجعة وتجهيز الأوراق المطلوبة وتنسيقها", "المساعدة في ترجمة الوثائق وترتيبها", "تعبئة طلب التقديم بدقة وتدقيقه قبل الإرسال"],
+      key: "language", icon: "🌐", color: "#149954", available: true,
+      title: "تعهد اللغة", en: "Language Proficiency Letter",
+      desc: "صياغة تعهد / خطاب إثبات اللغة بالصيغة الرسمية الصحيحة اللي بتطلبها المنح والجامعات، جاهز للتوقيع والختم من مدرستك أو جامعتك.",
+      points: ["صيغة رسمية مقبولة لدى المنح والجامعات", "باللغة الإنجليزية مع تنسيق احترافي", "مخصص لبياناتك ومدرستك أو جامعتك", "ملف Word + PDF جاهز للتوقيع والختم"],
     },
     {
-      key: "consultation", icon: "🧭", color: "#d99a06",
-      title: "استشارة فردية واختيار المنح", en: "1-on-1 Consultation",
-      desc: "جلسة تقييم لمعدلك ومهاراتك وظروفك، نقترح بعدها أفضل الجامعات والمنح التي تناسبك وترفع فرص قبولك.",
-      points: ["تقييم المعدل والمهارات والوضع الدراسي", "قائمة منح وجامعات مناسبة لك تحديداً", "خطة زمنية واضحة للمواعيد والأوراق", "إجابة كل أسئلتك قبل البدء"],
+      key: "application", icon: "🎯", color: "#64748b", available: false,
+      title: "التقديم الكامل على المنح", en: "Full Application Assistance",
+      desc: "متابعة ملف التقديم من البداية حتى الإرسال النهائي. الخدمة متوقفة حالياً — تابع قنواتنا ليصلك إعلان عودتها.",
+      points: [],
     },
   ];
+  const activeServices = () => SERVICES.filter((x) => x.available);
   const BUNDLE = {
     key: "bundle", icon: "💎",
     title: "الباقة الشاملة", en: "All-in-One Bundle",
-    desc: "كل ما يحتاجه ملفك ليكون جاهزاً للتقديم، في باقة واحدة وبسعر أوفر من طلب كل خدمة لحالها.",
-    points: ["سيرة ذاتية احترافية — أكاديمية أو Europass", "رسالة دافع مخصصة لمنحتك وتخصصك", "مراجعة شاملة لملف التقديم كامل", "أولوية في التسليم وتعديلات مجانية"],
+    desc: "ملفك اللغوي والشخصي كامل في باقة واحدة: سيرة ذاتية + رسالة دافع + تعهد لغة، وبسعر أوفر من طلب كل خدمة لحالها.",
+    points: ["سيرة ذاتية احترافية — أكاديمية أو Europass", "رسالة دافع مخصصة لمنحتك وتخصصك", "تعهد لغة بالصيغة الرسمية", "أولوية في التسليم وتعديلات مجانية"],
   };
   const WHY = [
     ["🎓", "خبرة في شروط القبول", "نعرف شو بتطلب لجان المنح والجامعات"],
@@ -251,7 +257,7 @@
     ["نبدأ العمل", "نتواصل معك على الواتساب ونجمع التفاصيل"],
     ["استلم ملفك", "تستلم الملف وتطلب التعديلات مجاناً حتى ترضى"],
   ];
-  const allServices = () => [...SERVICES, BUNDLE];
+  const allServices = () => [...activeServices(), BUNDLE];
   const priceHtml = (key) => {
     const p = PRICES[key];
     return p ? `<span class="price"><b>${esc(p)}</b></span>` : `<span class="price muted">السعر حسب الطلب</span>`;
@@ -273,6 +279,13 @@
       </article>`;
   }
 
+  const pausedCard = (s) => `
+    <div class="svc-paused reveal">
+      <span class="svc-ico" style="--c:${s.color}">${s.icon}</span>
+      <div><b>${s.title} <small dir="ltr">${s.en}</small></b><p class="muted">${s.desc}</p></div>
+      <span class="tag">⏸️ متوقفة مؤقتاً</span>
+    </div>`;
+
   function bundleCard() {
     const old = PRICES.bundleOld;
     return `
@@ -283,7 +296,7 @@
             <span class="svc-ico big">${BUNDLE.icon}</span>
             <h2>${BUNDLE.title} <small dir="ltr">${BUNDLE.en}</small></h2>
             <p>${BUNDLE.desc}</p>
-            <div class="bundle-chips"><span>📄 CV</span><b>+</b><span>✍️ Motivation Letter</span><b>+</b><span>🔍 مراجعة الملف</span></div>
+            <div class="bundle-chips"><span>📄 CV</span><b>+</b><span>✍️ Motivation Letter</span><b>+</b><span>🌐 تعهد اللغة</span></div>
           </div>
           <div class="bundle-box">
             <ul class="svc-list light">${BUNDLE.points.map((p) => `<li>${p}</li>`).join("")}</ul>
@@ -301,10 +314,10 @@
     app.innerHTML = `
       <section class="svc-hero">
         <div class="container">
-          <div class="breadcrumb"><a href="#/">الرئيسية</a> / خدماتنا</div>
+          <div class="breadcrumb"><a href="/">الرئيسية</a> / خدماتنا</div>
           <span class="badge"><span class="dot"></span> خدمات تجهيز ملفات التقديم الجامعي</span>
           <h1>ملفك القوي يفتح لك <span class="hl-gold">باب المنحة</span></h1>
-          <p class="lead">سيرة ذاتية، رسالة دافع، وتقديم كامل على المنح — بصياغة مخصصة لك ومتابعة شخصية حتى الإرسال النهائي.</p>
+          <p class="lead">سيرة ذاتية احترافية، رسالة دافع مقنعة، وتعهد لغة بالصيغة الرسمية — بصياغة مخصصة لك وتعديلات مجانية حتى ترضى.</p>
           <div class="svc-hero-cta">
             <button class="btn btn-gold" data-order="bundle">💎 اطلب الباقة الشاملة</button>
             <button class="btn btn-ghost-light" data-scroll="services-list">تصفّح الخدمات ↓</button>
@@ -320,7 +333,8 @@
 
       <section class="block" id="services-list"><div class="container">
         <div class="section-head reveal"><h2>خدماتنا</h2><p class="muted">اختر الخدمة اللي بتحتاجها — وكل خدمة بتنعمل لك من الصفر</p></div>
-        <div class="svc-grid">${SERVICES.map(serviceCard).join("")}</div>
+        <div class="svc-grid">${activeServices().map(serviceCard).join("")}</div>
+        ${SERVICES.filter((x) => !x.available).map(pausedCard).join("")}
       </div></section>
 
       <section class="block" style="padding-top:0"><div class="container">${bundleCard()}</div></section>
@@ -420,11 +434,11 @@
       <div>
         <span class="badge-soft">✨ جديد: خدماتنا</span>
         <h2>بدك ملف تقديم قوي؟ إحنا بنجهّزه معك</h2>
-        <p class="muted">سيرة ذاتية احترافية، رسالة دافع مقنعة، تقديم كامل على المنح، واستشارة فردية لاختيار المنحة الأنسب.</p>
-        <div class="svc-teaser-tags">${SERVICES.map((s) => `<span>${s.icon} ${s.title}</span>`).join("")}</div>
+        <p class="muted">سيرة ذاتية احترافية، رسالة دافع مقنعة، وتعهد لغة بالصيغة الرسمية — جاهزين للتقديم على المنح.</p>
+        <div class="svc-teaser-tags">${activeServices().map((s) => `<span>${s.icon} ${s.title}</span>`).join("")}</div>
       </div>
       <div class="svc-teaser-cta">
-        <a class="btn btn-primary" href="#/services">تعرّف على خدماتنا ←</a>
+        <a class="btn btn-primary" href="/services">تعرّف على خدماتنا ←</a>
         <button class="btn btn-gold" data-order="bundle">💎 الباقة الشاملة</button>
       </div>
     </div>`;
@@ -455,9 +469,9 @@
               </form>
               <div class="suggest" id="suggest" hidden></div>
             </div>
-            <div class="chips">${countries.slice(0, 8).map((c) => `<a class="chip" href="#/scholarships?country=${encodeURIComponent(c)}">${flagOf(c)} ${esc(c)}</a>`).join("")}</div>
+            <div class="chips">${countries.slice(0, 8).map((c) => `<a class="chip" href="/scholarships?country=${encodeURIComponent(c)}">${flagOf(c)} ${esc(c)}</a>`).join("")}</div>
           </div>
-          <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="logo.png" alt="Tawjihi Channel"></div></div>
+          <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="/logo.png" alt="Tawjihi Channel"></div></div>
         </div>
         <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none"><path d="M0,35 C360,80 1080,-10 1440,35 L1440,70 L0,70 Z"/></svg>
       </section>
@@ -474,9 +488,9 @@
       <section class="block"><div class="container">
         <div class="section-head reveal"><h2>تصفّح حسب المرحلة</h2></div>
         <div class="cats">
-          <a class="cat reveal" href="#/scholarships?degree=Bachelor"><div class="ico">🎓</div><h3>منح البكالوريوس</h3><p class="muted">لطلاب التوجيهي والثانوية العامة</p><span class="count">${byDeg("Bachelor")} منحة مفتوحة ←</span></a>
-          <a class="cat reveal" style="--d:.1s" href="#/scholarships?degree=Master"><div class="ico">📘</div><h3>منح الماجستير</h3><p class="muted">لخريجي البكالوريوس</p><span class="count">${byDeg("Master")} منحة مفتوحة ←</span></a>
-          <a class="cat reveal" style="--d:.2s" href="#/scholarships?degree=PhD"><div class="ico">🔬</div><h3>منح الدكتوراه</h3><p class="muted">للباحثين وحملة الماجستير</p><span class="count">${byDeg("PhD")} منحة مفتوحة ←</span></a>
+          <a class="cat reveal" href="/scholarships?degree=Bachelor"><div class="ico">🎓</div><h3>منح البكالوريوس</h3><p class="muted">لطلاب التوجيهي والثانوية العامة</p><span class="count">${byDeg("Bachelor")} منحة مفتوحة ←</span></a>
+          <a class="cat reveal" style="--d:.1s" href="/scholarships?degree=Master"><div class="ico">📘</div><h3>منح الماجستير</h3><p class="muted">لخريجي البكالوريوس</p><span class="count">${byDeg("Master")} منحة مفتوحة ←</span></a>
+          <a class="cat reveal" style="--d:.2s" href="/scholarships?degree=PhD"><div class="ico">🔬</div><h3>منح الدكتوراه</h3><p class="muted">للباحثين وحملة الماجستير</p><span class="count">${byDeg("PhD")} منحة مفتوحة ←</span></a>
         </div>
       </div></section>
 
@@ -486,7 +500,7 @@
       </div></section>` : ""}
 
       <section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head reveal"><h2>⭐ منح مميزة</h2><a class="btn btn-ghost btn-sm" href="#/scholarships">عرض كل المنح ←</a></div>
+        <div class="section-head reveal"><h2>⭐ منح مميزة</h2><a class="btn btn-ghost btn-sm" href="/scholarships">عرض كل المنح ←</a></div>
         <div class="grid">${featured.map(card).join("") || emptyGrid("سيتم نشر المنح قريباً")}</div>
       </div></section>
 
@@ -510,7 +524,7 @@
       </div></section>
 
       ${news.length ? `<section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head reveal"><h2>📰 آخر الأخبار</h2><a class="btn btn-ghost btn-sm" href="#/news">كل الأخبار ←</a></div>
+        <div class="section-head reveal"><h2>📰 آخر الأخبار</h2><a class="btn btn-ghost btn-sm" href="/news">كل الأخبار ←</a></div>
         <div class="news-mini">${news.slice(0, 3).map(newsItem).join("")}</div>
       </div></section>` : ""}`;
 
@@ -541,14 +555,14 @@
       e.preventDefault();
       const p = new URLSearchParams();
       for (const [k, v] of new FormData(form)) if (v) p.set(k, v);
-      location.hash = "#/scholarships" + (p.toString() ? "?" + p : "");
+      go("/scholarships" + (p.toString() ? "?" + p : ""));
     };
     q.addEventListener("input", () => {
       const t = q.value.trim().toLowerCase();
       if (!t) { sug.hidden = true; return; }
       const hits = list.filter((s) => [s.title, s.university, s.country].join(" ").toLowerCase().includes(t)).slice(0, 5);
-      sug.innerHTML = hits.map((s) => `<a href="#/scholarship/${s.id}"><span>${flagOf(s.country)} ${esc(s.title)}</span>${deadlineTag(s.deadline)}</a>`).join("")
-        || `<a href="#/scholarships?q=${encodeURIComponent(q.value)}"><span class="muted">لا نتائج مباشرة — ابحث في كل المنح ←</span></a>`;
+      sug.innerHTML = hits.map((s) => `<a href="/scholarship/${s.id}"><span>${flagOf(s.country)} ${esc(s.title)}</span>${deadlineTag(s.deadline)}</a>`).join("")
+        || `<a href="/scholarships?q=${encodeURIComponent(q.value)}"><span class="muted">لا نتائج مباشرة — ابحث في كل المنح ←</span></a>`;
       sug.hidden = false;
     });
     q.addEventListener("blur", () => setTimeout(() => (sug.hidden = true), 200));
@@ -562,7 +576,7 @@
     const degSeg = [["", "الكل"], ...Object.entries(DEGREES)];
 
     app.innerHTML = `
-      <div class="page-head"><div class="container"><div class="breadcrumb"><a href="#/">الرئيسية</a> / المنح</div><h1>${esc(title)}</h1><p>ابحث وفلتر لتجد المنحة المناسبة لك — مع عدّاد مباشر لكل منحة</p></div></div>
+      <div class="page-head"><div class="container"><div class="breadcrumb"><a href="/">الرئيسية</a> / المنح</div><h1>${esc(title)}</h1><p>ابحث وفلتر لتجد المنحة المناسبة لك — مع عدّاد مباشر لكل منحة</p></div></div>
       <div class="container layout">
         <aside class="filters" id="filters">
           <h3>🎯 فلترة النتائج</h3>
@@ -606,7 +620,7 @@
       const p = new URLSearchParams();
       if (st.q) p.set("q", st.q); if (st.degree) p.set("degree", st.degree); if (st.country) p.set("country", st.country);
       if (st.coverage) p.set("coverage", st.coverage); if (st.openOnly) p.set("open", "1"); if (st.saved) p.set("saved", "1"); if (st.sort !== "deadline") p.set("sort", st.sort);
-      history.replaceState(null, "", "#/scholarships" + (p.toString() ? "?" + p : ""));
+      history.replaceState(null, "", "/scholarships" + (p.toString() ? "?" + p : ""));
     };
     $("#filters").addEventListener("input", (e) => {
       const n = e.target.name; if (!n) return;
@@ -620,7 +634,7 @@
       render();
     };
     $("#sort").onchange = (e) => { st.sort = e.target.value; render(); };
-    $("#reset").onclick = () => { location.hash = "#/scholarships"; };
+    $("#reset").onclick = () => go("/scholarships");
     render();
   }
 
@@ -628,7 +642,7 @@
     const list = await loadScholarships();
     let s = list.find((x) => String(x.id) === String(id));
     if (!s) { try { s = await api("/scholarships/" + encodeURIComponent(id)); } catch {} }
-    if (!s) { app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><h2>المنحة غير موجودة</h2><a class="btn btn-primary" href="#/scholarships" style="margin-top:12px">كل المنح</a></div></div>`; return; }
+    if (!s) { app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><h2>المنحة غير موجودة</h2><a class="btn btn-primary" href="/scholarships" style="margin-top:12px">كل المنح</a></div></div>`; return; }
     document.title = s.title + " — " + SITE;
     const related = list.filter((x) => x.id !== s.id && (x.country === s.country || x.degreeLevel === s.degreeLevel)).slice(0, 3);
     const url = location.href;
@@ -641,7 +655,7 @@
 
     app.innerHTML = `
       <div class="page-head"><div class="container">
-        <div class="breadcrumb"><a href="#/">الرئيسية</a> / <a href="#/scholarships">المنح</a> / ${esc(s.country || "")}</div>
+        <div class="breadcrumb"><a href="/">الرئيسية</a> / <a href="/scholarships">المنح</a> / ${esc(s.country || "")}</div>
         <h1>${flagOf(s.country)} ${esc(s.title)}</h1>
         <div class="meta" style="margin-top:12px">
           ${s.country ? `<span class="tag">${esc(s.country)}</span>` : ""}
@@ -711,7 +725,7 @@
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>من نحن</h1><p>${esc(SITE)} — منح دراسية</p></div></div>
       <div class="container" style="padding:30px 0 60px;max-width:900px">
-        <div class="panel reveal" style="text-align:center"><img src="logo.png" alt="" style="width:220px;margin:0 auto 10px"></div>
+        <div class="panel reveal" style="text-align:center"><img src="/logo.png" alt="" style="width:220px;margin:0 auto 10px"></div>
         <div class="panel reveal"><h2>رسالتنا</h2><p>${esc(SITE)} منصة مجانية هدفها مساعدة طلاب التوجيهي والخريجين في فلسطين والوطن العربي في الوصول إلى فرص الدراسة في الخارج، عبر نشر المنح الدراسية الموثوقة بشكل منظم وواضح مع شروطها ومزاياها وروابط التقديم الرسمية.</p></div>
         <div class="panel reveal"><h2>ماذا نقدّم؟</h2>
           <ul class="list"><li>منح للبكالوريوس والماجستير والدكتوراه</li><li>بحث وفلترة حسب الدولة والمرحلة ونوع التمويل</li><li>عدّاد تنازلي مباشر (أيام، ساعات، دقائق، ثواني) لكل منحة</li><li>حساب مجاني لحفظ المنح ومتابعتها</li><li>وضع داكن مريح للعين</li><li>أخبار ونصائح للتقديم عبر الموقع وقناة التيليجرام</li></ul>
@@ -757,18 +771,18 @@
     const b = e.target.closest("[data-eye]"); if (!b) return;
     const i = b.previousElementSibling; i.type = i.type === "password" ? "text" : "password";
   });
-  const afterLogin = () => { const h = sessionStorage.getItem("afterLogin"); sessionStorage.removeItem("afterLogin"); location.hash = h && !/login|register/.test(h) ? h : "#/account"; };
+  const afterLogin = () => { const h = sessionStorage.getItem("afterLogin"); sessionStorage.removeItem("afterLogin"); go(h && !/login|register/.test(h) ? h : "/account"); };
 
   function Login() {
-    if (user) { location.hash = "#/account"; return; }
+    if (user) { go("/account", true); return; }
     app.innerHTML = `
       <div class="container auth-wrap">
         <form class="auth-card form" id="loginForm">
-          <div class="head"><img src="logo.png" alt=""><h2>أهلاً بعودتك 👋</h2><p class="muted">سجّل دخولك لمتابعة منحك المحفوظة</p></div>
+          <div class="head"><img src="/logo.png" alt=""><h2>أهلاً بعودتك 👋</h2><p class="muted">سجّل دخولك لمتابعة منحك المحفوظة</p></div>
           <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email"></div>
           ${pwField("password", "كلمة المرور", "current-password")}
           <button class="btn btn-primary">دخول</button>
-          <div class="switch">ما عندك حساب؟ <a href="#/register">أنشئ حساباً مجانياً</a></div>
+          <div class="switch">ما عندك حساب؟ <a href="/register">أنشئ حساباً مجانياً</a></div>
         </form>
       </div>`;
     $("#loginForm").onsubmit = async (e) => {
@@ -783,17 +797,17 @@
   }
 
   function Register() {
-    if (user) { location.hash = "#/account"; return; }
+    if (user) { go("/account", true); return; }
     app.innerHTML = `
       <div class="container auth-wrap">
         <form class="auth-card form" id="regForm">
-          <div class="head"><img src="logo.png" alt=""><h2>أنشئ حسابك المجاني ✨</h2></div>
+          <div class="head"><img src="/logo.png" alt=""><h2>أنشئ حسابك المجاني ✨</h2></div>
           <div class="perks"><span>❤️ احفظ المنح اللي بتهمك</span><span>⏳ تابع العدّاد التنازلي لكل منحة</span><span>⚡ تعبئة تلقائية لنموذج التواصل</span></div>
           <div><label>الاسم</label><input class="field" name="name" required maxlength="80" autocomplete="name"></div>
           <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email"></div>
           ${pwField("password", "كلمة المرور (8 أحرف على الأقل)", "new-password")}
           <button class="btn btn-primary">إنشاء الحساب</button>
-          <div class="switch">عندك حساب؟ <a href="#/login">سجّل دخولك</a></div>
+          <div class="switch">عندك حساب؟ <a href="/login">سجّل دخولك</a></div>
         </form>
       </div>`;
     $("#regForm").onsubmit = async (e) => {
@@ -808,12 +822,12 @@
   }
 
   async function Account(params) {
-    if (!userToken()) { sessionStorage.setItem("afterLogin", "#/account"); location.hash = "#/login"; return; }
+    if (!userToken()) { sessionStorage.setItem("afterLogin", "/account"); go("/login", true); return; }
     let list;
     try {
       const [me, l] = await Promise.all([api("/users/me", { user: true }), loadScholarships()]);
       setUser(me); list = l;
-    } catch (err) { if (err.status === 401) { toast("انتهت الجلسة، سجّل الدخول مجدداً"); location.hash = "#/login"; return; } throw err; }
+    } catch (err) { if (err.status === 401) { toast("انتهت الجلسة، سجّل الدخول مجدداً"); go("/login"); return; } throw err; }
     const tab = params.get("tab") || "saved";
     const f = favs();
     const saved = list.filter((s) => f.has(s.id)).sort((a, b) => (daysLeft(a.deadline) ?? 1e6) - (daysLeft(b.deadline) ?? 1e6));
@@ -823,7 +837,7 @@
     let body = "";
     if (tab === "saved") body = saved.length
       ? `<div class="grid">${saved.map(card).join("")}</div>`
-      : `<div class="empty"><div style="font-size:3rem">🤍</div><h3>لا توجد منح محفوظة بعد</h3><p class="muted">اضغط على القلب في أي منحة لحفظها هنا ومتابعة عدّادها.</p><a class="btn btn-primary" href="#/scholarships" style="margin-top:14px">تصفّح المنح</a></div>`;
+      : `<div class="empty"><div style="font-size:3rem">🤍</div><h3>لا توجد منح محفوظة بعد</h3><p class="muted">اضغط على القلب في أي منحة لحفظها هنا ومتابعة عدّادها.</p><a class="btn btn-primary" href="/scholarships" style="margin-top:14px">تصفّح المنح</a></div>`;
     if (tab === "profile") body = `
       <form class="panel form" id="profileForm" style="max-width:520px">
         <h2>الملف الشخصي</h2>
@@ -854,11 +868,11 @@
           <div class="stat" style="--c:var(--green)"><div class="ico">✅</div><b data-count="${openSaved.length}">0</b>مفتوحة للتقديم</div>
           <div class="stat" style="--c:var(--gold);grid-column:span 2;text-align:start"><div class="cd-label"><span>⏰ أقرب موعد نهائي</span><span>${next ? esc(next.title) : ""}</span></div>${next ? countdown(next.deadline) : `<div class="cd-msg none">لا توجد مواعيد قادمة في محفوظاتك</div>`}</div>
         </div>
-        <div class="tabs">${tabs.map(([k, l]) => `<a class="btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}" href="#/account?tab=${k}">${l}</a>`).join("")}</div>
+        <div class="tabs">${tabs.map(([k, l]) => `<a class="btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}" href="/account?tab=${k}">${l}</a>`).join("")}</div>
         ${body}
       </div>`;
 
-    $("#logoutBtn").onclick = () => { setUser(null); toast("تم تسجيل الخروج"); location.hash = "#/"; };
+    $("#logoutBtn").onclick = () => { setUser(null); toast("تم تسجيل الخروج"); go("/"); };
     const pf = $("#profileForm");
     if (pf) pf.onsubmit = async (e) => {
       e.preventDefault();
@@ -884,7 +898,7 @@
     app.innerHTML = `
       <div class="container auth-wrap">
         <form class="auth-card form" id="loginForm">
-          <div class="head"><img src="logo.png" alt=""><h2>🔐 دخول لوحة التحكم</h2></div>
+          <div class="head"><img src="/logo.png" alt=""><h2>🔐 دخول لوحة التحكم</h2></div>
           <div><label>اسم المستخدم</label><input class="field" name="username" required autocomplete="username"></div>
           ${pwField("password", "كلمة المرور", "current-password")}
           <button class="btn btn-primary">دخول</button>
@@ -917,7 +931,7 @@
       <div class="table-wrap"><table>
         <tr><th>العنوان</th><th>الدولة</th><th>المرحلة</th><th>آخر موعد</th><th>العدّاد</th><th></th></tr>
         ${sch.slice().sort((a, b) => b.id - a.id).map((s) => `<tr><td><b>${esc(s.title)}</b>${s.featured ? " ⭐" : ""}</td><td>${flagOf(s.country)} ${esc(s.country || "")}</td><td>${esc(DEGREES[s.degreeLevel] || s.degreeLevel || "")}</td><td>${esc(s.deadline || "—")}</td><td>${deadlineTag(s.deadline)}</td>
-          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="#/scholarship/${s.id}" target="_blank">عرض</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
+          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="/scholarship/${s.id}" target="_blank">عرض</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
       </table></div>`;
     if (tab === "news") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة خبر</button>
@@ -951,7 +965,7 @@
     app.innerHTML = `
       <div class="container admin-wrap page-enter">
         <div class="admin-top"><h1 style="font-size:1.8rem">⚙️ لوحة التحكم</h1>
-          <div style="display:flex;gap:8px"><a class="btn btn-ghost btn-sm" href="#/" target="_blank">عرض الموقع ↗</a><button class="btn btn-danger btn-sm" id="logout">تسجيل الخروج</button></div></div>
+          <div style="display:flex;gap:8px"><a class="btn btn-ghost btn-sm" href="/" target="_blank">عرض الموقع ↗</a><button class="btn btn-danger btn-sm" id="logout">تسجيل الخروج</button></div></div>
         <div class="tabs">${tabs.map(([k, l]) => `<button class="btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}" data-tab="${k}">${l}</button>`).join("")}</div>
         ${body}
       </div>`;
@@ -1089,11 +1103,11 @@
 
   // ---------- Router ----------
   async function route() {
-    const [path, qs] = (location.hash.slice(1) || "/").split("?");
-    const params = new URLSearchParams(qs || "");
+    const path = location.pathname.replace(/\/+$/, "") || "/";
+    const params = new URLSearchParams(location.search);
     document.title = SITE + " — منح دراسية";
     $$("#navLinks a[href]").forEach((a) => {
-      const href = a.getAttribute("href").slice(1);
+      const href = a.getAttribute("href");
       a.classList.toggle("active", href === "/" ? path === "/" : path.startsWith(href));
     });
     $("#navLinks").classList.remove("open");
@@ -1114,7 +1128,7 @@
       else if (parts[0] === "register") Register();
       else if (parts[0] === "account") await Account(params);
       else if (parts[0] === "admin") await Admin();
-      else app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><div style="font-size:3rem">🧭</div><h2>الصفحة غير موجودة</h2><a class="btn btn-primary" href="#/" style="margin-top:12px">الرئيسية</a></div></div>`;
+      else app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><div style="font-size:3rem">🧭</div><h2>الصفحة غير موجودة</h2><a class="btn btn-primary" href="/" style="margin-top:12px">الرئيسية</a></div></div>`;
       app.firstElementChild && app.firstElementChild.classList.add("page-enter");
       enhance();
       onScroll();
@@ -1144,6 +1158,18 @@
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
     }
   }
-  window.addEventListener("hashchange", route);
+  // Old #/ links (shared before the switch) keep working.
+  if (location.hash.startsWith("#/")) history.replaceState(null, "", location.hash.slice(1));
+  // Internal links navigate without a full page load.
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest("a[href]");
+    if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+    const href = a.getAttribute("href");
+    if (!href.startsWith("/") || href.startsWith("//") || href.startsWith("/api/")) return;
+    e.preventDefault();
+    if (href !== here()) go(href); else window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  window.addEventListener("popstate", route);
   route();
 })();

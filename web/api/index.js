@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const { invalidateByTag } = require("@vercel/functions");
 const { load, update } = require("../lib/store");
 const seed = require("../lib/seed");
+const seo = require("../lib/seo");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -24,6 +25,13 @@ const CDN_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
   "Vercel-CDN-Cache-Control": "public, max-age=86400",
   "Vercel-Cache-Tag": CONTENT_TAG,
+};
+// Text responses (HTML, XML) share the content CDN cache and its purge tag.
+const sendText = (res, status, text, type) => {
+  res.statusCode = status;
+  res.setHeader("Content-Type", type);
+  for (const [k, v] of Object.entries(status === 200 ? CDN_CACHE : { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" })) res.setHeader(k, v);
+  res.end(text);
 };
 const purgeContent = () => invalidateByTag(CONTENT_TAG).catch((e) => console.error("purge failed", e));
 
@@ -222,7 +230,7 @@ async function crud(req, res, key, id, clean, sortFn) {
     result = await update(CONTENT, seed, (d) => {
       const i = d[key].findIndex((x) => x.id === id);
       if (i < 0) throw fail(404, "Not found");
-      d[key][i] = { ...d[key][i], ...item, id };
+      d[key][i] = { ...d[key][i], ...item, id, updatedAt: new Date().toISOString() };
       return d[key][i];
     });
   } else if (m === "DELETE" && id != null) {
@@ -252,6 +260,22 @@ module.exports = async (req, res) => {
     };
 
     switch (parts[0]) {
+      // HTML pages with per-page <head> tags (see vercel.json rewrites).
+      case "page": {
+        if (req.method !== "GET" && req.method !== "HEAD") throw fail(405, "Method not allowed");
+        const id = req.query.id != null ? (/^\d+$/.test(req.query.id) ? Number(req.query.id) : -1) : null;
+        const page = req.query.page;
+        if (id == null && !seo.PAGES[page]) throw fail(404, "Not found");
+        const scholarship = id != null ? (await load(CONTENT, seed, { fresh: true })).scholarships.find((x) => x.id === id) : null;
+        const out = seo.renderPage({ page, id, scholarship });
+        return sendText(res, out.status, out.html, "text/html; charset=utf-8");
+      }
+
+      case "sitemap": {
+        const data = await load(CONTENT, seed, { fresh: true });
+        return sendText(res, 200, seo.sitemap(data), "application/xml; charset=utf-8");
+      }
+
       case "health":
         return send(res, 200, { status: "UP" }, NO_STORE);
 
