@@ -472,7 +472,7 @@
             </div>
             <div class="chips">${countries.slice(0, 8).map((c) => `<a class="chip" href="/scholarships?country=${encodeURIComponent(c)}">${flagOf(c)} ${esc(c)}</a>`).join("")}</div>
           </div>
-          <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="/logo.png" alt="Tawjihi Channel"></div></div>
+          <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية — minahgaza.org"></div></div>
         </div>
         <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none"><path d="M0,35 C360,80 1080,-10 1440,35 L1440,70 L0,70 Z"/></svg>
       </section>
@@ -726,7 +726,7 @@
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>من نحن</h1><p>${esc(SITE)} — منح دراسية</p></div></div>
       <div class="container" style="padding:30px 0 60px;max-width:900px">
-        <div class="panel reveal" style="text-align:center"><img src="/logo.png" alt="" style="width:220px;margin:0 auto 10px"></div>
+        <div class="panel reveal brand-box"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية — minahgaza.org"></div>
         <div class="panel reveal"><h2>رسالتنا</h2><p>${esc(SITE)} منصة مجانية هدفها مساعدة طلاب التوجيهي والخريجين في فلسطين والوطن العربي في الوصول إلى فرص الدراسة في الخارج، عبر نشر المنح الدراسية الموثوقة بشكل منظم وواضح مع شروطها ومزاياها وروابط التقديم الرسمية.</p></div>
         <div class="panel reveal"><h2>ماذا نقدّم؟</h2>
           <ul class="list"><li>منح للبكالوريوس والماجستير والدكتوراه</li><li>بحث وفلترة حسب الدولة والمرحلة ونوع التمويل</li><li>عدّاد تنازلي مباشر (أيام، ساعات، دقائق، ثواني) لكل منحة</li><li>حساب مجاني لحفظ المنح ومتابعتها</li><li>وضع داكن مريح للعين</li><li>أخبار ونصائح للتقديم عبر الموقع وقناة التيليجرام</li></ul>

@@ -31,7 +31,7 @@ function layout(inner, footer = "") {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f8;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden;direction:rtl;text-align:right">
 <tr><td style="background:linear-gradient(135deg,#0b3f8a,#1260c9);padding:22px 26px;color:#fff">
-<img src="${SITE_URL}/logo.png" alt="" width="44" height="44" style="vertical-align:middle;border-radius:10px;background:#fff">
+<img src="${SITE_URL}/logo.png" alt="" width="48" height="48" style="vertical-align:middle">
 <span style="font-size:19px;font-weight:bold;vertical-align:middle;margin-right:10px">Tawjihi Channel — منح دراسية</span></td></tr>
 <tr><td style="padding:26px;color:#1b2430;font-size:15px;line-height:1.8">${inner}</td></tr>
 <tr><td style="padding:16px 26px;background:#f6f8fc;color:#7a8698;font-size:12px;line-height:1.7">${footer}<a href="${SITE_URL}" style="color:#1260c9">${SITE_URL.replace(/^https?:\/\//, "")}</a></td></tr>
