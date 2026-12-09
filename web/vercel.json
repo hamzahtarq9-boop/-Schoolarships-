@@ -18,7 +18,7 @@
       "destination": "/api/index?__p=page&id=:id"
     },
     {
-      "source": "/:page(scholarships|services|news|about|contact|login|register|account|admin)",
+      "source": "/:page(scholarships|services|news|faq|about|contact|login|register|account|admin)",
       "destination": "/api/index?__p=page&page=:page"
     }
   ],
@@ -61,7 +61,7 @@
   ],
   "functions": {
     "api/index.js": {
-      "includeFiles": "public/index.html"
+      "includeFiles": "public/{index.html,faq-data.js}"
     }
   }
 }

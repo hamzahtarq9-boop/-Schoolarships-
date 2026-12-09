@@ -722,6 +722,51 @@
       </div>`;
   }
 
+  // ---------- FAQ ----------
+  // Questions live in /faq-data.js (also used by the server for Google's FAQ markup).
+  const loadFaq = () => window.FAQ_DATA ? Promise.resolve(window.FAQ_DATA) : new Promise((ok, no) => {
+    const s = document.createElement("script"); s.src = "/faq-data.js?v=10";
+    s.onload = () => ok(window.FAQ_DATA); s.onerror = no; document.head.appendChild(s);
+  });
+  async function Faq() {
+    const data = await loadFaq();
+    const total = data.reduce((n, c) => n + c.items.length, 0);
+    app.innerHTML = `
+      <div class="page-head"><div class="container"><h1>❓ الأسئلة الشائعة</h1><p>إجابات مبسطة لأكثر الأسئلة اللي بتوصلنا عن المنح والتقديم</p>
+        <div class="faq-search"><span>🔍</span><input id="faqQ" type="search" placeholder="ابحث في ${total} سؤال… مثلاً: آيلتس، رسالة الدافع، ممولة" autocomplete="off"></div>
+      </div></div>
+      <div class="container faq-wrap">
+        <div class="faq-cats">${[["all", "✨", "الكل"], ...data.map((c) => [c.cat, c.icon, c.title])].map(([k, i, t], n) => `<button class="chip ${n ? "" : "on"}" data-cat="${k}">${i} ${esc(t)}</button>`).join("")}</div>
+        ${data.map((c) => `<section class="faq-sec reveal" data-sec="${c.cat}"><h2><span>${c.icon}</span>${esc(c.title)}</h2>
+          ${c.items.map((it) => `<details class="faq-item" data-k="${esc(it.k || "")}"><summary>${esc(it.q)}<i aria-hidden="true">+</i></summary><div class="faq-a">${it.a}</div></details>`).join("")}</section>`).join("")}
+        <div class="empty faq-none" hidden><div style="font-size:2.4rem">🤔</div><h3>ما لقينا سؤال بهالكلمات</h3><p class="muted">جرّب كلمة ثانية، أو اسألنا مباشرة.</p></div>
+        <div class="faq-cta reveal"><div><h3>ما لقيت جواب سؤالك؟</h3><p>اسألنا مباشرة، بنرد عليك بأسرع وقت 💬</p></div>
+          <div class="faq-cta-btns">${WA_NUM ? `<a class="btn btn-wa" href="${waLink("مرحباً 👋 عندي سؤال عن المنح:")}" target="_blank" rel="noopener">راسلنا على الواتساب</a>` : ""}<a class="btn btn-ghost" href="/contact">صفحة التواصل</a></div></div>
+      </div>`;
+    const q = $("#faqQ"), items = $$(".faq-item"), secs = $$(".faq-sec");
+    let cat = "all";
+    const norm = (t) => t.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+    const apply = () => {
+      const words = norm(q.value.trim()).split(/\s+/).filter(Boolean);
+      let shown = 0;
+      secs.forEach((sec) => {
+        let n = 0;
+        sec.querySelectorAll(".faq-item").forEach((it) => {
+          const ok = (cat === "all" || sec.dataset.sec === cat) && words.every((w) => norm(it.textContent + " " + it.dataset.k).includes(w));
+          it.hidden = !ok; if (ok) n++;
+          if (words.length && ok) it.open = true;
+        });
+        sec.hidden = !n; shown += n;
+      });
+      $(".faq-none").hidden = !!shown;
+    };
+    q.oninput = apply;
+    $$("[data-cat]").forEach((b) => (b.onclick = () => { cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); apply(); }));
+    // Open one answer at a time, unless the student is searching.
+    items.forEach((d) => d.addEventListener("toggle", () => { if (d.open && !q.value.trim()) items.forEach((o) => o !== d && (o.open = false)); }));
+    if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t && t.tagName === "DETAILS") t.open = true; }
+  }
+
   function About() {
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>من نحن</h1><p>${esc(SITE)} — منح دراسية</p></div></div>
@@ -1215,6 +1260,7 @@
       else if (parts[0] === "scholarships") await Listing(params);
       else if (parts[0] === "scholarship" && parts[1]) await Detail(decodeURIComponent(parts[1]));
       else if (parts[0] === "news") await News();
+      else if (parts[0] === "faq") await Faq();
       else if (parts[0] === "about") About();
       else if (parts[0] === "contact") Contact();
       else if (parts[0] === "services") Services(params);

@@ -17,6 +17,7 @@ const PAGES = {
   scholarships: { path: "/scholarships", title: "جميع المنح الدراسية المتاحة الآن لطلاب غزة والتوجيهي", desc: "ابحث وفلتر المنح الدراسية حسب الدولة والمرحلة ونوع التمويل — بكالوريوس، ماجستير، دكتوراه — مع عدّاد مباشر لآخر موعد لكل منحة." },
   services: { path: "/services", title: "خدماتنا: سيرة ذاتية احترافية، رسالة دافع، تعهد لغة", desc: "جهّز ملف التقديم على المنح باحتراف: سيرة ذاتية أكاديمية و Europass، رسالة دافع مخصصة، وتعهد لغة بالصيغة الرسمية — مع تعديلات مجانية." },
   news: { path: "/news", title: "أخبار المنح الدراسية ومواعيد التقديم", desc: "آخر الإعلانات والتحديثات حول المنح الدراسية ومواعيد التقديم لطلاب فلسطين والتوجيهي." },
+  faq: { path: "/faq", title: "الأسئلة الشائعة عن المنح الدراسية", desc: "إجابات مبسطة: شو يعني منحة ممولة بالكامل؟ الفرق بين Motivation Letter و Cover Letter، الأوراق المطلوبة، تعهد اللغة، وكيف تستعد للآيلتس والمقابلة." },
   about: { path: "/about", title: "من نحن", desc: "Tawjihi Channel منصة مجانية تساعد طلاب التوجيهي والخريجين في غزة وفلسطين والوطن العربي في الوصول إلى المنح الدراسية الموثوقة." },
   contact: { path: "/contact", title: "تواصل معنا", desc: "عندك سؤال أو تعرف منحة نضيفها؟ تواصل معنا عبر الموقع أو الواتساب أو التليجرام." },
   login: { path: "/login", title: "تسجيل الدخول", noindex: true },
@@ -36,7 +37,7 @@ function getTemplate() {
   return template;
 }
 
-function headTags({ title, desc, url, image, type = "website", noindex }) {
+function headTags({ title, desc, url, image, type = "website", noindex, extra }) {
   const full = title ? `${title} | Tawjihi Channel` : "منح دراسية لطلاب غزة وفلسطين والتوجيهي | Tawjihi Channel";
   return [
     `<title>${esc(full)}</title>`,
@@ -53,6 +54,7 @@ function headTags({ title, desc, url, image, type = "website", noindex }) {
     `<meta property="og:image:alt" content="${esc(title || SITE_NAME)}">`,
     image === DEFAULT_IMAGE ? `<meta property="og:image:type" content="image/jpeg">\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
     `<meta name="twitter:card" content="summary_large_image">`,
+    extra,
   ].filter(Boolean).join("\n  ");
 }
 
@@ -99,10 +101,27 @@ function renderPage({ page, scholarship, id }) {
   } else {
     const p = PAGES[page];
     meta = { title: p.title, desc: p.desc || PAGES.scholarships.desc, url: SITE_URL + p.path, image: DEFAULT_IMAGE, noindex: p.noindex };
+    if (page === "faq") { meta.extra = faqJsonLd(); body = faqBody(); }
   }
   let html = getTemplate().replace(/<!--SEO-->[\s\S]*?<!--\/SEO-->/, `<!--SEO-->\n  ${headTags(meta)}\n  <!--/SEO-->`);
   if (body) html = html.replace('<main id="app"></main>', `<main id="app">${body}</main>`);
   return { status, html };
+}
+
+// ---------- FAQ (content lives in public/faq-data.js, shared with the browser) ----------
+let faqData;
+const getFaq = () => (faqData ||= require("../public/faq-data.js"));
+const plain = (html) => String(html).replace(/<li>/g, "• ").replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+function faqJsonLd() {
+  const ld = {
+    "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: getFaq().flatMap((c) => c.items).map((it) => ({ "@type": "Question", name: it.q, acceptedAnswer: { "@type": "Answer", text: plain(it.a) } })),
+  };
+  return `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+}
+function faqBody() {
+  return `<article class="container" style="padding:40px 0"><h1>الأسئلة الشائعة</h1>${getFaq().map((c) =>
+    `<h2>${esc(c.title)}</h2>${c.items.map((it) => `<h3>${esc(it.q)}</h3><div>${it.a}</div>`).join("")}`).join("")}</article>`;
 }
 
 function sitemap(content) {
@@ -113,6 +132,7 @@ function sitemap(content) {
     { loc: "/scholarships", lastmod: today, priority: "0.9", changefreq: "daily" },
     { loc: "/services", lastmod: today, priority: "0.8", changefreq: "weekly" },
     { loc: "/news", lastmod: today, priority: "0.6", changefreq: "daily" },
+    { loc: "/faq", lastmod: today, priority: "0.6", changefreq: "monthly" },
     { loc: "/about", lastmod: today, priority: "0.3", changefreq: "monthly" },
     { loc: "/contact", lastmod: today, priority: "0.3", changefreq: "monthly" },
     ...content.scholarships.map((s) => ({ loc: `/scholarship/${s.id}`, lastmod: day(s.updatedAt || s.createdAt), priority: "0.8", changefreq: "weekly" })),
