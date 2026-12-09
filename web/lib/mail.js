@@ -5,7 +5,7 @@ const crypto = require("crypto");
 const { SITE_URL } = require("./seo");
 
 const API = process.env.RESEND_API_URL || "https://api.resend.com";
-const FROM = process.env.MAIL_FROM || "منح غزة <noreply@minahgaza.org>";
+const FROM = process.env.MAIL_FROM || "Tawjihi Channel <noreply@minahgaza.org>";
 const REPLY_TO = process.env.MAIL_REPLY_TO || undefined;
 
 const enabled = () => !!process.env.RESEND_API_KEY;
@@ -66,10 +66,10 @@ function codeEmail(name, code) {
   return {
     subject: `رمز التحقق: ${code}`,
     html: layout(`<p>أهلاً ${esc(name)} 👋</p>
-<p>هذا رمز التحقق لتفعيل حسابك على موقع منح غزة:</p>
+<p>هذا رمز التحقق لتفعيل حسابك على موقع Tawjihi Channel:</p>
 <p style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#0A1F44;text-align:center;background:#f7f1de;border-radius:12px;padding:14px 0;direction:ltr">${code}</p>
 <p style="color:#7a8698;font-size:13px">الرمز صالح لمدة 15 دقيقة. إذا لم تطلب إنشاء حساب، تجاهل هذه الرسالة.</p>`),
-    text: `رمز التحقق لتفعيل حسابك على منح غزة: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
+    text: `رمز التحقق لتفعيل حسابك على Tawjihi Channel: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
   };
 }
 
