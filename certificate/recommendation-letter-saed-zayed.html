@@ -31,7 +31,7 @@
   .watermark { position: absolute; left: 50%; top: 52%; width: 110mm;
     transform: translate(-50%, -50%); opacity: 0.03; filter: grayscale(100%); }
 
-  .content { position: absolute; inset: 13mm 18mm 0 22mm; display: flex; flex-direction: column; height: 284mm; }
+  .content { position: absolute; inset: 11mm 18mm 0 22mm; display: flex; flex-direction: column; height: 286mm; }
 
   /* ---------- Letterhead ---------- */
   .lh { display: grid; grid-template-columns: 1fr 20mm 1fr; align-items: center; column-gap: 5mm;
@@ -49,12 +49,12 @@
   .lh .ar .s { font-family: 'Cairo', sans-serif; font-size: 7.6pt; color: var(--warm); }
 
   /* ---------- Reference block ---------- */
-  .refs { display: flex; justify-content: space-between; margin-top: 5mm;
+  .refs { display: flex; justify-content: space-between; margin-top: 4mm;
           font-family: 'Inter', sans-serif; font-size: 8pt; color: var(--soft); line-height: 1.7; }
   .refs b { color: var(--ink); font-weight: 600; }
   .refs .r { text-align: right; }
 
-  .to { margin-top: 3.5mm; font-size: 9pt; line-height: 1.6; }
+  .to { margin-top: 2.6mm; font-size: 9pt; line-height: 1.6; }
   .to b { color: var(--navy); }
 
   .subject { margin-top: 3mm; padding: 1.6mm 0; border-top: 0.5pt solid var(--rule); border-bottom: 0.5pt solid var(--rule);
@@ -64,22 +64,30 @@
 
   /* ---------- Body ---------- */
   .body { margin-top: 3.4mm; }
-  .body p { font-size: 8.7pt; line-height: 1.56; text-align: justify; hyphens: auto; margin-bottom: 2.2mm; }
+  .body p { font-size: 8.4pt; line-height: 1.48; text-align: justify; hyphens: auto; margin-bottom: 2.2mm; }
   .body p.salute { margin-bottom: 2.4mm; }
 
   .assess { margin: 1mm 0 3.4mm; border: 0.5pt solid var(--rule); border-top: 1pt solid var(--navy); }
   .assess .hd { font-family: 'Inter', sans-serif; font-size: 6.8pt; font-weight: 700; letter-spacing: 1.2pt;
                 text-transform: uppercase; color: var(--olive); padding: 1.4mm 3mm; background: #F4F3EE;
                 border-bottom: 0.5pt solid var(--rule); }
-  .assess table { width: 100%; border-collapse: collapse; font-family: 'Inter', sans-serif; font-size: 8pt; }
-  .assess td { padding: 1mm 3mm; border-bottom: 0.5pt solid var(--rule); color: var(--soft); }
+  .assess table { width: 100%; border-collapse: collapse; font-family: 'Inter', sans-serif; font-size: 7.2pt; }
+  .assess td { padding: 1mm 2.4mm; border-bottom: 0.5pt solid var(--rule); color: var(--soft); }
   .assess tr:last-child td { border-bottom: 0; }
   .assess td.v { text-align: right; font-weight: 600; color: var(--navy); white-space: nowrap; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0.6mm 0 2.6mm;
+           border-top: 1pt solid var(--navy); border-bottom: 0.5pt solid var(--rule); background: #F4F3EE; }
+  .stats > div { padding: 1.6mm 3mm; border-left: 0.5pt solid var(--rule); }
+  .stats > div:first-child { border-left: 0; }
+  .stats .n { font-family: 'Merriweather', serif; font-weight: 700; font-size: 13pt; color: var(--navy); line-height: 1.15; }
+  .stats .l { font-family: 'Inter', sans-serif; font-size: 6.8pt; color: var(--soft); line-height: 1.4; margin-top: 0.4mm; }
+  .assess td:nth-child(3) { border-left: 0.5pt solid var(--rule); }
 
   /* ---------- Signature ---------- */
   .closing { font-size: 9.1pt; margin-top: 1mm; }
   .sigrow { display: grid; grid-template-columns: 1.2fr 1fr; column-gap: 10mm; align-items: end; margin-top: 2mm; }
-  .sig .line { height: 10mm; border-bottom: 0.6pt solid var(--ink); width: 62mm; margin-bottom: 1.6mm; }
+  .sig .line { height: 8mm; border-bottom: 0.6pt solid var(--ink); width: 62mm; margin-bottom: 1.6mm; }
   .sig .nm { font-weight: 700; font-size: 10pt; color: var(--navy); }
   .sig .nm .ar { font-family: 'Amiri', serif; font-size: 12pt; margin-left: 2mm; }
   .sig .t { font-family: 'Inter', sans-serif; font-size: 7.8pt; color: var(--soft); line-height: 1.6; margin-top: 0.4mm; }
@@ -145,20 +153,24 @@
 
       <p>I am writing to give my strongest recommendation for Mr. Hamza T. F. Alnabahin in support of his application to study Software Engineering or Computer Science. I am the Authorized Official at Takiyat Al-Khair, working in cooperation with Al-Khair Shelter Center in Deir al-Balah, Gaza. I have supervised Hamza directly since he joined our team as a volunteer on 01 January 2024, and he remains an active member of the team to this day.</p>
 
-      <p>Hamza has played a central role in the technical side of our work. He manages the organisation’s website, and he took part in developing it at the source-code level, including building and updating pages, adding new features and fixing technical problems. He also designed and managed our electronic registration workflows, digitised our beneficiary databases and daily distribution records, and improved the website’s visibility in search engines. Together, this work made the aid we deliver more accurate, easier to track and more transparent.</p>
+      <div class="stats">
+        <div><div class="n">20,000+</div><div class="l">affected families in Gaza served through the registration system he built</div></div>
+        <div><div class="n">10+</div><div class="l">displacement camps whose Excel records he oversees</div></div>
+        <div><div class="n">Hours</div><div class="l">to restore our website after an error took it offline</div></div>
+      </div>
 
-      <p>What sets Hamza apart is his perseverance. He has kept up a steady, high standard of work through the extremely difficult conditions in Gaza, where many tasks must be done with limited electricity, unreliable internet and few resources. He is a quick and capable learner with a clear aptitude for programming, and he brings structure and order to whatever he handles, whether that is a codebase, a dataset or a distribution plan in the field.</p>
+      <p>Hamza has played a central role in the technical side of our work. He built the registration system through which more than 20,000 affected families in Gaza have been served. He manages the organisation’s website and took part in developing it at the source-code level; when an error once took the website offline, he found and fixed the problem within a few hours. He also oversees the Excel spreadsheets for more than 10 camps, and he made communication between the organisation and its beneficiaries much simpler.</p>
 
-      <p>Hamza’s contribution goes beyond technical tasks. He communicates well with our administrative and accounting staff and regularly helps them with their work, from preparing records to resolving day-to-day issues. He is often the person who organises the work and keeps tasks running smoothly across the team.</p>
+      <p>Before Hamza joined us, our records were kept on paper and the work was slow and difficult. He organised our files into a clear digital system, which has saved the team a great deal of time and effort. He communicates well with our administrative and accounting staff, regularly helps them with their work, and is often the person who organises tasks and keeps them running smoothly across the team.</p>
+
+      <p>Beyond his skills, Hamza is a person of excellent character: courteous, well-mannered and highly ambitious. He is persevering, learns quickly, has a clear aptitude for programming, and shows intelligence and sound judgement when situations become difficult.</p>
 
       <div class="assess">
         <div class="hd">Supervisor’s Assessment</div>
         <table>
-          <tr><td>Perseverance and commitment</td><td class="v">Outstanding</td></tr>
-          <tr><td>Programming and technical aptitude</td><td class="v">Outstanding</td></tr>
-          <tr><td>Organisation and attention to detail</td><td class="v">Outstanding</td></tr>
-          <tr><td>Communication and cooperation with administrative and accounting staff</td><td class="v">Outstanding</td></tr>
-          <tr><td>Overall ranking among the team members I have supervised</td><td class="v">Among the very best</td></tr>
+          <tr><td>Perseverance and commitment</td><td class="v">Outstanding</td><td>Programming and technical aptitude</td><td class="v">Outstanding</td></tr>
+          <tr><td>Organisation and attention to detail</td><td class="v">Outstanding</td><td>Communication with administrative and accounting staff</td><td class="v">Outstanding</td></tr>
+          <tr><td>Character and professional conduct</td><td class="v">Outstanding</td><td>Overall ranking among team members I have supervised</td><td class="v">Among the very best</td></tr>
         </table>
       </div>
 
