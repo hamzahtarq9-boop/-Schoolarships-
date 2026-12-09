@@ -502,17 +502,24 @@
             <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required value="${esc(user ? user.email : "")}"></div>
           </div>
           <div><label>رسالتك</label><textarea class="field" name="message" required></textarea></div>
-          <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+          <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
           <button class="btn btn-primary">إرسال الرسالة ✉️</button>
         </form>
         <div class="panel" style="margin-top:16px"><h2 style="font-size:1.1rem">أو تواصل معنا مباشرة 👇</h2>${socialButtons()}</div>
       </div>`;
     $("#contactForm").onsubmit = async (e) => {
       e.preventDefault();
-      const btn = e.target.querySelector("button"); btn.disabled = true;
-      try { await api("/contact", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) }); toast("تم إرسال رسالتك بنجاح ✓"); e.target.message.value = ""; }
-      catch { toast("تعذّر الإرسال، حاول لاحقاً"); }
-      btn.disabled = false;
+      const form = e.target, btn = form.querySelector("button");
+      btn.disabled = true; btn.textContent = "جارٍ الإرسال…";
+      try {
+        await api("/contact", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+        form.outerHTML = `<div class="panel" style="text-align:center"><div style="font-size:3rem">✅</div><h2>وصلتنا رسالتك، شكراً لك!</h2><p class="muted">رح نرد عليك على بريدك الإلكتروني بأقرب وقت. للرد الأسرع تواصل معنا على الواتساب.</p><button class="btn btn-ghost" style="margin-top:12px" onclick="location.reload()">إرسال رسالة أخرى</button></div>`;
+        toast("تم إرسال رسالتك بنجاح ✓");
+        return;
+      } catch (err) {
+        toast(err.status === 400 ? "تأكد من الاسم والبريد الإلكتروني والرسالة" : "تعذّر الإرسال حالياً — جرّب مرة ثانية أو راسلنا على الواتساب");
+      }
+      btn.disabled = false; btn.textContent = "إرسال الرسالة ✉️";
     };
   }
 
@@ -891,6 +898,21 @@
   $("#year").textContent = new Date().getFullYear();
   $("#footSocial").innerHTML = SOCIALS.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="f-soc"><span>${ICONS[x.icon]}</span>${x.name}</a>`).join("");
   renderAccountSlot();
+  // Floating WhatsApp button
+  {
+    const wrap = $("#waFloat"), menu = $("#waMenu"), btn = $("#waBtn");
+    const group = CFG.WHATSAPP_GROUP_URL, channel = CFG.WHATSAPP_CHANNEL_URL;
+    if (!group && !channel) wrap.remove();
+    else {
+      if (group) $("#waGroup").href = group; else $("#waGroup").remove();
+      if (channel) $("#waChannel").href = channel; else $("#waChannel").remove();
+      const setOpen = (o) => { menu.hidden = !o; wrap.classList.toggle("open", o); btn.setAttribute("aria-expanded", o); };
+      btn.onclick = (e) => { e.stopPropagation(); setOpen(menu.hidden); };
+      menu.onclick = (e) => { if (e.target.closest("a")) setOpen(false); };
+      document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) setOpen(false); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+    }
+  }
   window.addEventListener("hashchange", route);
   route();
 })();

@@ -403,3 +403,24 @@ tr:last-child td { border-bottom: 0; }
 .f-soc svg { width: 15px; height: 15px; }
 @media (max-width: 1000px) { .socials { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 480px) { .socials { grid-template-columns: 1fr; } }
+
+/* ========== Floating WhatsApp ========== */
+.wa-float { position: fixed; bottom: 22px; inset-inline-start: 22px; z-index: 90; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.wa-btn { position: relative; width: 60px; height: 60px; border-radius: 50%; border: 0; cursor: pointer; color: #fff; background: #25d366; display: grid; place-items: center; box-shadow: 0 10px 28px rgba(37,211,102,.45); transition: transform .25s; }
+.wa-btn svg { width: 32px; height: 32px; transition: transform .3s; }
+.wa-btn::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #25d366; z-index: -1; animation: waPing 2.2s ease-out infinite; }
+.wa-btn:hover { transform: scale(1.08); }
+.wa-float.open .wa-btn svg { transform: rotate(-12deg); }
+@keyframes waPing { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.7); opacity: 0; } }
+.wa-menu { width: min(300px, calc(100vw - 44px)); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); overflow: hidden; animation: rise .25s cubic-bezier(.2,.8,.2,1); }
+.wa-menu[hidden] { display: none; }
+.wa-head { background: linear-gradient(135deg, #128c7e, #25d366); color: #fff; padding: 16px 18px; display: grid; gap: 2px; }
+.wa-head b { font-family: "Cairo"; font-size: 1.05rem; }
+.wa-head small { opacity: .9; }
+.wa-menu a { display: flex; gap: 12px; align-items: center; padding: 13px 18px; border-top: 1px solid var(--line); transition: background .15s; }
+.wa-menu a:hover { background: var(--soft); }
+.wa-menu a > span { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(37,211,102,.15); font-size: 1.2rem; flex-shrink: 0; }
+.wa-menu a b { display: block; font-size: .98rem; }
+.wa-menu a small { color: var(--muted); }
+.hp { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+@media (max-width: 680px) { .wa-float { bottom: 16px; inset-inline-start: 16px; } .wa-btn { width: 54px; height: 54px; } .to-top { bottom: 16px; inset-inline-end: 16px; } }

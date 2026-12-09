@@ -6,19 +6,30 @@ const fs = require("fs");
 const path = require("path");
 
 class ConflictError extends Error {}
+const stats = { conflicts: 0 };
 
 const blobStore = () => {
-  const { get, put, BlobPreconditionFailedError } = require("@vercel/blob");
+  const { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } = require("@vercel/blob");
   return {
-    async read(name, { fresh = false } = {}) {
+    async read(name, { fresh = false, withEtag = false } = {}) {
+      // The etag used for conditional writes must come from the Blob API (head),
+      // not from the download response. Take it *before* reading the data: if the
+      // blob changes in between, the write is rejected and retried (never lost).
+      let etag = null;
+      if (withEtag) {
+        try { etag = (await head(`db/${name}.json`)).etag; }
+        catch (e) { if (e instanceof BlobNotFoundError) return { data: null, etag: null }; throw e; }
+      }
       const r = await get(`db/${name}.json`, { access: "private", useCache: !fresh });
       if (!r || r.statusCode !== 200) return { data: null, etag: null };
       const text = await new Response(r.stream).text();
-      return { data: JSON.parse(text), etag: r.blob.etag };
+      return { data: JSON.parse(text), etag };
     },
-    async write(name, data, etag) {
+    async write(name, data, etag, { force = false } = {}) {
       const opts = { access: "private", contentType: "application/json", addRandomSuffix: false, cacheControlMaxAge: 60 };
-      if (etag) opts.ifMatch = etag; else opts.allowOverwrite = false;
+      if (force) opts.allowOverwrite = true;
+      else if (etag) opts.ifMatch = etag;
+      else opts.allowOverwrite = false;
       try {
         await put(`db/${name}.json`, JSON.stringify(data), opts);
       } catch (e) {
@@ -39,10 +50,10 @@ const fileStore = (dir) => {
       const s = fs.readFileSync(file(name), "utf8");
       return { data: JSON.parse(s), etag: tag(s) };
     },
-    async write(name, data, etag) {
+    async write(name, data, etag, { force = false } = {}) {
       const exists = fs.existsSync(file(name));
       const cur = exists ? tag(fs.readFileSync(file(name), "utf8")) : null;
-      if (cur !== etag) throw new ConflictError();
+      if (!force && cur !== etag) throw new ConflictError();
       fs.writeFileSync(file(name), JSON.stringify(data));
     },
   };
@@ -59,19 +70,24 @@ async function load(name, init, { fresh = false } = {}) {
 
 // Read-modify-write with optimistic concurrency (retries on conflict).
 async function update(name, init, fn) {
-  for (let i = 0; i < 6; i++) {
-    let { data, etag } = await backend.read(name, { fresh: true });
+  const TRIES = 5;
+  for (let i = 0; i < TRIES; i++) {
+    let { data, etag } = await backend.read(name, { fresh: true, withEtag: true });
     if (data == null) data = await init();
     const out = await fn(data);
+    // Last attempt: save unconditionally rather than lose the user's change.
+    const force = i === TRIES - 1;
     try {
-      await backend.write(name, data, etag);
+      await backend.write(name, data, etag, { force });
       return out === undefined ? data : out;
     } catch (e) {
       if (!(e instanceof ConflictError)) throw e;
-      await new Promise((r) => setTimeout(r, 80 * (i + 1)));
+      stats.conflicts++;
+      console.warn(`store: write conflict on ${name} (attempt ${i + 1})`);
+      await new Promise((r) => setTimeout(r, 60 * (i + 1) + Math.random() * 60));
     }
   }
   throw new Error("Storage is busy, please retry");
 }
 
-module.exports = { load, update };
+module.exports = { load, update, stats };
