@@ -4,6 +4,8 @@
   const TG = CFG.TELEGRAM_URL || "#";
   const SITE = CFG.SITE_NAME || "Tawjihi Channel";
   const app = document.getElementById("app");
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
   // ---------- Labels ----------
   const DEGREES = { Bachelor: "بكالوريوس", Master: "ماجستير", PhD: "دكتوراه", Diploma: "دبلوم", Training: "تدريب / دورات" };
@@ -14,19 +16,25 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "#");
   const lines = (s) => String(s || "").split(/\n|•/).map((x) => x.trim().replace(/^[-–*]\s*/, "")).filter(Boolean);
-  const daysLeft = (d) => (d ? Math.ceil((new Date(d + "T23:59:59") - new Date()) / 86400000) : null);
+  const endOf = (d) => new Date(d + "T23:59:59");
+  const daysLeft = (d) => (d ? Math.ceil((endOf(d) - new Date()) / 86400000) : null);
   const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" }) : "—");
   const flagOf = (c) => FLAGS[c] || "🎓";
-  const toast = (msg) => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2800); };
-  const token = () => localStorage.getItem("adminToken");
-  const loading = () => `<div class="loading"><div class="spinner"></div>جارٍ التحميل…</div>`;
+  const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2800); };
+  const adminToken = () => localStorage.getItem("adminToken");
+  const userToken = () => localStorage.getItem("userToken");
+  const skeleton = (n = 6) => `<div class="container" style="padding:40px 0"><div class="grid">${Array.from({ length: n }, () => `<div class="skel"><div class="s" style="height:140px;border-radius:0"></div><div style="padding:18px;display:grid;gap:10px"><div class="s" style="height:14px;width:60%"></div><div class="s" style="height:20px"></div><div class="s" style="height:14px;width:40%"></div><div class="s" style="height:46px"></div></div></div>`).join("")}</div></div>`;
 
   async function api(path, opts = {}) {
     const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
-    if (opts.auth && token()) headers.Authorization = "Bearer " + token();
+    const tok = opts.auth ? adminToken() : opts.user ? userToken() : null;
+    if (tok) headers.Authorization = "Bearer " + tok;
     const res = await fetch(API + path, { ...opts, headers });
-    if (res.status === 401 || res.status === 403) { if (opts.auth) localStorage.removeItem("adminToken"); throw new Error("unauthorized"); }
-    if (!res.ok) { const e = new Error("HTTP " + res.status); e.status = res.status; throw e; }
+    if (!res.ok) {
+      if (opts.auth && (res.status === 401 || res.status === 403)) { localStorage.removeItem("adminToken"); throw Object.assign(new Error("unauthorized"), { status: res.status }); }
+      if (opts.user && res.status === 401) { setUser(null); throw Object.assign(new Error("unauthorized"), { status: 401 }); }
+      throw Object.assign(new Error("HTTP " + res.status), { status: res.status });
+    }
     const text = await res.text();
     return text ? JSON.parse(text) : null;
   }
@@ -34,32 +42,119 @@
   // ---------- Data ----------
   const store = { scholarships: null, news: null };
   // When the admin is logged in, always read the latest data (bypasses caches).
-  const fresh = () => (token() ? { q: "?fresh=1", o: { auth: true } } : { q: "", o: {} });
+  const fresh = () => (adminToken() ? { q: "?fresh=1", o: { auth: true } } : { q: "", o: {} });
   async function loadScholarships(force) {
-    if (!store.scholarships || force) { const f = fresh(); store.scholarships = await api("/scholarships" + f.q, f.o); }
+    if (!store.scholarships || force) {
+      const f = fresh();
+      store.scholarships = await api("/scholarships" + f.q, f.o).catch((e) => { if (f.q) { localStorage.removeItem("adminToken"); return api("/scholarships"); } throw e; });
+    }
     return store.scholarships;
   }
   async function loadNews(force) {
-    if (!store.news || force) { const f = fresh(); store.news = await api("/announcements" + f.q, f.o); }
+    if (!store.news || force) {
+      const f = fresh();
+      store.news = await api("/announcements" + f.q, f.o).catch((e) => { if (f.q) return api("/announcements"); throw e; });
+    }
     return store.news.slice().sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
   }
   const errorView = () => `<div class="container" style="padding:80px 0"><div class="empty"><div style="font-size:2.5rem">⚠️</div><h3>تعذّر تحميل البيانات</h3><p class="muted">تأكد من اتصالك بالإنترنت ثم أعد المحاولة.</p><button class="btn btn-primary" style="margin-top:12px" onclick="location.reload()">إعادة المحاولة</button></div></div>`;
 
-  // ---------- Components ----------
+  // ---------- Theme ----------
+  const themeBtn = $("#themeBtn");
+  const syncThemeIcon = () => { const dark = document.documentElement.dataset.theme === "dark"; themeBtn.textContent = dark ? "☀️" : "🌙"; $('meta[name="theme-color"]').content = dark ? "#060d1b" : "#0b3f8a"; };
+  themeBtn.onclick = () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next);
+    syncThemeIcon();
+  };
+  syncThemeIcon();
+
+  // ---------- Student account ----------
+  let user = null;
+  try { user = JSON.parse(localStorage.getItem("user") || "null"); } catch {}
+  if (!userToken()) user = null;
+  function setUser(u, tok) {
+    user = u;
+    if (u) { localStorage.setItem("user", JSON.stringify(u)); if (tok) localStorage.setItem("userToken", tok); }
+    else { localStorage.removeItem("user"); localStorage.removeItem("userToken"); }
+    renderAccountSlot();
+  }
+  const initial = (n) => esc((n || "؟").trim().charAt(0));
+  function renderAccountSlot() {
+    $("#accountSlot").innerHTML = user
+      ? `<a class="user-chip" href="#/account" title="حسابي"><span class="n">${esc(user.name.split(" ")[0])}</span><span class="avatar">${initial(user.name)}</span></a>`
+      : `<a class="btn btn-primary btn-sm" href="#/login">👤 دخول</a>`;
+  }
+  const favs = () => new Set(user ? user.favorites : []);
+  let favTimer;
+  function toggleFav(id, btn) {
+    if (!user) { toast("سجّل دخولك لحفظ المنح في حسابك ❤️"); sessionStorage.setItem("afterLogin", location.hash); location.hash = "#/login"; return; }
+    const set = favs();
+    const on = !set.has(id);
+    on ? set.add(id) : set.delete(id);
+    user.favorites = [...set];
+    localStorage.setItem("user", JSON.stringify(user));
+    $$(`[data-fav="${id}"]`).forEach((b) => { b.classList.toggle("on", on); b.textContent = on ? "❤️" : "🤍"; b.title = on ? "إزالة من المحفوظات" : "حفظ المنحة"; });
+    toast(on ? "تم حفظ المنحة في حسابك ❤️" : "تمت إزالتها من المحفوظات");
+    clearTimeout(favTimer);
+    favTimer = setTimeout(() => {
+      api("/users/me/favorites", { method: "PUT", user: true, body: JSON.stringify({ favorites: user.favorites }) })
+        .then((u) => setUser(u))
+        .catch((e) => toast(e.status === 401 ? "انتهت الجلسة، سجّل الدخول مجدداً" : "تعذّر حفظ التغيير"));
+    }, 600);
+    const c = btn && !on && location.hash.startsWith("#/account") && btn.closest(".card");
+    if (c) { c.style.transition = "opacity .3s, transform .3s"; c.style.opacity = "0"; c.style.transform = "scale(.9)"; setTimeout(() => c.remove(), 300); }
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fav]");
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    toggleFav(Number(b.dataset.fav), b);
+  });
+  const favBtn = (id) => { const on = favs().has(id); return `<button class="fav ${on ? "on" : ""}" data-fav="${id}" title="${on ? "إزالة من المحفوظات" : "حفظ المنحة"}" aria-label="حفظ">${on ? "❤️" : "🤍"}</button>`; };
+
+  // ---------- Live countdown ----------
+  const pad = (n) => String(n).padStart(2, "0");
+  function cdInner(deadline, lg) {
+    if (!deadline) return `<div class="cd-msg none">📅 الموعد يُعلن على الموقع الرسمي</div>`;
+    const ms = endOf(deadline) - Date.now();
+    if (ms <= 0) return `<div class="cd-msg over">⛔ انتهى موعد التقديم</div>`;
+    const s = Math.floor(ms / 1000);
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return `<div class="u"><b>${d}</b><small>يوم</small></div><div class="u"><b>${pad(h)}</b><small>ساعة</small></div><div class="u"><b>${pad(m)}</b><small>دقيقة</small></div><div class="u"><b>${pad(sec)}</b><small>ثانية</small></div>`;
+  }
+  function cdClass(deadline, lg) {
+    const n = daysLeft(deadline);
+    const lvl = n === null || n < 0 ? "" : n <= 3 ? "urgent" : n <= 14 ? "soon" : "ok";
+    return `cd ${lg ? "lg" : ""} ${lvl}`;
+  }
+  const countdown = (deadline, lg) => `<div class="${cdClass(deadline, lg)}" ${deadline ? `data-deadline="${esc(deadline)}"` : ""} ${lg ? "data-lg" : ""}>${cdInner(deadline, lg)}</div>`;
+  setInterval(() => {
+    $$("[data-deadline]").forEach((el) => {
+      const d = el.dataset.deadline, lg = el.hasAttribute("data-lg");
+      el.className = cdClass(d, lg);
+      el.innerHTML = cdInner(d, lg);
+    });
+  }, 1000);
   function deadlineTag(d) {
     const n = daysLeft(d);
-    if (n === null) return `<span class="tag blue">راجع الموعد الرسمي</span>`;
+    if (n === null) return `<span class="tag blue">📅 راجع الموعد الرسمي</span>`;
     if (n < 0) return `<span class="tag red">انتهى التقديم</span>`;
-    if (n === 0) return `<span class="tag red">آخر يوم اليوم!</span>`;
-    if (n <= 14) return `<span class="tag amber">⏳ متبقي ${n} يوم</span>`;
-    return `<span class="tag green">متبقي ${n} يوم</span>`;
+    const full = Math.floor((endOf(d) - Date.now()) / 86400000);
+    if (full < 1) return `<span class="tag red">🔥 أقل من يوم!</span>`;
+    if (n <= 14) return `<span class="tag amber">⏳ متبقي ${full} يوم</span>`;
+    return `<span class="tag green">✅ مفتوحة</span>`;
   }
-  function card(s) {
+
+  // ---------- Components ----------
+  function card(s, i = 0) {
     return `
-      <a class="card" href="#/scholarship/${encodeURIComponent(s.id)}">
+      <a class="card reveal" style="--d:${(i % 3) * 0.08}s" href="#/scholarship/${encodeURIComponent(s.id)}">
         <div class="card-cover">
-          ${s.imageUrl ? `<img class="cover" src="${esc(safeUrl(s.imageUrl))}" alt="" loading="lazy">` : `<span>${flagOf(s.country)}</span>`}
-          ${s.featured ? `<span class="flag tag amber">⭐ مميزة</span>` : ""}
+          ${s.imageUrl ? `<img class="cover" src="${esc(safeUrl(s.imageUrl))}" alt="" loading="lazy">` : `<span class="flagemoji">${flagOf(s.country)}</span>`}
+          ${s.featured ? `<span class="feat tag amber">⭐ مميزة</span>` : ""}
+          ${favBtn(s.id)}
         </div>
         <div class="card-body">
           <div class="meta">
@@ -69,7 +164,10 @@
           </div>
           <h3>${esc(s.title)}</h3>
           ${s.university ? `<div class="muted">🏛️ ${esc(s.university)}</div>` : ""}
-          <div class="card-foot"><span class="muted">📅 ${s.deadline ? fmtDate(s.deadline) : "الموعد غير محدد"}</span>${deadlineTag(s.deadline)}</div>
+          <div class="card-foot">
+            <div class="cd-label"><span>⏳ الوقت المتبقي</span><span>${s.deadline ? fmtDate(s.deadline) : ""}</span></div>
+            ${countdown(s.deadline)}
+          </div>
         </div>
       </a>`;
   }
@@ -77,9 +175,14 @@
   const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
   const isOpen = (s) => (daysLeft(s.deadline) ?? 1) >= 0;
   const tgCta = () => `
-    <div class="cta">
+    <div class="cta reveal">
       <div><h2>✈ انضم لقناتنا على تيليجرام</h2><p>كل منحة جديدة توصلك أول بأول، مع نصائح التقديم وتنبيهات المواعيد النهائية.</p></div>
       <a class="btn" href="${esc(TG)}" target="_blank" rel="noopener">انضم الآن — مجاناً</a>
+    </div>`;
+  const accountCta = () => user ? "" : `
+    <div class="cta alt reveal" style="margin-top:22px">
+      <div><h2>★ أنشئ حسابك المجاني</h2><p>احفظ المنح اللي بتهمك، وتابع العدّاد التنازلي لكل منحة من صفحة واحدة.</p></div>
+      <a class="btn" href="#/register">إنشاء حساب ←</a>
     </div>`;
 
   // ---------- Pages ----------
@@ -94,97 +197,135 @@
 
     app.innerHTML = `
       <section class="hero">
+        <div class="sparkles" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<span style="top:${(i * 37) % 90 + 5}%;left:${(i * 53) % 95}%;animation-delay:${(i * 0.7) % 4}s"></span>`).join("")}</div>
         <div class="container hero-grid">
           <div>
-            <span class="badge">🇵🇸 لطلاب فلسطين والوطن العربي</span>
-            <h1>طريقك إلى <span class="hl">منحة دراسية</span> يبدأ من هنا</h1>
-            <p class="lead">أحدث المنح الممولة بالكامل والجزئية للبكالوريوس والماجستير والدكتوراه، مع الشروط والمزايا ورابط التقديم الرسمي — كلها في مكان واحد.</p>
-            <form class="search-box" id="heroSearch">
-              <input name="q" placeholder="ابحث باسم المنحة أو الجامعة…">
-              <select name="degree"><option value="">كل المراحل</option>${Object.entries(DEGREES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-              <button class="btn btn-gold">🔍 ابحث</button>
-            </form>
+            <span class="badge"><span class="dot"></span> ${open.length} منحة مفتوحة الآن · 🇵🇸 لطلاب فلسطين والوطن العربي</span>
+            <h1>طريقك إلى منحة <span class="rotator" id="rotator">ممولة بالكامل</span><br>يبدأ من هنا</h1>
+            <p class="lead">أحدث المنح للبكالوريوس والماجستير والدكتوراه، مع الشروط والمزايا ورابط التقديم الرسمي وعدّاد تنازلي لكل منحة — كلها في مكان واحد.</p>
+            <div class="search-wrap">
+              <form class="search-box" id="heroSearch" autocomplete="off">
+                <input name="q" id="heroQ" placeholder="ابحث باسم المنحة أو الجامعة أو الدولة…">
+                <select name="degree"><option value="">كل المراحل</option>${Object.entries(DEGREES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+                <button class="btn btn-gold">🔍 ابحث</button>
+              </form>
+              <div class="suggest" id="suggest" hidden></div>
+            </div>
             <div class="chips">${countries.slice(0, 8).map((c) => `<a class="chip" href="#/scholarships?country=${encodeURIComponent(c)}">${flagOf(c)} ${esc(c)}</a>`).join("")}</div>
           </div>
-          <div class="hero-logo"><div class="glow"><img src="logo.png" alt="Tawjihi Channel"></div></div>
+          <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="logo.png" alt="Tawjihi Channel"></div></div>
         </div>
-        <svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0,30 C360,70 1080,-10 1440,30 L1440,60 L0,60 Z" fill="#f5f8fc"/></svg>
+        <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none"><path d="M0,35 C360,80 1080,-10 1440,35 L1440,70 L0,70 Z"/></svg>
       </section>
 
       <div class="container">
         <div class="stats">
-          <div class="stat"><b>${list.length}</b>منحة منشورة</div>
-          <div class="stat"><b>${open.length}</b>مفتوحة للتقديم</div>
-          <div class="stat"><b>${countries.length}</b>دولة</div>
-          <div class="stat"><b>${list.filter((s) => s.coverageType === "Fully Funded").length}</b>ممولة بالكامل</div>
+          <div class="stat reveal" style="--c:var(--blue)"><div class="ico">🎓</div><b data-count="${list.length}">0</b>منحة منشورة</div>
+          <div class="stat reveal" style="--c:var(--green);--d:.08s"><div class="ico">✅</div><b data-count="${open.length}">0</b>مفتوحة للتقديم</div>
+          <div class="stat reveal" style="--c:var(--gold);--d:.16s"><div class="ico">🌍</div><b data-count="${countries.length}">0</b>دولة</div>
+          <div class="stat reveal" style="--c:var(--red);--d:.24s"><div class="ico">💰</div><b data-count="${list.filter((s) => s.coverageType === "Fully Funded").length}">0</b>ممولة بالكامل</div>
         </div>
       </div>
 
       <section class="block"><div class="container">
-        <div class="section-head"><h2>تصفّح حسب المرحلة</h2></div>
+        <div class="section-head reveal"><h2>تصفّح حسب المرحلة</h2></div>
         <div class="cats">
-          <a class="cat" href="#/scholarships?degree=Bachelor"><div class="ico">🎓</div><h3>منح البكالوريوس</h3><p class="muted">لطلاب التوجيهي والثانوية العامة</p><span class="count">${byDeg("Bachelor")} منحة مفتوحة ←</span></a>
-          <a class="cat" href="#/scholarships?degree=Master"><div class="ico">📘</div><h3>منح الماجستير</h3><p class="muted">لخريجي البكالوريوس</p><span class="count">${byDeg("Master")} منحة مفتوحة ←</span></a>
-          <a class="cat" href="#/scholarships?degree=PhD"><div class="ico">🔬</div><h3>منح الدكتوراه</h3><p class="muted">للباحثين وحملة الماجستير</p><span class="count">${byDeg("PhD")} منحة مفتوحة ←</span></a>
+          <a class="cat reveal" href="#/scholarships?degree=Bachelor"><div class="ico">🎓</div><h3>منح البكالوريوس</h3><p class="muted">لطلاب التوجيهي والثانوية العامة</p><span class="count">${byDeg("Bachelor")} منحة مفتوحة ←</span></a>
+          <a class="cat reveal" style="--d:.1s" href="#/scholarships?degree=Master"><div class="ico">📘</div><h3>منح الماجستير</h3><p class="muted">لخريجي البكالوريوس</p><span class="count">${byDeg("Master")} منحة مفتوحة ←</span></a>
+          <a class="cat reveal" style="--d:.2s" href="#/scholarships?degree=PhD"><div class="ico">🔬</div><h3>منح الدكتوراه</h3><p class="muted">للباحثين وحملة الماجستير</p><span class="count">${byDeg("PhD")} منحة مفتوحة ←</span></a>
         </div>
       </div></section>
 
-      <section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head"><h2>⭐ منح مميزة</h2><a class="btn btn-ghost btn-sm" href="#/scholarships">عرض كل المنح ←</a></div>
-        <div class="grid">${featured.map(card).join("") || emptyGrid("سيتم نشر المنح قريباً")}</div>
-      </div></section>
-
       ${closing.length ? `<section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head"><h2>⏰ تنتهي قريباً — لا تفوّتها!</h2></div>
+        <div class="section-head reveal"><h2>⏰ تنتهي قريباً — لا تفوّتها!</h2></div>
         <div class="grid">${closing.map(card).join("")}</div>
       </div></section>` : ""}
 
-      <section class="block" style="padding-top:0"><div class="container">${tgCta()}</div></section>
+      <section class="block" style="padding-top:0"><div class="container">
+        <div class="section-head reveal"><h2>⭐ منح مميزة</h2><a class="btn btn-ghost btn-sm" href="#/scholarships">عرض كل المنح ←</a></div>
+        <div class="grid">${featured.map(card).join("") || emptyGrid("سيتم نشر المنح قريباً")}</div>
+      </div></section>
+
+      <section class="block" style="padding-top:0"><div class="container">${tgCta()}${accountCta()}</div></section>
 
       ${latest.length > 3 ? `<section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head"><h2>🆕 أحدث المنح المضافة</h2></div>
+        <div class="section-head reveal"><h2>🆕 أحدث المنح المضافة</h2></div>
         <div class="grid">${latest.map(card).join("")}</div>
       </div></section>` : ""}
 
       <section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head"><h2>كيف تقدّم على منحة؟</h2></div>
+        <div class="section-head reveal"><h2>كيف تقدّم على منحة؟</h2></div>
         <div class="steps">
-          <div class="step"><h3>اختر المنحة</h3><p class="muted">ابحث وفلتر حسب الدولة والمرحلة ونوع التمويل.</p></div>
-          <div class="step"><h3>اقرأ الشروط</h3><p class="muted">تأكد أنك تحقق شروط القبول والمعدل والعمر.</p></div>
-          <div class="step"><h3>جهّز أوراقك</h3><p class="muted">الشهادات، جواز السفر، رسالة الدافع، وخطابات التوصية.</p></div>
-          <div class="step"><h3>قدّم قبل الموعد</h3><p class="muted">ادخل على الرابط الرسمي وقدّم مبكراً قبل الزحمة.</p></div>
+          <div class="step reveal"><h3>اختر المنحة</h3><p class="muted">ابحث وفلتر حسب الدولة والمرحلة ونوع التمويل.</p></div>
+          <div class="step reveal" style="--d:.08s"><h3>احفظها في حسابك</h3><p class="muted">اضغط ❤️ لتتابع عدّادها التنازلي من صفحة حسابك.</p></div>
+          <div class="step reveal" style="--d:.16s"><h3>جهّز أوراقك</h3><p class="muted">الشهادات، جواز السفر، رسالة الدافع، وخطابات التوصية.</p></div>
+          <div class="step reveal" style="--d:.24s"><h3>قدّم قبل الموعد</h3><p class="muted">ادخل على الرابط الرسمي وقدّم مبكراً قبل الزحمة.</p></div>
         </div>
       </div></section>
 
       ${news.length ? `<section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head"><h2>📰 آخر الأخبار</h2><a class="btn btn-ghost btn-sm" href="#/news">كل الأخبار ←</a></div>
+        <div class="section-head reveal"><h2>📰 آخر الأخبار</h2><a class="btn btn-ghost btn-sm" href="#/news">كل الأخبار ←</a></div>
         <div class="news-mini">${news.slice(0, 3).map(newsItem).join("")}</div>
       </div></section>` : ""}`;
 
-    document.getElementById("heroSearch").onsubmit = (e) => {
+    // Rotating headline word
+    const words = ["ممولة بالكامل", "في تركيا", "في ألمانيا", "للماجستير", "للبكالوريوس", "تغيّر حياتك"];
+    let wi = 0;
+    const rot = $("#rotator");
+    const rotTimer = setInterval(() => {
+      if (!document.body.contains(rot)) return clearInterval(rotTimer);
+      rot.classList.add("out");
+      setTimeout(() => { wi = (wi + 1) % words.length; rot.textContent = words[wi]; rot.classList.remove("out"); }, 350);
+    }, 2600);
+
+    // Logo tilt
+    const logo = $("#tiltLogo");
+    if (matchMedia("(pointer:fine)").matches) {
+      $(".hero").addEventListener("mousemove", (e) => {
+        const r = logo.getBoundingClientRect();
+        const x = (e.clientX - r.left - r.width / 2) / r.width, y = (e.clientY - r.top - r.height / 2) / r.height;
+        logo.style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 14}deg)`;
+      });
+      $(".hero").addEventListener("mouseleave", () => (logo.style.transform = ""));
+    }
+
+    // Search + instant suggestions
+    const form = $("#heroSearch"), q = $("#heroQ"), sug = $("#suggest");
+    form.onsubmit = (e) => {
       e.preventDefault();
       const p = new URLSearchParams();
-      for (const [k, v] of new FormData(e.target)) if (v) p.set(k, v);
+      for (const [k, v] of new FormData(form)) if (v) p.set(k, v);
       location.hash = "#/scholarships" + (p.toString() ? "?" + p : "");
     };
+    q.addEventListener("input", () => {
+      const t = q.value.trim().toLowerCase();
+      if (!t) { sug.hidden = true; return; }
+      const hits = list.filter((s) => [s.title, s.university, s.country].join(" ").toLowerCase().includes(t)).slice(0, 5);
+      sug.innerHTML = hits.map((s) => `<a href="#/scholarship/${s.id}"><span>${flagOf(s.country)} ${esc(s.title)}</span>${deadlineTag(s.deadline)}</a>`).join("")
+        || `<a href="#/scholarships?q=${encodeURIComponent(q.value)}"><span class="muted">لا نتائج مباشرة — ابحث في كل المنح ←</span></a>`;
+      sug.hidden = false;
+    });
+    q.addEventListener("blur", () => setTimeout(() => (sug.hidden = true), 200));
   }
 
   async function Listing(params) {
     const list = await loadScholarships();
     const countries = uniq(list.map((s) => s.country));
-    const st = { q: params.get("q") || "", degree: params.get("degree") || "", country: params.get("country") || "", coverage: params.get("coverage") || "", openOnly: params.get("open") === "1", sort: params.get("sort") || "deadline" };
+    const st = { q: params.get("q") || "", degree: params.get("degree") || "", country: params.get("country") || "", coverage: params.get("coverage") || "", openOnly: params.get("open") === "1", sort: params.get("sort") || "deadline", saved: params.get("saved") === "1" };
     const title = st.degree ? `منح ${DEGREES[st.degree] || st.degree}` : st.country ? `منح دراسية في ${st.country}` : "جميع المنح الدراسية";
+    const degSeg = [["", "الكل"], ...Object.entries(DEGREES)];
 
     app.innerHTML = `
-      <div class="page-head"><div class="container"><div class="breadcrumb"><a href="#/">الرئيسية</a> / المنح</div><h1>${esc(title)}</h1><p>ابحث وفلتر لتجد المنحة المناسبة لك</p></div></div>
+      <div class="page-head"><div class="container"><div class="breadcrumb"><a href="#/">الرئيسية</a> / المنح</div><h1>${esc(title)}</h1><p>ابحث وفلتر لتجد المنحة المناسبة لك — مع عدّاد مباشر لكل منحة</p></div></div>
       <div class="container layout">
         <aside class="filters" id="filters">
           <h3>🎯 فلترة النتائج</h3>
           <div><label>بحث</label><input class="field" name="q" value="${esc(st.q)}" placeholder="اسم المنحة، الجامعة…"></div>
-          <div><label>المرحلة الدراسية</label><select class="field" name="degree"><option value="">الكل</option>${Object.entries(DEGREES).map(([k, v]) => `<option value="${k}" ${st.degree === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+          <div><label>المرحلة الدراسية</label><div class="seg" id="degSeg">${degSeg.map(([k, v]) => `<button type="button" data-deg="${k}" class="${st.degree === k ? "on" : ""}">${v}</button>`).join("")}</div></div>
           <div><label>الدولة</label><select class="field" name="country"><option value="">الكل</option>${countries.map((c) => `<option ${st.country === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
           <div><label>نوع التمويل</label><select class="field" name="coverage"><option value="">الكل</option>${Object.entries(COVERAGE).map(([k, v]) => `<option value="${k}" ${st.coverage === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
           <label class="check"><input type="checkbox" name="open" ${st.openOnly ? "checked" : ""}> المنح المفتوحة فقط</label>
+          ${user ? `<label class="check"><input type="checkbox" name="saved" ${st.saved ? "checked" : ""}> ❤️ المحفوظة فقط</label>` : ""}
           <button class="btn btn-ghost btn-sm" id="reset" type="button">مسح الفلاتر</button>
         </aside>
         <div>
@@ -195,36 +336,45 @@
               <option value="title" ${st.sort === "title" ? "selected" : ""}>أبجدياً</option>
             </select>
           </div>
-          <div class="grid" id="results" style="grid-template-columns:repeat(auto-fill,minmax(270px,1fr))"></div>
+          <div class="grid auto" id="results"></div>
         </div>
       </div>`;
 
     const key = (s) => { const d = daysLeft(s.deadline); return d === null ? 1e6 : d < 0 ? 1e7 - d : d; };
     const render = () => {
       const q = st.q.trim().toLowerCase();
+      const f = favs();
       const r = list.filter((s) =>
         (!st.degree || s.degreeLevel === st.degree) &&
         (!st.country || s.country === st.country) &&
         (!st.coverage || s.coverageType === st.coverage) &&
         (!st.openOnly || isOpen(s)) &&
+        (!st.saved || f.has(s.id)) &&
         (!q || [s.title, s.university, s.country, s.criteria, s.benefits].join(" ").toLowerCase().includes(q)));
       if (st.sort === "deadline") r.sort((a, b) => key(a) - key(b));
       if (st.sort === "newest") r.sort((a, b) => b.id - a.id);
       if (st.sort === "title") r.sort((a, b) => a.title.localeCompare(b.title, "ar"));
-      document.getElementById("count").textContent = `${r.length} منحة`;
-      document.getElementById("results").innerHTML = r.map(card).join("") || `<div class="empty" style="grid-column:1/-1"><div style="font-size:2.5rem">🔎</div><h3>لا توجد نتائج</h3><p class="muted">جرّب تغيير الفلاتر</p></div>`;
+      $("#count").textContent = `${r.length} منحة`;
+      $("#results").innerHTML = r.map(card).join("") || `<div class="empty" style="grid-column:1/-1"><div style="font-size:2.5rem">🔎</div><h3>لا توجد نتائج</h3><p class="muted">جرّب تغيير الفلاتر</p></div>`;
+      enhance($("#results"));
       const p = new URLSearchParams();
       if (st.q) p.set("q", st.q); if (st.degree) p.set("degree", st.degree); if (st.country) p.set("country", st.country);
-      if (st.coverage) p.set("coverage", st.coverage); if (st.openOnly) p.set("open", "1"); if (st.sort !== "deadline") p.set("sort", st.sort);
+      if (st.coverage) p.set("coverage", st.coverage); if (st.openOnly) p.set("open", "1"); if (st.saved) p.set("saved", "1"); if (st.sort !== "deadline") p.set("sort", st.sort);
       history.replaceState(null, "", "#/scholarships" + (p.toString() ? "?" + p : ""));
     };
-    document.getElementById("filters").addEventListener("input", (e) => {
+    $("#filters").addEventListener("input", (e) => {
       const n = e.target.name; if (!n) return;
-      if (n === "open") st.openOnly = e.target.checked; else st[n] = e.target.value;
+      if (n === "open") st.openOnly = e.target.checked; else if (n === "saved") st.saved = e.target.checked; else st[n] = e.target.value;
       render();
     });
-    document.getElementById("sort").onchange = (e) => { st.sort = e.target.value; render(); };
-    document.getElementById("reset").onclick = () => { location.hash = "#/scholarships"; };
+    $("#degSeg").onclick = (e) => {
+      const b = e.target.closest("[data-deg]"); if (!b) return;
+      st.degree = b.dataset.deg;
+      $$("#degSeg button").forEach((x) => x.classList.toggle("on", x === b));
+      render();
+    };
+    $("#sort").onchange = (e) => { st.sort = e.target.value; render(); };
+    $("#reset").onclick = () => { location.hash = "#/scholarships"; };
     render();
   }
 
@@ -234,16 +384,21 @@
     if (!s) { try { s = await api("/scholarships/" + encodeURIComponent(id)); } catch {} }
     if (!s) { app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><h2>المنحة غير موجودة</h2><a class="btn btn-primary" href="#/scholarships" style="margin-top:12px">كل المنح</a></div></div>`; return; }
     document.title = s.title + " — " + SITE;
-    const n = daysLeft(s.deadline);
     const related = list.filter((x) => x.id !== s.id && (x.country === s.country || x.degreeLevel === s.degreeLevel)).slice(0, 3);
     const url = location.href;
+    let pct = null;
+    if (s.deadline && s.createdAt) {
+      const a = new Date(s.createdAt), b = endOf(s.deadline);
+      if (b > a) pct = Math.min(100, Math.max(0, ((Date.now() - a) / (b - a)) * 100));
+    }
+    const on = favs().has(s.id);
 
     app.innerHTML = `
       <div class="page-head"><div class="container">
         <div class="breadcrumb"><a href="#/">الرئيسية</a> / <a href="#/scholarships">المنح</a> / ${esc(s.country || "")}</div>
-        <h1>${esc(s.title)}</h1>
+        <h1>${flagOf(s.country)} ${esc(s.title)}</h1>
         <div class="meta" style="margin-top:12px">
-          ${s.country ? `<span class="tag">${flagOf(s.country)} ${esc(s.country)}</span>` : ""}
+          ${s.country ? `<span class="tag">${esc(s.country)}</span>` : ""}
           ${s.degreeLevel ? `<span class="tag">${esc(DEGREES[s.degreeLevel] || s.degreeLevel)}</span>` : ""}
           ${s.coverageType ? `<span class="tag ${s.coverageType === "Fully Funded" ? "green" : "amber"}">${esc(COVERAGE[s.coverageType] || s.coverageType)}</span>` : ""}
           ${deadlineTag(s.deadline)}
@@ -252,36 +407,45 @@
       <div class="container detail">
         <div>
           ${s.imageUrl ? `<img src="${esc(safeUrl(s.imageUrl))}" alt="" style="border-radius:18px;margin-bottom:18px;width:100%;max-height:380px;object-fit:cover">` : ""}
-          <div class="panel"><h2>📋 شروط التقديم</h2>${lines(s.criteria).length ? `<ul class="list">${lines(s.criteria).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
-          <div class="panel"><h2>🎁 مزايا المنحة</h2>${lines(s.benefits).length ? `<ul class="list gold">${lines(s.benefits).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
-          <div class="panel warn"><h2>💡 تنبيه مهم</h2><p>تأكد دائماً من المعلومات والمواعيد من الموقع الرسمي للمنحة قبل التقديم. التقديم على المنح الرسمية مجاني — احذر من أي شخص يطلب منك مالاً مقابل القبول.</p></div>
+          <div class="panel reveal"><h2>📋 شروط التقديم</h2>${lines(s.criteria).length ? `<ul class="list">${lines(s.criteria).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
+          <div class="panel reveal"><h2>🎁 مزايا المنحة</h2>${lines(s.benefits).length ? `<ul class="list gold">${lines(s.benefits).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
+          <div class="panel warn reveal"><h2>💡 تنبيه مهم</h2><p>تأكد دائماً من المعلومات والمواعيد من الموقع الرسمي للمنحة قبل التقديم. التقديم على المنح الرسمية مجاني — احذر من أي شخص يطلب منك مالاً مقابل القبول.</p></div>
         </div>
         <aside class="sticky">
           <div class="panel">
-            <div class="facts">
+            <h2>⏳ الوقت المتبقي للتقديم</h2>
+            ${countdown(s.deadline, true)}
+            ${pct !== null ? `<div class="bar" title="نسبة الوقت المنقضي"><i style="width:${pct.toFixed(1)}%"></i></div>` : ""}
+            <div class="facts" style="margin-top:18px">
               <div><span>الجامعة / الجهة</span><b>${esc(s.university || "—")}</b></div>
               <div><span>الدولة</span><b>${esc(s.country || "—")}</b></div>
               <div><span>المرحلة</span><b>${esc(DEGREES[s.degreeLevel] || s.degreeLevel || "—")}</b></div>
               <div><span>التمويل</span><b>${esc(COVERAGE[s.coverageType] || s.coverageType || "—")}</b></div>
               <div><span>آخر موعد</span><b>${s.deadline ? fmtDate(s.deadline) : "راجع الموقع الرسمي"}</b></div>
             </div>
-            <div class="countdown ${n !== null && n < 0 ? "closed" : ""}">${n === null ? "📅 راجع الموقع الرسمي لموعد التقديم" : n < 0 ? "انتهى موعد التقديم" : `<b>${n}</b>يوم متبقي على انتهاء التقديم`}</div>
-            ${safeUrl(s.applyUrl) !== "#" ? `<a class="btn btn-primary" style="width:100%" href="${esc(safeUrl(s.applyUrl))}" target="_blank" rel="noopener">قدّم الآن عبر الموقع الرسمي ↗</a>` : ""}
-            <div class="share">
+            <div style="display:grid;gap:8px;margin-top:16px">
+              ${safeUrl(s.applyUrl) !== "#" ? `<a class="btn btn-primary" href="${esc(safeUrl(s.applyUrl))}" target="_blank" rel="noopener">قدّم الآن عبر الموقع الرسمي ↗</a>` : ""}
+              <button class="btn btn-ghost" id="saveBtn">${on ? "❤️ محفوظة في حسابك" : "🤍 احفظ المنحة في حسابي"}</button>
+            </div>
+            <div class="actions">
               <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(s.title + "\n" + url)}">واتساب</a>
               <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(s.title)}">تيليجرام</a>
-              <button class="btn btn-ghost btn-sm" id="copyLink">نسخ الرابط</button>
+              <button class="btn btn-ghost btn-sm" id="copyLink" style="grid-column:1/-1">🔗 نسخ الرابط</button>
             </div>
           </div>
           <a class="btn btn-tg" style="width:100%;margin-top:14px" href="${esc(TG)}" target="_blank" rel="noopener">✈ تابع قناتنا ليصلك كل جديد</a>
         </aside>
       </div>
       ${related.length ? `<section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>منح مشابهة</h2></div><div class="grid">${related.map(card).join("")}</div></div></section>` : ""}`;
-    document.getElementById("copyLink").onclick = () => navigator.clipboard.writeText(url).then(() => toast("تم نسخ الرابط ✓"));
+    $("#copyLink").onclick = () => navigator.clipboard.writeText(url).then(() => toast("تم نسخ الرابط ✓"));
+    $("#saveBtn").onclick = () => {
+      toggleFav(s.id);
+      if (user) $("#saveBtn").textContent = favs().has(s.id) ? "❤️ محفوظة في حسابك" : "🤍 احفظ المنحة في حسابي";
+    };
   }
 
   const newsItem = (a) => `
-    <article class="news-item ${a.urgent ? "urgent" : ""}">
+    <article class="news-item reveal ${a.urgent ? "urgent" : ""}">
       <div class="meta">${a.urgent ? `<span class="tag red">🔴 عاجل</span>` : ""}<span class="tag">${fmtDate(a.publishedAt)}</span></div>
       <h3>${esc(a.title)}</h3>
       <p class="muted" style="white-space:pre-line">${esc(a.body)}</p>
@@ -301,10 +465,10 @@
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>من نحن</h1><p>${esc(SITE)} — منح دراسية</p></div></div>
       <div class="container" style="padding:30px 0 60px;max-width:900px">
-        <div class="panel" style="text-align:center"><img src="logo.png" alt="" style="width:220px;margin:0 auto 10px"></div>
-        <div class="panel"><h2>رسالتنا</h2><p>${esc(SITE)} منصة مجانية هدفها مساعدة طلاب التوجيهي والخريجين في فلسطين والوطن العربي في الوصول إلى فرص الدراسة في الخارج، عبر نشر المنح الدراسية الموثوقة بشكل منظم وواضح مع شروطها ومزاياها وروابط التقديم الرسمية.</p></div>
-        <div class="panel"><h2>ماذا نقدّم؟</h2>
-          <ul class="list"><li>منح للبكالوريوس والماجستير والدكتوراه</li><li>بحث وفلترة حسب الدولة والمرحلة ونوع التمويل</li><li>عدّاد للأيام المتبقية على كل منحة</li><li>أخبار ونصائح للتقديم عبر الموقع وقناة التيليجرام</li></ul>
+        <div class="panel reveal" style="text-align:center"><img src="logo.png" alt="" style="width:220px;margin:0 auto 10px"></div>
+        <div class="panel reveal"><h2>رسالتنا</h2><p>${esc(SITE)} منصة مجانية هدفها مساعدة طلاب التوجيهي والخريجين في فلسطين والوطن العربي في الوصول إلى فرص الدراسة في الخارج، عبر نشر المنح الدراسية الموثوقة بشكل منظم وواضح مع شروطها ومزاياها وروابط التقديم الرسمية.</p></div>
+        <div class="panel reveal"><h2>ماذا نقدّم؟</h2>
+          <ul class="list"><li>منح للبكالوريوس والماجستير والدكتوراه</li><li>بحث وفلترة حسب الدولة والمرحلة ونوع التمويل</li><li>عدّاد تنازلي مباشر (أيام، ساعات، دقائق، ثواني) لكل منحة</li><li>حساب مجاني لحفظ المنح ومتابعتها</li><li>وضع داكن مريح للعين</li><li>أخبار ونصائح للتقديم عبر الموقع وقناة التيليجرام</li></ul>
         </div>
         <div style="margin-top:20px">${tgCta()}</div>
       </div>`;
@@ -316,60 +480,189 @@
       <div class="container" style="padding:30px 0 60px;max-width:760px">
         <form class="panel form" id="contactForm">
           <div class="form-row">
-            <div><label>الاسم</label><input class="field" name="name" required></div>
-            <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required></div>
+            <div><label>الاسم</label><input class="field" name="name" required value="${esc(user ? user.name : "")}"></div>
+            <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required value="${esc(user ? user.email : "")}"></div>
           </div>
           <div><label>رسالتك</label><textarea class="field" name="message" required></textarea></div>
           <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-          <button class="btn btn-primary">إرسال الرسالة</button>
+          <button class="btn btn-primary">إرسال الرسالة ✉️</button>
         </form>
         <a class="btn btn-tg" style="width:100%;margin-top:16px" href="${esc(TG)}" target="_blank" rel="noopener">✈ أو راسلنا عبر قناة التيليجرام</a>
       </div>`;
-    document.getElementById("contactForm").onsubmit = async (e) => {
+    $("#contactForm").onsubmit = async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector("button"); btn.disabled = true;
-      try { await api("/contact", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) }); toast("تم إرسال رسالتك بنجاح ✓"); e.target.reset(); }
+      try { await api("/contact", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) }); toast("تم إرسال رسالتك بنجاح ✓"); e.target.message.value = ""; }
       catch { toast("تعذّر الإرسال، حاول لاحقاً"); }
       btn.disabled = false;
+    };
+  }
+
+  // ---------- Student auth pages ----------
+  const pwField = (name, label, ac) => `<div><label>${label}</label><div class="pw"><input class="field" type="password" name="${name}" minlength="${name === "password" && ac === "current-password" ? 1 : 8}" required autocomplete="${ac}"><button type="button" data-eye aria-label="إظهار">👁️</button></div></div>`;
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-eye]"); if (!b) return;
+    const i = b.previousElementSibling; i.type = i.type === "password" ? "text" : "password";
+  });
+  const afterLogin = () => { const h = sessionStorage.getItem("afterLogin"); sessionStorage.removeItem("afterLogin"); location.hash = h && !/login|register/.test(h) ? h : "#/account"; };
+
+  function Login() {
+    if (user) { location.hash = "#/account"; return; }
+    app.innerHTML = `
+      <div class="container auth-wrap">
+        <form class="auth-card form" id="loginForm">
+          <div class="head"><img src="logo.png" alt=""><h2>أهلاً بعودتك 👋</h2><p class="muted">سجّل دخولك لمتابعة منحك المحفوظة</p></div>
+          <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email"></div>
+          ${pwField("password", "كلمة المرور", "current-password")}
+          <button class="btn btn-primary">دخول</button>
+          <div class="switch">ما عندك حساب؟ <a href="#/register">أنشئ حساباً مجانياً</a></div>
+        </form>
+      </div>`;
+    $("#loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector(".btn"); btn.disabled = true;
+      try {
+        const r = await api("/users/login", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+        setUser(r.user, r.token); toast("أهلاً " + r.user.name + " 👋"); afterLogin();
+      } catch (err) { toast(err.status === 401 ? "البريد أو كلمة المرور غير صحيحة" : "تعذّر الاتصال بالخادم"); }
+      btn.disabled = false;
+    };
+  }
+
+  function Register() {
+    if (user) { location.hash = "#/account"; return; }
+    app.innerHTML = `
+      <div class="container auth-wrap">
+        <form class="auth-card form" id="regForm">
+          <div class="head"><img src="logo.png" alt=""><h2>أنشئ حسابك المجاني ✨</h2></div>
+          <div class="perks"><span>❤️ احفظ المنح اللي بتهمك</span><span>⏳ تابع العدّاد التنازلي لكل منحة</span><span>⚡ تعبئة تلقائية لنموذج التواصل</span></div>
+          <div><label>الاسم</label><input class="field" name="name" required maxlength="80" autocomplete="name"></div>
+          <div><label>البريد الإلكتروني</label><input class="field" type="email" name="email" required autocomplete="email"></div>
+          ${pwField("password", "كلمة المرور (8 أحرف على الأقل)", "new-password")}
+          <button class="btn btn-primary">إنشاء الحساب</button>
+          <div class="switch">عندك حساب؟ <a href="#/login">سجّل دخولك</a></div>
+        </form>
+      </div>`;
+    $("#regForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector(".btn"); btn.disabled = true;
+      try {
+        const r = await api("/users/register", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+        setUser(r.user, r.token); toast("تم إنشاء حسابك بنجاح 🎉"); afterLogin();
+      } catch (err) { toast(err.status === 409 ? "هذا البريد مسجّل مسبقاً — سجّل دخولك" : err.status === 400 ? "تأكد من البيانات (كلمة المرور 8 أحرف على الأقل)" : "تعذّر الاتصال بالخادم"); }
+      btn.disabled = false;
+    };
+  }
+
+  async function Account(params) {
+    if (!userToken()) { sessionStorage.setItem("afterLogin", "#/account"); location.hash = "#/login"; return; }
+    let list;
+    try {
+      const [me, l] = await Promise.all([api("/users/me", { user: true }), loadScholarships()]);
+      setUser(me); list = l;
+    } catch (err) { if (err.status === 401) { toast("انتهت الجلسة، سجّل الدخول مجدداً"); location.hash = "#/login"; return; } throw err; }
+    const tab = params.get("tab") || "saved";
+    const f = favs();
+    const saved = list.filter((s) => f.has(s.id)).sort((a, b) => (daysLeft(a.deadline) ?? 1e6) - (daysLeft(b.deadline) ?? 1e6));
+    const openSaved = saved.filter(isOpen);
+    const next = openSaved.find((s) => s.deadline);
+    const tabs = [["saved", `❤️ منحي المحفوظة (${saved.length})`], ["profile", "👤 الملف الشخصي"], ["password", "🔑 كلمة المرور"]];
+    let body = "";
+    if (tab === "saved") body = saved.length
+      ? `<div class="grid">${saved.map(card).join("")}</div>`
+      : `<div class="empty"><div style="font-size:3rem">🤍</div><h3>لا توجد منح محفوظة بعد</h3><p class="muted">اضغط على القلب في أي منحة لحفظها هنا ومتابعة عدّادها.</p><a class="btn btn-primary" href="#/scholarships" style="margin-top:14px">تصفّح المنح</a></div>`;
+    if (tab === "profile") body = `
+      <form class="panel form" id="profileForm" style="max-width:520px">
+        <h2>الملف الشخصي</h2>
+        <div><label>الاسم</label><input class="field" name="name" required maxlength="80" value="${esc(user.name)}"></div>
+        <div><label>البريد الإلكتروني</label><input class="field" value="${esc(user.email)}" disabled></div>
+        <button class="btn btn-primary">💾 حفظ</button>
+      </form>`;
+    if (tab === "password") body = `
+      <form class="panel form" id="pwForm" style="max-width:520px">
+        <h2>تغيير كلمة المرور</h2>
+        ${pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
+        ${pwField("newPassword", "كلمة المرور الجديدة (8 أحرف على الأقل)", "new-password")}
+        ${pwField("confirm", "تأكيد كلمة المرور الجديدة", "new-password")}
+        <button class="btn btn-primary">حفظ</button>
+      </form>`;
+
+    app.innerHTML = `
+      <div class="page-head"><div class="container">
+        <div class="profile">
+          <span class="avatar lg">${initial(user.name)}</span>
+          <div style="flex:1"><h1>أهلاً، ${esc(user.name)} 👋</h1><p>${esc(user.email)} · عضو منذ ${fmtDate(user.createdAt)}</p></div>
+          <button class="btn btn-ghost btn-sm" id="logoutBtn">تسجيل الخروج</button>
+        </div>
+      </div></div>
+      <div class="container" style="padding:26px 0 60px">
+        <div class="stats" style="margin:0 0 24px">
+          <div class="stat" style="--c:var(--red)"><div class="ico">❤️</div><b data-count="${saved.length}">0</b>منحة محفوظة</div>
+          <div class="stat" style="--c:var(--green)"><div class="ico">✅</div><b data-count="${openSaved.length}">0</b>مفتوحة للتقديم</div>
+          <div class="stat" style="--c:var(--gold);grid-column:span 2;text-align:start"><div class="cd-label"><span>⏰ أقرب موعد نهائي</span><span>${next ? esc(next.title) : ""}</span></div>${next ? countdown(next.deadline) : `<div class="cd-msg none">لا توجد مواعيد قادمة في محفوظاتك</div>`}</div>
+        </div>
+        <div class="tabs">${tabs.map(([k, l]) => `<a class="btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}" href="#/account?tab=${k}">${l}</a>`).join("")}</div>
+        ${body}
+      </div>`;
+
+    $("#logoutBtn").onclick = () => { setUser(null); toast("تم تسجيل الخروج"); location.hash = "#/"; };
+    const pf = $("#profileForm");
+    if (pf) pf.onsubmit = async (e) => {
+      e.preventDefault();
+      try { setUser(await api("/users/me", { method: "PUT", user: true, body: JSON.stringify({ name: pf.name.value }) })); toast("تم الحفظ ✓"); route(); }
+      catch { toast("تعذّر الحفظ"); }
+    };
+    const pw = $("#pwForm");
+    if (pw) pw.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(pw));
+      if (d.newPassword !== d.confirm) return toast("كلمتا المرور غير متطابقتين");
+      try {
+        const r = await fetch(API + "/users/me/password", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + userToken() }, body: JSON.stringify({ currentPassword: d.currentPassword, newPassword: d.newPassword }) });
+        if (r.status === 400) return toast("كلمة المرور الحالية غير صحيحة");
+        if (!r.ok) throw new Error();
+        const j = await r.json(); setUser(j.user, j.token); toast("تم تغيير كلمة المرور ✓"); pw.reset();
+      } catch { toast("تعذّر الحفظ، حاول مجدداً"); }
     };
   }
 
   // ---------- Admin ----------
   function AdminLogin() {
     app.innerHTML = `
-      <div class="container">
-        <form class="panel login-card form" id="loginForm">
-          <img src="logo.png" alt="">
-          <h2>🔐 دخول لوحة التحكم</h2>
+      <div class="container auth-wrap">
+        <form class="auth-card form" id="loginForm">
+          <div class="head"><img src="logo.png" alt=""><h2>🔐 دخول لوحة التحكم</h2></div>
           <div><label>اسم المستخدم</label><input class="field" name="username" required autocomplete="username"></div>
-          <div><label>كلمة المرور</label><input class="field" type="password" name="password" required autocomplete="current-password"></div>
+          ${pwField("password", "كلمة المرور", "current-password")}
           <button class="btn btn-primary">دخول</button>
         </form>
       </div>`;
-    document.getElementById("loginForm").onsubmit = async (e) => {
+    $("#loginForm").onsubmit = async (e) => {
       e.preventDefault();
       try {
         const r = await api("/auth/login", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
         localStorage.setItem("adminToken", r.token); toast("أهلاً " + r.username + " 👋"); Admin();
-      } catch (err) { toast(err.status === 401 || err.message === "unauthorized" ? "بيانات الدخول غير صحيحة" : "تعذّر الاتصال بالخادم"); }
+      } catch (err) { toast(err.status === 401 ? "بيانات الدخول غير صحيحة" : "تعذّر الاتصال بالخادم"); }
     };
   }
 
   async function Admin(tab = "scholarships") {
-    if (!token()) return AdminLogin();
-    app.innerHTML = loading();
-    let sch, news, msgs = [];
+    if (!adminToken()) return AdminLogin();
+    app.innerHTML = skeleton(3);
+    let sch, news, msgs = [], users = [];
     try {
       [sch, news] = await Promise.all([loadScholarships(true), loadNews(true)]);
       if (tab === "messages") msgs = await api("/contact", { auth: true });
+      if (tab === "users") users = await api("/users", { auth: true });
+      if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["messages", "✉️ الرسائل"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل"], ["password", "🔑 كلمة المرور"]];
     let body = "";
     if (tab === "scholarships") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة منحة جديدة</button>
       <div class="table-wrap"><table>
-        <tr><th>العنوان</th><th>الدولة</th><th>المرحلة</th><th>آخر موعد</th><th>الحالة</th><th></th></tr>
+        <tr><th>العنوان</th><th>الدولة</th><th>المرحلة</th><th>آخر موعد</th><th>العدّاد</th><th></th></tr>
         ${sch.slice().sort((a, b) => b.id - a.id).map((s) => `<tr><td><b>${esc(s.title)}</b>${s.featured ? " ⭐" : ""}</td><td>${flagOf(s.country)} ${esc(s.country || "")}</td><td>${esc(DEGREES[s.degreeLevel] || s.degreeLevel || "")}</td><td>${esc(s.deadline || "—")}</td><td>${deadlineTag(s.deadline)}</td>
           <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="#/scholarship/${s.id}" target="_blank">عرض</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
       </table></div>`;
@@ -380,6 +673,13 @@
         ${news.map((a) => `<tr><td><b>${esc(a.title)}</b></td><td>${fmtDate(a.publishedAt)}</td><td>${a.urgent ? "🔴" : ""}</td>
           <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit="${a.id}">تعديل</button> <button class="btn btn-danger btn-sm" data-del="${a.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="4" class="muted">لا توجد أخبار بعد</td></tr>`}
       </table></div>`;
+    if (tab === "users") body = `
+      <p class="muted" style="margin-bottom:12px">عدد المستخدمين المسجّلين: <b>${users.length}</b></p>
+      <div class="table-wrap"><table>
+        <tr><th>الاسم</th><th>البريد</th><th>المنح المحفوظة</th><th>تاريخ التسجيل</th><th></th></tr>
+        ${users.map((u) => `<tr><td><span style="display:inline-flex;gap:8px;align-items:center"><span class="avatar" style="width:28px;height:28px;font-size:.8rem">${initial(u.name)}</span>${esc(u.name)}</span></td><td><a href="mailto:${esc(u.email)}" style="color:var(--blue)">${esc(u.email)}</a></td><td>${u.favorites.length}</td><td>${fmtDate(u.createdAt)}</td>
+          <td><button class="btn btn-danger btn-sm" data-del="${u.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">لا يوجد مستخدمون بعد</td></tr>`}
+      </table></div>`;
     if (tab === "messages") body = `
       <div class="table-wrap"><table>
         <tr><th>الاسم</th><th>البريد</th><th>الرسالة</th><th>التاريخ</th><th></th></tr>
@@ -389,32 +689,32 @@
     if (tab === "password") body = `
       <form class="panel form" id="pwForm" style="max-width:480px">
         <h2>تغيير كلمة المرور</h2>
-        <div><label>كلمة المرور الحالية</label><input class="field" type="password" name="currentPassword" required autocomplete="current-password"></div>
-        <div><label>كلمة المرور الجديدة (8 أحرف على الأقل)</label><input class="field" type="password" name="newPassword" minlength="8" required autocomplete="new-password"></div>
-        <div><label>تأكيد كلمة المرور الجديدة</label><input class="field" type="password" name="confirm" minlength="8" required autocomplete="new-password"></div>
+        ${pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
+        ${pwField("newPassword", "كلمة المرور الجديدة (8 أحرف على الأقل)", "new-password")}
+        ${pwField("confirm", "تأكيد كلمة المرور الجديدة", "new-password")}
         <button class="btn btn-primary">حفظ</button>
       </form>`;
 
     app.innerHTML = `
-      <div class="container admin-wrap fade-in">
-        <div class="admin-top"><h1 style="font-size:1.8rem">لوحة التحكم</h1>
+      <div class="container admin-wrap page-enter">
+        <div class="admin-top"><h1 style="font-size:1.8rem">⚙️ لوحة التحكم</h1>
           <div style="display:flex;gap:8px"><a class="btn btn-ghost btn-sm" href="#/" target="_blank">عرض الموقع ↗</a><button class="btn btn-danger btn-sm" id="logout">تسجيل الخروج</button></div></div>
         <div class="tabs">${tabs.map(([k, l]) => `<button class="btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}" data-tab="${k}">${l}</button>`).join("")}</div>
         ${body}
       </div>`;
 
-    document.getElementById("logout").onclick = () => { localStorage.removeItem("adminToken"); AdminLogin(); };
-    app.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
-    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact" }[tab];
+    $("#logout").onclick = () => { localStorage.removeItem("adminToken"); store.scholarships = store.news = null; AdminLogin(); };
+    $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
+    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users" }[tab];
     const items = tab === "scholarships" ? sch : news;
-    const add = document.getElementById("addBtn"); if (add) add.onclick = () => openEditor(tab, null);
-    app.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openEditor(tab, items.find((x) => String(x.id) === b.dataset.edit))));
-    app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
-      if (!confirm("هل أنت متأكد من الحذف؟")) return;
+    const add = $("#addBtn"); if (add) add.onclick = () => openEditor(tab, null);
+    $$("[data-edit]").forEach((b) => (b.onclick = () => openEditor(tab, items.find((x) => String(x.id) === b.dataset.edit))));
+    $$("[data-del]").forEach((b) => (b.onclick = async () => {
+      if (!confirm(tab === "users" ? "حذف هذا المستخدم نهائياً؟" : "هل أنت متأكد من الحذف؟")) return;
       try { await api(`${path}/${b.dataset.del}`, { method: "DELETE", auth: true }); store.scholarships = store.news = null; toast("تم الحذف"); Admin(tab); }
       catch (err) { handleAdminErr(err); }
     }));
-    const pw = document.getElementById("pwForm");
+    const pw = $("#pwForm");
     if (pw) pw.onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(pw));
@@ -447,7 +747,7 @@
           <div><label>التمويل</label><select class="field" name="coverageType">${Object.entries(COVERAGE).map(([k, l]) => `<option value="${k}" ${v.coverageType === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         </div>
         <div class="form-row">
-          <div><label>آخر موعد للتقديم</label><input class="field" type="date" name="deadline" value="${esc(v.deadline)}"></div>
+          <div><label>آخر موعد للتقديم (يظهر عليه العدّاد)</label><input class="field" type="date" name="deadline" value="${esc(v.deadline)}"></div>
           <div><label>رابط التقديم الرسمي</label><input class="field" type="url" name="applyUrl" value="${esc(v.applyUrl)}" placeholder="https://"></div>
         </div>
         <div><label>رابط صورة (اختياري)</label><input class="field" type="url" name="imageUrl" value="${esc(v.imageUrl)}" placeholder="https://"></div>
@@ -478,19 +778,75 @@
     };
   }
 
+  // ---------- Interactive effects ----------
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      en.target.classList.add("in");
+      io.unobserve(en.target);
+      if (en.target.querySelector) en.target.querySelectorAll("[data-count]").forEach(countUp);
+    });
+  }, { threshold: 0.12 }) : null;
+  function countUp(el) {
+    if (el._done) return; el._done = true;
+    const to = Number(el.dataset.count) || 0;
+    if (reduce || !to) { el.textContent = to; return; }
+    const t0 = performance.now(), dur = 1100;
+    const step = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  function enhance(root = app) {
+    $$(".reveal:not(.in)", root).forEach((el) => (io ? io.observe(el) : el.classList.add("in")));
+    $$("[data-count]", root).forEach((el) => { if (!el.closest(".reveal")) countUp(el); });
+  }
+  // Card tilt + spotlight
+  if (matchMedia("(pointer:fine)").matches && !reduce) {
+    document.addEventListener("mousemove", (e) => {
+      const c = e.target.closest && e.target.closest(".card");
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      c.style.setProperty("--mx", x + "px"); c.style.setProperty("--my", y + "px");
+      c.style.transform = `perspective(900px) rotateY(${((x / r.width) - 0.5) * 6}deg) rotateX(${(0.5 - y / r.height) * 6}deg) translateY(-6px)`;
+    });
+    document.addEventListener("mouseout", (e) => {
+      const c = e.target.closest && e.target.closest(".card");
+      if (c && !c.contains(e.relatedTarget)) c.style.transform = "";
+    });
+  }
+  // Button ripple
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".btn"); if (!b || reduce) return;
+    const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height);
+    const sp = document.createElement("span");
+    sp.className = "ripple"; sp.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
+    b.appendChild(sp); setTimeout(() => sp.remove(), 600);
+  });
+  // Scroll progress, sticky nav shadow, back-to-top
+  const prog = $("#progress"), nav = $("#nav"), toTop = $("#toTop");
+  const onScroll = () => {
+    const h = document.documentElement.scrollHeight - innerHeight;
+    prog.style.transform = `scaleX(${h > 0 ? scrollY / h : 0})`;
+    nav.classList.toggle("scrolled", scrollY > 10);
+    toTop.classList.toggle("show", scrollY > 600);
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  toTop.onclick = () => scrollTo({ top: 0, behavior: "smooth" });
+
   // ---------- Router ----------
   async function route() {
     const [path, qs] = (location.hash.slice(1) || "/").split("?");
     const params = new URLSearchParams(qs || "");
     document.title = SITE + " — منح دراسية";
-    document.querySelectorAll("#navLinks a[href]").forEach((a) => {
+    $$("#navLinks a[href]").forEach((a) => {
       const href = a.getAttribute("href").slice(1);
       a.classList.toggle("active", href === "/" ? path === "/" : path.startsWith(href));
     });
-    document.getElementById("navLinks").classList.remove("open");
-    app.innerHTML = loading();
-    window.scrollTo(0, 0);
+    $("#navLinks").classList.remove("open");
     const parts = path.split("/").filter(Boolean);
+    app.innerHTML = ["login", "register", "about", "contact"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
+    window.scrollTo(0, 0);
     try {
       if (!parts.length) await Home();
       else if (parts[0] === "scholarships") await Listing(params);
@@ -498,9 +854,14 @@
       else if (parts[0] === "news") await News();
       else if (parts[0] === "about") About();
       else if (parts[0] === "contact") Contact();
+      else if (parts[0] === "login") Login();
+      else if (parts[0] === "register") Register();
+      else if (parts[0] === "account") await Account(params);
       else if (parts[0] === "admin") await Admin();
-      else app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><h2>الصفحة غير موجودة</h2><a class="btn btn-primary" href="#/" style="margin-top:12px">الرئيسية</a></div></div>`;
-      app.firstElementChild && app.firstElementChild.classList.add("fade-in");
+      else app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><div style="font-size:3rem">🧭</div><h2>الصفحة غير موجودة</h2><a class="btn btn-primary" href="#/" style="margin-top:12px">الرئيسية</a></div></div>`;
+      app.firstElementChild && app.firstElementChild.classList.add("page-enter");
+      enhance();
+      onScroll();
     } catch (e) {
       console.error(e);
       app.innerHTML = errorView();
@@ -508,9 +869,10 @@
   }
 
   // ---------- Init ----------
-  document.getElementById("menuBtn").onclick = () => document.getElementById("navLinks").classList.toggle("open");
-  document.getElementById("year").textContent = new Date().getFullYear();
-  document.querySelectorAll("[data-tg]").forEach((a) => (a.href = TG));
+  $("#menuBtn").onclick = () => $("#navLinks").classList.toggle("open");
+  $("#year").textContent = new Date().getFullYear();
+  $$("[data-tg]").forEach((a) => (a.href = TG));
+  renderAccountSlot();
   window.addEventListener("hashchange", route);
   route();
 })();

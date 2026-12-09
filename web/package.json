@@ -3,9 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "description": "Tawjihi Channel scholarships website (Vercel)",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^3.12.2",
     "bcryptjs": "^2.4.3",
     "jsonwebtoken": "^9.0.2"
   }
