@@ -29,7 +29,20 @@ scholarship-platform/
         └── dto/, exception/
 ```
 
-## Website (الموقع)
+## Live website on Vercel — `web/`
+
+The production site runs on **Vercel** from the `web/` folder: fast, always on, free hosting.
+
+- `web/public/`: the website (HTML/CSS/JS, logo).
+- `web/api/index.js`: the API (scholarships, news, contact, admin login), one Vercel function.
+- Data is stored as JSON in a **private Vercel Blob store** (`tawjihi-channel-data`). No database server to maintain.
+- Vercel env vars: `BLOB_READ_WRITE_TOKEN` (set automatically by the Blob store), `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (used only when the admin account is first created; change the password later from the dashboard).
+- Admin panel: `/#/admin`.
+- Local preview: `cd web && npm install && node dev-server.js` (data kept in `web/.local-data`, admin password `admin12345`).
+
+The Spring Boot code under `src/` is the earlier version of the API and is no longer deployed.
+
+## Website (الموقع) — Spring Boot version
 
 The website lives in `src/main/resources/static/` and is served by the same Spring Boot app, so the site, the API (`/api`) and the admin panel (`/#/admin`) all share one URL. No separate frontend deploy is needed.
 
