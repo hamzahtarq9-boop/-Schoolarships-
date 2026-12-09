@@ -5,7 +5,9 @@ const path = require("path");
 
 const SITE_URL = (process.env.SITE_URL || "https://minahgaza.org").replace(/\/$/, "");
 const SITE_NAME = "Tawjihi Channel — منح دراسية";
-const DEFAULT_IMAGE = SITE_URL + "/og-image.jpg";
+// The share image lives on the vercel.app host: WhatsApp builds link previews on the
+// sender's phone, and that host resolves everywhere even while a new domain's DNS spreads.
+const DEFAULT_IMAGE = (process.env.SHARE_IMAGE_URL || "https://minahgaza.vercel.app/share.jpg");
 
 const DEGREES = { Bachelor: "البكالوريوس", Master: "الماجستير", PhD: "الدكتوراه", Diploma: "الدبلوم", Training: "التدريب" };
 const COVERAGE = { "Fully Funded": "ممولة بالكامل", Partial: "ممولة جزئياً" };
@@ -44,10 +46,12 @@ function headTags({ title, desc, url, image, type = "website", noindex }) {
     `<meta property="og:site_name" content="${esc(SITE_NAME)}">`,
     `<meta property="og:locale" content="ar_AR">`,
     `<meta property="og:url" content="${esc(url)}">`,
-    `<meta property="og:title" content="${esc(title || "منح دراسية لطلاب غزة وفلسطين والتوجيهي 🎓")}">`,
+    `<meta property="og:title" content="${esc(title || "Tawjihi Channel | منح دراسية لطلاب غزة وفلسطين 🎓 طريقك لجامعات العالم")}">`,
     `<meta property="og:description" content="${esc(desc)}">`,
     `<meta property="og:image" content="${esc(image)}">`,
-    image === DEFAULT_IMAGE ? `<meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
+    `<meta property="og:image:secure_url" content="${esc(image)}">`,
+    `<meta property="og:image:alt" content="${esc(title || SITE_NAME)}">`,
+    image === DEFAULT_IMAGE ? `<meta property="og:image:type" content="image/jpeg">\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
     `<meta name="twitter:card" content="summary_large_image">`,
   ].filter(Boolean).join("\n  ");
 }
