@@ -371,3 +371,35 @@ tr:last-child td { border-bottom: 0; }
   .cd.lg .u b { font-size: 1.5rem; }
   .nav-actions .icon-btn { width: 40px; height: 40px; }
 }
+
+/* ========== Social channels ========== */
+.social-hub .section-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+.socials { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.social { --c: #229ed9; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 24px 20px; border-radius: 22px; color: #fff; background: var(--c); box-shadow: 0 14px 34px -12px var(--c); transition: transform .3s; }
+.social::after { content: ""; position: absolute; width: 160px; height: 160px; border-radius: 50%; background: rgba(255,255,255,.12); inset-inline-start: -50px; bottom: -70px; transition: transform .5s; }
+.social:hover { transform: translateY(-6px); }
+.social:hover::after { transform: scale(1.6); }
+.social > * { position: relative; z-index: 1; }
+.social .s-ico { width: 52px; height: 52px; border-radius: 16px; background: rgba(255,255,255,.2); display: grid; place-items: center; margin-bottom: 6px; transition: transform .4s; }
+.social:hover .s-ico { transform: rotate(-10deg) scale(1.08); }
+.social .s-ico svg { width: 28px; height: 28px; }
+.social b { font-family: "Cairo"; font-size: 1.1rem; }
+.social small { opacity: .92; font-size: .92rem; }
+.social .s-cta { margin-top: auto; font-weight: 800; font-size: .9rem; background: rgba(255,255,255,.95); color: #111; padding: 7px 14px; border-radius: 12px; align-self: flex-start; }
+.social.telegram { --c: #229ed9; }
+.social.wachannel { --c: #128c7e; }
+.social.wagroup { --c: #1fb855; }
+.social.instagram { --c: #d62976; background: linear-gradient(135deg, #fa7e1e, #d62976 45%, #962fbf 75%, #4f5bd5); }
+.social-btns { display: grid; gap: 8px; }
+.sbtn { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 13px; color: #fff; font-weight: 800; transition: transform .2s, filter .2s; }
+.sbtn:hover { transform: translateX(-4px); filter: brightness(1.08); }
+.sbtn svg { width: 20px; height: 20px; flex-shrink: 0; }
+.sbtn.telegram { background: #229ed9; }
+.sbtn.wachannel { background: #128c7e; }
+.sbtn.wagroup { background: #1fb855; }
+.sbtn.instagram { background: linear-gradient(135deg, #fa7e1e, #d62976 50%, #962fbf); }
+.f-soc { display: flex !important; align-items: center; gap: 8px; }
+.f-soc span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: rgba(255,255,255,.1); }
+.f-soc svg { width: 15px; height: 15px; }
+@media (max-width: 1000px) { .socials { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .socials { grid-template-columns: 1fr; } }

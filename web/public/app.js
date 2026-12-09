@@ -1,7 +1,6 @@
 (() => {
   const CFG = window.APP_CONFIG || {};
   const API = (CFG.API_BASE || "/api").replace(/\/$/, "");
-  const TG = CFG.TELEGRAM_URL || "#";
   const SITE = CFG.SITE_NAME || "Tawjihi Channel";
   const app = document.getElementById("app");
   const $ = (s, r = document) => r.querySelector(s);
@@ -174,11 +173,30 @@
   const emptyGrid = (msg) => `<div class="empty" style="grid-column:1/-1"><div style="font-size:2.5rem">📭</div><h3>${msg}</h3><p class="muted">تابع قناتنا على تيليجرام ليصلك كل جديد.</p></div>`;
   const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
   const isOpen = (s) => (daysLeft(s.deadline) ?? 1) >= 0;
-  const tgCta = () => `
-    <div class="cta reveal">
-      <div><h2>✈ انضم لقناتنا على تيليجرام</h2><p>كل منحة جديدة توصلك أول بأول، مع نصائح التقديم وتنبيهات المواعيد النهائية.</p></div>
-      <a class="btn" href="${esc(TG)}" target="_blank" rel="noopener">انضم الآن — مجاناً</a>
+  // Social channels (links live in config.js)
+  const ICONS = {
+    telegram: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.6-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.6 13.1 1.9 11.6c-1-.3-1-1 .2-1.5L20.5 3c.9-.3 1.6.2 1.4 1.3z"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3z"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
+  };
+  const SOCIALS = [
+    { key: "telegram", url: CFG.TELEGRAM_URL, icon: "telegram", name: "قناة التليجرام", desc: "لأحدث الإعلانات والملفات", cta: "انضم للقناة" },
+    { key: "wachannel", url: CFG.WHATSAPP_CHANNEL_URL, icon: "whatsapp", name: "قناة الواتساب الرسمية", desc: "كل منحة جديدة توصلك على الواتساب", cta: "تابع القناة" },
+    { key: "wagroup", url: CFG.WHATSAPP_GROUP_URL, icon: "whatsapp", name: "مجموعة الواتساب", desc: "للاستفسارات والمناقشة", cta: "ادخل المجموعة" },
+    { key: "instagram", url: CFG.INSTAGRAM_URL, icon: "instagram", name: "حساب الإنستغرام", desc: "فيديوهات قصيرة ونصائح سريعة", cta: "تابعنا" },
+  ].filter((x) => x.url);
+  const socialHub = (title = "انضم لمجتمعنا 🤝") => `
+    <div class="social-hub reveal">
+      <div class="section-head"><h2>${title}</h2><p class="muted">اختار المنصة اللي بتناسبك — كل الجديد بيوصلك أول بأول</p></div>
+      <div class="socials">${SOCIALS.map((x) => `
+        <a class="social ${x.key}" href="${esc(x.url)}" target="_blank" rel="noopener">
+          <span class="s-ico">${ICONS[x.icon]}</span>
+          <b>${x.name}</b><small>${x.desc}</small>
+          <span class="s-cta">${x.cta} ←</span>
+        </a>`).join("")}
+      </div>
     </div>`;
+  const socialButtons = () => `<div class="social-btns">${SOCIALS.map((x) => `<a class="sbtn ${x.key}" href="${esc(x.url)}" target="_blank" rel="noopener">${ICONS[x.icon]}<span>${x.name}</span></a>`).join("")}</div>`;
   const accountCta = () => user ? "" : `
     <div class="cta alt reveal" style="margin-top:22px">
       <div><h2>★ أنشئ حسابك المجاني</h2><p>احفظ المنح اللي بتهمك، وتابع العدّاد التنازلي لكل منحة من صفحة واحدة.</p></div>
@@ -246,7 +264,7 @@
         <div class="grid">${featured.map(card).join("") || emptyGrid("سيتم نشر المنح قريباً")}</div>
       </div></section>
 
-      <section class="block" style="padding-top:0"><div class="container">${tgCta()}${accountCta()}</div></section>
+      <section class="block" style="padding-top:0"><div class="container">${socialHub()}${accountCta()}</div></section>
 
       ${latest.length > 3 ? `<section class="block" style="padding-top:0"><div class="container">
         <div class="section-head reveal"><h2>🆕 أحدث المنح المضافة</h2></div>
@@ -433,7 +451,7 @@
               <button class="btn btn-ghost btn-sm" id="copyLink" style="grid-column:1/-1">🔗 نسخ الرابط</button>
             </div>
           </div>
-          <a class="btn btn-tg" style="width:100%;margin-top:14px" href="${esc(TG)}" target="_blank" rel="noopener">✈ تابع قناتنا ليصلك كل جديد</a>
+          <div class="panel"><h2 style="font-size:1.05rem">📣 تابعنا ليصلك كل جديد</h2>${socialButtons()}</div>
         </aside>
       </div>
       ${related.length ? `<section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>منح مشابهة</h2></div><div class="grid">${related.map(card).join("")}</div></div></section>` : ""}`;
@@ -457,7 +475,7 @@
       <div class="page-head"><div class="container"><h1>📰 الأخبار والإعلانات</h1><p>آخر التحديثات حول المنح ومواعيد التقديم</p></div></div>
       <div class="container" style="padding:30px 0 60px">
         <div class="news">${list.map(newsItem).join("") || `<div class="empty">لا توجد أخبار حالياً</div>`}</div>
-        <div style="margin-top:30px">${tgCta()}</div>
+        <div style="margin-top:30px">${socialHub("تابعنا ليصلك كل جديد 📣")}</div>
       </div>`;
   }
 
@@ -470,7 +488,7 @@
         <div class="panel reveal"><h2>ماذا نقدّم؟</h2>
           <ul class="list"><li>منح للبكالوريوس والماجستير والدكتوراه</li><li>بحث وفلترة حسب الدولة والمرحلة ونوع التمويل</li><li>عدّاد تنازلي مباشر (أيام، ساعات، دقائق، ثواني) لكل منحة</li><li>حساب مجاني لحفظ المنح ومتابعتها</li><li>وضع داكن مريح للعين</li><li>أخبار ونصائح للتقديم عبر الموقع وقناة التيليجرام</li></ul>
         </div>
-        <div style="margin-top:20px">${tgCta()}</div>
+        <div style="margin-top:20px">${socialHub("تابعنا على منصاتنا 📣")}</div>
       </div>`;
   }
 
@@ -487,7 +505,7 @@
           <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
           <button class="btn btn-primary">إرسال الرسالة ✉️</button>
         </form>
-        <a class="btn btn-tg" style="width:100%;margin-top:16px" href="${esc(TG)}" target="_blank" rel="noopener">✈ أو راسلنا عبر قناة التيليجرام</a>
+        <div class="panel" style="margin-top:16px"><h2 style="font-size:1.1rem">أو تواصل معنا مباشرة 👇</h2>${socialButtons()}</div>
       </div>`;
     $("#contactForm").onsubmit = async (e) => {
       e.preventDefault();
@@ -871,7 +889,7 @@
   // ---------- Init ----------
   $("#menuBtn").onclick = () => $("#navLinks").classList.toggle("open");
   $("#year").textContent = new Date().getFullYear();
-  $$("[data-tg]").forEach((a) => (a.href = TG));
+  $("#footSocial").innerHTML = SOCIALS.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="f-soc"><span>${ICONS[x.icon]}</span>${x.name}</a>`).join("");
   renderAccountSlot();
   window.addEventListener("hashchange", route);
   route();
