@@ -367,6 +367,7 @@
           <div><label>الاسم الكامل *</label><input class="field" name="name" required maxlength="80" value="${esc(user ? user.name : "")}" autocomplete="name"></div>
           <div><label>رقم الواتساب ${CFG.SERVICES_WHATSAPP_NUMBER ? "(اختياري)" : "*"}</label><input class="field" name="phone" type="tel" dir="ltr" maxlength="25" placeholder="+970 59 xxx xxxx" ${CFG.SERVICES_WHATSAPP_NUMBER ? "" : "required"} autocomplete="tel"></div>
         </div>
+        <div><label>البريد الإلكتروني (اختياري)</label><input class="field" name="email" type="email" dir="ltr" maxlength="200" placeholder="name@example.com" value="${esc(user ? user.email : "")}" autocomplete="email"><small class="muted">📧 بيوصلك عليه تأكيد استلام الطلب</small></div>
         <div><label>اسم المنحة / التخصص المستهدف</label><input class="field" name="target" maxlength="200" placeholder="مثال: منحة الحكومة التركية — هندسة حاسوب"></div>
         <div><label>ملاحظات إضافية</label><textarea class="field" name="notes" maxlength="1500" placeholder="معدلك، موعد التقديم، أي تفاصيل بتساعدنا…"></textarea></div>
         <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
@@ -404,13 +405,15 @@
         if (!w) location.href = url;
       }
       // 2) Keep a copy in the admin dashboard (Messages tab) so no order is lost.
-      api("/contact", { method: "POST", body: JSON.stringify({ kind: "service", name: d.name, phone: d.phone, email: user ? user.email : null, message: lines, website: d.website }) })
+      api("/contact", { method: "POST", body: JSON.stringify({ kind: "service", name: d.name, phone: d.phone, email: (d.email || "").trim() || null, message: lines, service: svc.title, details: lines.split("\n").slice(2).join("\n"), website: d.website }) })
+        .then((r) => { const n = r && r.emailed && bg.querySelector("#mailNote"); if (n) n.hidden = false; })
         .catch(() => { if (!num) toast("تعذّر إرسال الطلب — راسلنا على مجموعة الواتساب"); });
 
       bg.querySelector(".modal").innerHTML = `
         <div style="text-align:center;padding:10px 0">
           <div style="font-size:3.2rem">✅</div>
           <h2>${num ? "تم تجهيز طلبك!" : "وصلنا طلبك!"}</h2>
+          <p class="muted" id="mailNote" style="margin:6px 0 0" hidden>📧 بعتنالك تأكيد استلام الطلب على <b dir="ltr">${esc((d.email || "").trim())}</b></p>
           <p class="muted" style="margin:8px 0 16px">${num ? "فتحنا لك محادثة الواتساب والرسالة جاهزة — اضغط «إرسال» هناك. إذا ما انفتحت، اضغط الزر تحت." : "رح نتواصل معك على رقم الواتساب اللي كتبته بأقرب وقت."}</p>
           <div style="display:grid;gap:8px">
             ${num ? `<a class="btn btn-wa" href="https://wa.me/${num}?text=${encodeURIComponent(lines)}" target="_blank" rel="noopener">${ICONS.whatsapp} فتح الواتساب</a>` : ""}
@@ -818,7 +821,7 @@
       btn.disabled = true; btn.textContent = "جارٍ الإرسال…";
       try {
         // A copy is always kept in the admin dashboard (Messages tab).
-        await api("/contact", { method: "POST", body: JSON.stringify({ ...d, email: d.email || null }) });
+        await api("/contact", { method: "POST", body: JSON.stringify({ ...d, email: d.email || null, details: d.message }) });
       } catch (err) {
         if (!WA_NUM) {
           toast(err.status === 400 ? "تأكد من الاسم والبريد الإلكتروني والرسالة" : "تعذّر الإرسال حالياً — جرّب مرة ثانية أو راسلنا على الواتساب");

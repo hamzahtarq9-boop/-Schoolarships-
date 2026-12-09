@@ -395,11 +395,23 @@ module.exports = async (req, res) => {
           const kind = b.kind === "service" ? "service" : "contact"; // service = order from the Services page
           // Email is optional now that messages also go to WhatsApp; if given it must be valid.
           if (!name || !message || (email && !EMAIL_RE.test(email))) throw fail(400, "Invalid message");
+          let ref, recent = false;
           await update("messages", initMessages, (d) => {
-            d.items.push({ id: d.nextId++, kind, name, email, phone, message, submittedAt: new Date().toISOString() });
+            // At most one confirmation email per address every 2 minutes (stops abuse of the form).
+            recent = !!email && d.items.some((x) => x.email === email && Date.now() - new Date(x.submittedAt) < 120000);
+            ref = d.nextId++;
+            d.items.push({ id: ref, kind, name, email, phone, message, submittedAt: new Date().toISOString() });
             if (d.items.length > 1000) d.items = d.items.slice(-1000);
           });
-          return send(res, 201, undefined, NO_STORE);
+          // Confirmation email to the sender ("we got your order"). Never fails the request.
+          let emailed = false;
+          if (email && !recent && mail.enabled()) {
+            try {
+              await mail.sendOne(email, mail.receiptEmail({ name, kind, ref, service: str(b.service, 120), details: str(b.details, 2000) }));
+              emailed = true;
+            } catch (e) { console.error("receipt email failed", e); }
+          }
+          return send(res, 201, { id: ref, emailed }, NO_STORE);
         }
         if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
         if (req.method === "GET" && id == null) {

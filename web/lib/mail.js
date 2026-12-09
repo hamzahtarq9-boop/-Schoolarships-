@@ -25,27 +25,49 @@ async function call(path, body) {
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// Shared RTL layout for every email.
+// Our community links, shown at the bottom of every email.
+const SOCIAL = [
+  ["قناة التليجرام", "https://t.me/minhatawj", "#229ed9"],
+  ["قناة الواتساب", "https://whatsapp.com/channel/0029Vb0UGaxDuMRoJfUmzx3A", "#128c7e"],
+  ["مجموعة الواتساب", "https://chat.whatsapp.com/C9GaQO7msZH87csIEVAyRR", "#1fb855"],
+  ["إنستغرام", "https://www.instagram.com/minhatawjhe", "#d62976"],
+];
+const WHATSAPP = process.env.MAIL_WHATSAPP || "972567040370";
+const NAVY = "#0A1F44", GOLD = "#D4AF37";
+
+// Shared RTL layout for every email: navy header with the logo, white body,
+// and a footer with the logo, our links and contact details.
 function layout(inner, footer = "") {
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><body style="margin:0;background:#eef2f8;font-family:Tahoma,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f8;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden;direction:rtl;text-align:right">
-<tr><td style="background:linear-gradient(135deg,#0b3f8a,#1260c9);padding:22px 26px;color:#fff">
-<img src="${SITE_URL}/logo.png" alt="" width="48" height="48" style="vertical-align:middle">
-<span style="font-size:19px;font-weight:bold;vertical-align:middle;margin-right:10px">Tawjihi Channel — منح دراسية</span></td></tr>
-<tr><td style="padding:26px;color:#1b2430;font-size:15px;line-height:1.8">${inner}</td></tr>
-<tr><td style="padding:16px 26px;background:#f6f8fc;color:#7a8698;font-size:12px;line-height:1.7">${footer}<a href="${SITE_URL}" style="color:#1260c9">${SITE_URL.replace(/^https?:\/\//, "")}</a></td></tr>
-</table></td></tr></table></body></html>`;
+  const host = SITE_URL.replace(/^https?:\/\//, "");
+  const pills = SOCIAL.map(([label, href, color]) =>
+    `<a href="${href}" style="display:inline-block;margin:3px;padding:7px 14px;border-radius:20px;background:${color};color:#fff;text-decoration:none;font-size:12px;font-weight:bold">${label}</a>`).join("");
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#eef1f6;font-family:Tahoma,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f6;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:18px;overflow:hidden;direction:rtl;text-align:right;border:1px solid #e1e6ef">
+<tr><td align="center" style="background:${NAVY};padding:26px 20px 20px;border-bottom:4px solid ${GOLD}">
+<a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/logo.png" alt="Tawjihi Channel" width="76" height="76" style="display:block;margin:0 auto 10px;border:0"></a>
+<div style="color:#F3E3B0;font-size:20px;font-weight:bold;letter-spacing:1px;font-family:Georgia,serif">Tawjihi Channel</div>
+<div style="color:#ffffff;font-size:14px;margin-top:2px">منح دراسية لطلاب غزة وفلسطين</div></td></tr>
+<tr><td style="padding:28px 28px 22px;color:#1b2430;font-size:15px;line-height:1.9">${inner}</td></tr>
+<tr><td align="center" style="background:#f6f8fc;border-top:1px solid #e1e6ef;padding:22px 20px 24px;color:#6b7789;font-size:12px;line-height:1.8">
+<img src="${SITE_URL}/logo.png" alt="" width="44" height="44" style="display:block;margin:0 auto 6px;border:0">
+<div style="color:${NAVY};font-weight:bold;font-size:14px">Tawjihi Channel — منح دراسية</div>
+<div style="margin:12px 0 10px">${pills}</div>
+<div>📱 واتساب: <a href="https://wa.me/${WHATSAPP}" style="color:${NAVY};text-decoration:none" dir="ltr">+${WHATSAPP}</a>
+&nbsp;•&nbsp; 🌐 <a href="${SITE_URL}" style="color:${NAVY};font-weight:bold;text-decoration:none">${host}</a></div>
+<div style="margin-top:12px;color:#97a1b1;font-size:11px">${footer}© ${new Date().getFullYear()} Tawjihi Channel. جميع الحقوق محفوظة.</div>
+</td></tr></table></td></tr></table></body></html>`;
 }
 
-const btn = (href, label) => `<a href="${href}" style="display:inline-block;background:#0b3f8a;color:#fff;text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:10px">${label}</a>`;
+const btn = (href, label) => `<a href="${href}" style="display:inline-block;background:#0A1F44;color:#F3E3B0;border:1px solid #D4AF37;text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:10px">${label}</a>`;
 
 function codeEmail(name, code) {
   return {
     subject: `رمز التحقق: ${code}`,
     html: layout(`<p>أهلاً ${esc(name)} 👋</p>
 <p>هذا رمز التحقق لتفعيل حسابك على موقع منح غزة:</p>
-<p style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#0b3f8a;text-align:center;background:#eef4ff;border-radius:12px;padding:14px 0;direction:ltr">${code}</p>
+<p style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#0A1F44;text-align:center;background:#f7f1de;border-radius:12px;padding:14px 0;direction:ltr">${code}</p>
 <p style="color:#7a8698;font-size:13px">الرمز صالح لمدة 15 دقيقة. إذا لم تطلب إنشاء حساب، تجاهل هذه الرسالة.</p>`),
     text: `رمز التحقق لتفعيل حسابك على منح غزة: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
   };
@@ -66,13 +88,37 @@ function scholarshipEmail(s, name, unsubUrl) {
     subject: `🎓 منحة جديدة: ${s.title}`,
     html: layout(`<p>أهلاً ${esc(name)} 👋</p>
 <p>نزلت منحة جديدة على الموقع، ممكن تناسبك:</p>
-<h2 style="font-size:20px;color:#0b3f8a;margin:14px 0 6px">${esc(s.title)}</h2>
+<h2 style="font-size:20px;color:#0A1F44;margin:14px 0 6px">${esc(s.title)}</h2>
 ${s.university ? `<p style="margin:0 0 10px;color:#4a5668">${esc(s.university)}</p>` : ""}
 <p style="background:#f6f8fc;border-radius:12px;padding:12px 16px">${facts.join("<br>")}</p>
 <p style="text-align:center;margin:22px 0 6px">${btn(url, "عرض تفاصيل المنحة ←")}</p>`,
       `وصلتك هذه الرسالة لأنك مشترك في تنبيهات المنح. <a href="${unsubUrl}" style="color:#7a8698">إلغاء الاشتراك</a><br>`),
     text: `منحة جديدة: ${s.title}\n${url}\n\nلإلغاء الاشتراك: ${unsubUrl}`,
     headers: { "List-Unsubscribe": `<${unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
+}
+
+// Confirmation sent right after someone sends a service order or a message.
+function receiptEmail({ name, kind, ref, service, details }) {
+  const isOrder = kind === "service";
+  const title = isOrder ? "تم استلام طلبك بنجاح ✅" : "تم استلام رسالتك بنجاح ✅";
+  const rows = [
+    ref && ["رقم الطلب", `#${ref}`],
+    service && ["الخدمة", esc(service)],
+    ["تاريخ الاستلام", new Date().toLocaleString("ar-EG", { timeZone: "Asia/Gaza", dateStyle: "long", timeStyle: "short" })],
+  ].filter(Boolean).map(([k, v]) => `<tr><td style="padding:8px 14px;color:#6b7789;width:120px">${k}</td><td style="padding:8px 14px;font-weight:bold;color:#0A1F44">${v}</td></tr>`).join("");
+  return {
+    subject: isOrder ? `تم استلام طلبك بنجاح${ref ? ` — رقم #${ref}` : ""}` : "تم استلام رسالتك بنجاح",
+    html: layout(`<p style="margin:0 0 6px">أهلاً ${esc(name)} 👋</p>
+<h2 style="font-size:21px;color:#0A1F44;margin:6px 0 10px">${title}</h2>
+<p style="margin:0 0 16px">${isOrder ? "شكراً لثقتك بنا. وصلنا طلبك وهو الآن قيد المراجعة، و<b>سيتم الرد عليك خلال ساعات العمل</b>." : "شكراً لتواصلك معنا. وصلتنا رسالتك، و<b>سيتم الرد عليك خلال ساعات العمل</b>."}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f1de;border:1px solid #ecdcae;border-radius:12px;font-size:14px">${rows}</table>
+${details ? `<p style="margin:16px 0 4px;color:#6b7789;font-size:13px">تفاصيل ${isOrder ? "طلبك" : "رسالتك"}:</p><div style="background:#f6f8fc;border-radius:12px;padding:12px 16px;font-size:13px;white-space:pre-line">${esc(details)}</div>` : ""}
+<p style="margin:18px 0 0;font-size:14px">💡 بانتظار ردّنا، تابع قنواتنا ليصلك كل جديد عن المنح أول بأول.</p>
+<p style="text-align:center;margin:22px 0 4px">${btn(SITE_URL + "/scholarships", "تصفّح أحدث المنح ←")}</p>
+<p style="margin:22px 0 0">مع تحيات،<br><b style="color:#0A1F44">فريق Tawjihi Channel</b></p>`,
+      "هذه رسالة تلقائية، للرد تواصل معنا عبر الواتساب.<br>"),
+    text: `أهلاً ${name}\n${title}\n${ref ? `رقم الطلب: #${ref}\n` : ""}${service ? `الخدمة: ${service}\n` : ""}سيتم الرد عليك خلال ساعات العمل.\n\nواتساب: +${WHATSAPP}\n${SITE_URL}`,
   };
 }
 
@@ -97,4 +143,4 @@ async function sendMany(messages) {
 const unsubSig = (id, secret) => crypto.createHmac("sha256", secret).update("unsub:" + id).digest("hex").slice(0, 32);
 const unsubUrl = (id, secret) => `${SITE_URL}/api/users/unsubscribe?u=${id}&t=${unsubSig(id, secret)}`;
 
-module.exports = { enabled, sendOne, sendMany, codeEmail, scholarshipEmail, unsubSig, unsubUrl, layout };
+module.exports = { enabled, sendOne, sendMany, codeEmail, scholarshipEmail, receiptEmail, unsubSig, unsubUrl, layout };
