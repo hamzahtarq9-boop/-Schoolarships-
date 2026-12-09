@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const SITE_URL = (process.env.SITE_URL || "https://minahgaza.vercel.app").replace(/\/$/, "");
+const SITE_URL = (process.env.SITE_URL || "https://minahgaza.org").replace(/\/$/, "");
 const SITE_NAME = "Tawjihi Channel — منح دراسية";
 const DEFAULT_IMAGE = SITE_URL + "/og-image.jpg";
 

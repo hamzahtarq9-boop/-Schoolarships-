@@ -4,6 +4,30 @@
   "buildCommand": "",
   "outputDirectory": "public",
   "cleanUrls": false,
+  "redirects": [
+    {
+      "source": "/((?!api/|google2fac0d950adb1328\\.html).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "minahgaza.vercel.app"
+        }
+      ],
+      "destination": "https://minahgaza.org/$1",
+      "permanent": true
+    },
+    {
+      "source": "/((?!api/|google2fac0d950adb1328\\.html).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "tawjihi-scholarships.vercel.app"
+        }
+      ],
+      "destination": "https://minahgaza.org/$1",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",

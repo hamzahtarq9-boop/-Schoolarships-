@@ -6,4 +6,4 @@ Disallow: /login
 Disallow: /register
 Disallow: /api/
 
-Sitemap: https://minahgaza.vercel.app/sitemap.xml
+Sitemap: https://minahgaza.org/sitemap.xml
