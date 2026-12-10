@@ -2,11 +2,11 @@
 // - Pages: network first, fall back to the last saved copy, then to /offline.html.
 // - Static files (css/js/images/fonts): served from cache, refreshed in the background.
 // - API: public GET lists are network first with a cached fallback; everything else is never cached.
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC = "static-" + VERSION;
 const PAGES = "pages-" + VERSION;
 const DATA = "data-" + VERSION;
-const PRECACHE = ["/offline.html", "/icon-192.png", "/logo-mark.png", "/manifest.webmanifest"];
+const PRECACHE = ["/offline.html", "/icon-192.png", "/logo-mark.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(STATIC).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

@@ -543,6 +543,8 @@
           </a>`).join("")}</div>
       </div></section>` : ""}
 
+      ${appSection()}
+
       ${SOCIALS.length ? `<section class="block h-sec h-last"><div class="container">
         <div class="section-head reveal"><h2>انضم لمجتمعنا 🤝</h2></div>
         <div class="h-soc reveal">${SOCIALS.map((x) => `<a class="${x.key}" href="${esc(x.url)}" target="_blank" rel="noopener"><span>${ICONS[x.icon]}</span>${{ telegram: "تيليجرام", wachannel: "القناة", wagroup: "المجموعة", instagram: "إنستغرام" }[x.key] || x.name}</a>`).join("")}</div>
@@ -1597,6 +1599,52 @@
   toTop.onclick = () => scrollTo({ top: 0, behavior: "smooth" });
 
   // ---------- Router ----------
+  // ---------- "Download the app" section (button adapts to the device) ----------
+  function deviceKind() {
+    const ua = navigator.userAgent;
+    if (/iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
+    if (/android/i.test(ua)) return "android";
+    return "desktop";
+  }
+  function appSection() {
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    const kind = deviceKind();
+    const ic = {
+      android: `<svg viewBox="0 0 24 24"><path d="M17.6 9.48l1.84-3.18a.4.4 0 0 0-.69-.4l-1.86 3.22A11.4 11.4 0 0 0 12 8.08c-1.75 0-3.4.38-4.89 1.04L5.25 5.9a.4.4 0 1 0-.69.4L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>`,
+      ios: `<svg viewBox="0 0 24 24"><path d="M16.37 12.6c-.02-2.3 1.88-3.41 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.75 2.27-1.6 2.78-.41 6.89 1.15 9.14.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.39-3.66zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.09 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z"/></svg>`,
+      desktop: `<svg viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5l1 3h2v1.5H7V20h2l1-3H5a2 2 0 0 1-2-2V5zm2 0v10h14V5H5z"/></svg>`,
+    };
+    const label = { android: "حمّل لأندرويد", ios: "حمّل للآيفون", desktop: "ثبّت على الكمبيوتر" }[kind];
+    const sub = { android: "Android · مجاني", ios: "iPhone · مجاني", desktop: "Windows / Mac · مجاني" }[kind];
+    const others = { android: "آيفون وكمبيوتر", ios: "أندرويد وكمبيوتر", desktop: "أندرويد وآيفون" }[kind];
+    return `<section class="block h-sec"><div class="container">
+      <div class="h-app reveal">
+        <div class="h-app-tx">
+          <span class="h-app-kicker">📲 تطبيق منح فلسطين</span>
+          <h2>${standalone ? "التطبيق مثبّت عندك ✓" : "كل المنح بجيبتك"}</h2>
+          <p>${standalone ? "فعّل الإشعارات عشان يوصلك خبر كل منحة جديدة أول بأول." : "حمّل التطبيق مجاناً وخلّيك أول واحد بيعرف بالمنح الجديدة."}</p>
+          <ul class="h-app-perks">
+            <li><i>🔔</i>إشعار فوري بكل منحة جديدة</li>
+            <li><i>⚡</i>خفيف وسريع، بيفتح من شاشتك</li>
+            <li><i>📶</i>المنح اللي فتحتها بتفتح بدون نت</li>
+          </ul>
+          <div class="h-app-cta">
+            ${standalone ? `<button class="h-app-btn" data-push><span class="h-app-ic">🔔</span><span><b>فعّل الإشعارات</b><small>مجاناً</small></span></button>`
+              : `<button class="h-app-btn" data-install data-kind="${kind}"><span class="h-app-ic">${ic[kind]}</span><span><small>${sub}</small><b>${label}</b></span></button>`}
+          </div>
+          ${standalone ? "" : `<p class="h-app-note">✓ متوفر كمان لـ ${others} — افتح الموقع من الجهاز واضغط نفس الزر</p>`}
+        </div>
+        <div class="h-app-phone" aria-hidden="true">
+          <div class="h-app-scr">
+            <img src="/icon-192.png" alt="" width="64" height="64">
+            <b>منح فلسطين</b><small>Palestine Scholarships</small>
+            <div class="h-app-notif"><img src="/icon-192.png" alt="" width="22" height="22"><div><b>🎓 منحة جديدة</b><small>ممولة بالكامل • آخر موعد قريب</small></div></div>
+          </div>
+        </div>
+      </div>
+    </div></section>`;
+  }
+
   async function route() {
     const path = location.pathname.replace(/\/+$/, "") || "/";
     const params = new URLSearchParams(location.search);
@@ -1757,7 +1805,10 @@
         steps = [`اضغط القائمة <b>☰</b> تحت يمين`, `اختار <b>«إضافة صفحة إلى»</b> ثم <b>«الشاشة الرئيسية»</b>`, `اضغط <b>«إضافة»</b> ✨`];
       } else {
         title = "ثبّت التطبيق على جوالك 📲";
-        steps = [
+        if (!android) {
+          title = "ثبّت التطبيق على الكمبيوتر 💻";
+          steps = [`افتح الموقع بمتصفح <b>Chrome</b> أو <b>Edge</b>`, `اضغط أيقونة التثبيت <b>⊕</b> بآخر شريط العنوان فوق، أو القائمة <b>⋮</b> ← «تثبيت منح فلسطين»`, `اضغط <b>«تثبيت»</b> وبيطلعلك على سطح المكتب ✨`];
+        } else steps = [
           `إذا فاتح الموقع من جوّا تطبيق (واتساب، فيسبوك...) افتحه بمتصفح <b>Chrome</b> أول — اضغط الزر تحت 👇`,
           `بـ Chrome اضغط القائمة <b>⋮</b> فوق`,
           `اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b> ✨`,
@@ -1892,7 +1943,7 @@
   const pushLabel = (st) => ({ on: "🔕 إيقاف إشعارات المنح", denied: "🔔 الإشعارات محظورة من المتصفح" }[st] || "🔔 فعّل إشعارات المنح");
   const syncPushButtons = async () => {
     const st = await PUSH.state();
-    $$("[data-push]").forEach((b) => { if (!b.classList.contains("ins-go")) b.textContent = pushLabel(st); b.dataset.state = st; if (st === "unsupported") b.hidden = true; });
+    $$("[data-push]").forEach((b) => { if (!b.classList.contains("ins-go") && !b.classList.contains("h-app-btn")) b.textContent = pushLabel(st); b.dataset.state = st; if (st === "unsupported") b.hidden = true; });
   };
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-push]"); if (!b) return;
