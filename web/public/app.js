@@ -467,15 +467,19 @@
             <span class="badge"><span class="dot"></span> ${open.length} منحة مفتوحة الآن · 🇵🇸 لطلاب فلسطين والوطن العربي</span>
             <h1>طريقك إلى منحة <span class="rotator" id="rotator">ممولة بالكامل</span><br>يبدأ من هنا</h1>
             <p class="lead">أحدث المنح للبكالوريوس والماجستير والدكتوراه، مع الشروط والمزايا ورابط التقديم الرسمي وعدّاد تنازلي لكل منحة — كلها في مكان واحد.</p>
-            <div class="search-wrap">
-              <form class="search-box" id="heroSearch" autocomplete="off">
-                <input name="q" id="heroQ" placeholder="ابحث باسم المنحة أو الجامعة أو الدولة…">
-                <select name="degree"><option value="">كل المراحل</option>${Object.entries(DEGREES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-                <button class="btn btn-gold">🔍 ابحث</button>
+            <div class="hs" id="hs">
+              <form class="hs-bar" id="heroSearch" role="search" autocomplete="off">
+                <svg class="hs-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input name="q" id="heroQ" aria-label="ابحث عن منحة" role="combobox" aria-expanded="false" aria-controls="hsPanel" aria-autocomplete="list">
+                <span class="hs-ph" id="hsPh" aria-hidden="true"></span>
+                <button type="button" class="hs-clear" id="hsClear" aria-label="مسح" hidden>✕</button>
+                <kbd class="hs-kbd" aria-hidden="true">/</kbd>
+                <button class="hs-go" aria-label="ابحث"><span>ابحث</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
               </form>
-              <div class="suggest" id="suggest" hidden></div>
+              <div class="hs-panel" id="hsPanel" role="listbox" hidden></div>
+              <div class="hs-pills" id="hsPills">${[["", "✨ الكل"], ["Bachelor", "🎓 بكالوريوس"], ["Master", "📘 ماجستير"], ["PhD", "🔬 دكتوراه"], ["full", "💰 ممولة بالكامل"]]
+                .map(([k, t], i) => `<button type="button" class="hs-pill ${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
             </div>
-            <div class="chips">${countries.slice(0, 8).map((c) => `<a class="chip" href="/scholarships?country=${encodeURIComponent(c)}">${flagOf(c)} ${esc(c)}</a>`).join("")}</div>
           </div>
           <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية — minahgaza.org"></div></div>
         </div>
@@ -555,23 +559,99 @@
       $(".hero").addEventListener("mouseleave", () => (logo.style.transform = ""));
     }
 
-    // Search + instant suggestions
-    const form = $("#heroSearch"), q = $("#heroQ"), sug = $("#suggest");
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      const p = new URLSearchParams();
-      for (const [k, v] of new FormData(form)) if (v) p.set(k, v);
-      go("/scholarships" + (p.toString() ? "?" + p : ""));
+    heroSearch(list, countries, closing);
+  }
+
+  // ---------- Home search: instant results, filters, keyboard navigation ----------
+  function heroSearch(list, countries, closing) {
+    const wrap = $("#hs"), form = $("#heroSearch"), q = $("#heroQ"), panel = $("#hsPanel"), ph = $("#hsPh"), clear = $("#hsClear");
+    const norm = (t) => String(t || "").toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[\u064B-\u0652]/g, "");
+    const mark = (text, words) => {
+      let out = esc(text);
+      words.forEach((w) => { if (w.length < 2) return; const i = norm(text).indexOf(w); if (i >= 0) out = esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + w.length)) + "</mark>" + esc(text.slice(i + w.length)); });
+      return out;
     };
-    q.addEventListener("input", () => {
-      const t = q.value.trim().toLowerCase();
-      if (!t) { sug.hidden = true; return; }
-      const hits = list.filter((s) => [s.title, s.university, s.country].join(" ").toLowerCase().includes(t)).slice(0, 5);
-      sug.innerHTML = hits.map((s) => `<a href="/scholarship/${s.id}"><span>${flagOf(s.country)} ${esc(s.title)}</span>${deadlineTag(s.deadline)}</a>`).join("")
-        || `<a href="/scholarships?q=${encodeURIComponent(q.value)}"><span class="muted">لا نتائج مباشرة — ابحث في كل المنح ←</span></a>`;
-      sug.hidden = false;
+    let filter = "", active = -1, items = [];
+    const recent = () => { try { return JSON.parse(localStorage.getItem("recentSearch") || "[]"); } catch { return []; } };
+    const remember = (t) => { t = t.trim(); if (!t) return; localStorage.setItem("recentSearch", JSON.stringify([t, ...recent().filter((x) => x !== t)].slice(0, 5))); };
+    const pass = (s) => !filter || (filter === "full" ? s.coverageType === "Fully Funded" : s.degreeLevel === filter);
+    const url = (t) => { const p = new URLSearchParams(); if (t) p.set("q", t); if (filter === "full") p.set("coverage", "Fully Funded"); else if (filter) p.set("degree", filter); return "/scholarships" + (p.toString() ? "?" + p : ""); };
+
+    // Typewriter placeholder with real examples
+    const examples = ["منحة الحكومة التركية…", "ماجستير في ألمانيا…", "منح ممولة بالكامل…", "Erasmus Mundus…", "دكتوراه في ماليزيا…"];
+    let ei = 0, ci = 0, del = false;
+    const type = () => {
+      if (!document.body.contains(ph)) return;
+      const w = examples[ei];
+      ph.textContent = "ابحث عن " + w.slice(0, ci);
+      if (!del && ci < w.length) ci++; else if (!del) { del = true; return setTimeout(type, 1500); }
+      else if (ci > 0) ci--; else { del = false; ei = (ei + 1) % examples.length; }
+      setTimeout(type, del ? 35 : 70);
+    };
+    type();
+    const syncPh = () => { ph.hidden = !!q.value; clear.hidden = !q.value; };
+
+    const row = (s, words) => `<a class="hs-item" role="option" href="/scholarship/${s.id}">
+        <span class="hs-flag">${flagOf(s.country)}</span>
+        <span class="hs-txt"><b>${mark(s.title, words)}</b><small>${esc([s.university, s.country].filter(Boolean).join(" · "))}${DEGREES[s.degreeLevel] ? " · " + DEGREES[s.degreeLevel] : ""}</small></span>
+        ${deadlineTag(s.deadline)}</a>`;
+
+    function render() {
+      const t = q.value.trim(), words = norm(t).split(/\s+/).filter(Boolean);
+      let html = "";
+      if (!words.length) {
+        const rec = recent();
+        if (rec.length) html += `<div class="hs-sec">🕘 عمليات بحث سابقة</div><div class="hs-tags">${rec.map((r) => `<a class="hs-tag" href="${url(r)}" data-q="${esc(r)}">${esc(r)}</a>`).join("")}</div>`;
+        html += `<div class="hs-sec">🌍 تصفّح حسب الدولة</div><div class="hs-tags">${countries.slice(0, 10).map((c) => `<a class="hs-tag" href="/scholarships?country=${encodeURIComponent(c)}">${flagOf(c)} ${esc(c)}</a>`).join("")}</div>`;
+        const soon = closing.filter(pass);
+        if (soon.length) html += `<div class="hs-sec">⏰ تنتهي قريباً</div>${soon.map((s) => row(s, [])).join("")}`;
+      } else {
+        const hay = (s) => norm([s.title, s.university, s.country, DEGREES[s.degreeLevel], COVERAGE[s.coverageType]].join(" "));
+        const hits = list.filter((s) => pass(s) && words.every((w) => hay(s).includes(w)))
+          .sort((x, y) => (isOpen(y) - isOpen(x)) || (norm(y.title).startsWith(words[0]) - norm(x.title).startsWith(words[0])));
+        const cs = countries.filter((c) => words.some((w) => norm(c).includes(w))).slice(0, 4);
+        if (cs.length) html += `<div class="hs-tags" style="padding-top:12px">${cs.map((c) => `<a class="hs-tag" href="/scholarships?country=${encodeURIComponent(c)}">${flagOf(c)} منح ${esc(c)}</a>`).join("")}</div>`;
+        html += hits.length ? `<div class="hs-sec">🎓 ${hits.length} نتيجة</div>${hits.slice(0, 6).map((s) => row(s, words)).join("")}`
+          : `<div class="hs-empty">🤔 ما لقينا منحة بهالكلمات${filter ? " بهالفلتر" : ""}.<br><small>جرّب كلمة ثانية، أو اسم الدولة.</small></div>`;
+        html += `<a class="hs-all" role="option" href="${url(t)}">🔍 اعرض كل النتائج عن «${esc(t)}» ←</a>`;
+      }
+      panel.innerHTML = html;
+      items = [...panel.querySelectorAll("a")]; active = -1;
+    }
+    const hero = wrap.closest(".hero");
+    const open = () => { render(); panel.hidden = false; wrap.classList.add("open"); hero && hero.classList.add("search-open"); q.setAttribute("aria-expanded", "true"); };
+    const close = () => { panel.hidden = true; wrap.classList.remove("open"); hero && hero.classList.remove("search-open"); q.setAttribute("aria-expanded", "false"); };
+    const move = (d) => {
+      if (!items.length) return;
+      items[active] && items[active].classList.remove("hl");
+      active = (active + d + items.length) % items.length;
+      items[active].classList.add("hl"); items[active].scrollIntoView({ block: "nearest" });
+    };
+
+    q.addEventListener("focus", open);
+    q.addEventListener("input", () => { syncPh(); open(); });
+    q.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); if (panel.hidden) open(); move(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+      else if (e.key === "Escape") { close(); q.blur(); }
+      else if (e.key === "Enter" && active >= 0 && items[active]) { e.preventDefault(); remember(q.value); go(items[active].getAttribute("href")); }
     });
-    q.addEventListener("blur", () => setTimeout(() => (sug.hidden = true), 200));
+    panel.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus while clicking a result
+    panel.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) { remember(a.dataset.q || q.value); close(); } });
+    document.addEventListener("click", function off(e) { if (!document.body.contains(wrap)) return document.removeEventListener("click", off); if (!wrap.contains(e.target)) close(); });
+    clear.onclick = () => { q.value = ""; syncPh(); q.focus(); open(); };
+    form.onsubmit = (e) => { e.preventDefault(); remember(q.value); close(); go(url(q.value.trim())); };
+    $$("#hsPills .hs-pill").forEach((b) => (b.onclick = () => {
+      filter = b.dataset.f; $$("#hsPills .hs-pill").forEach((x) => x.classList.toggle("on", x === b));
+      if (document.activeElement === q || !panel.hidden) render(); else { q.focus(); }
+    }));
+    // Press "/" anywhere on the home page to jump into the search.
+    const slash = (e) => {
+      if (!document.body.contains(q)) return document.removeEventListener("keydown", slash);
+      if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); }
+    };
+    document.addEventListener("keydown", slash);
+    syncPh();
   }
 
   async function Listing(params) {
@@ -1442,6 +1522,45 @@
   $("#menuBtn").onclick = () => $("#navLinks").classList.toggle("open");
   $("#year").textContent = new Date().getFullYear();
   $("#footSocial").innerHTML = SOCIALS.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="f-soc"><span>${ICONS[x.icon]}</span>${x.name}</a>`).join("");
+  // First visit: invite the student to sign in, create an account, or continue as a guest.
+  // Not shown to signed-in students, search engines, or on the sign-in pages themselves.
+  function welcomeGate() {
+    const seen = Number(localStorage.getItem("welcomeSeen") || 0);
+    if (user || Date.now() - seen < 3 * 86400000 || /bot|crawl|spider|lighthouse|preview|facebookexternalhit|whatsapp|telegram/i.test(navigator.userAgent)) return;
+    if (/^\/(login|register|account|admin)/.test(location.pathname)) return;
+    const bg = document.createElement("div");
+    bg.className = "welcome-bg";
+    bg.innerHTML = `
+      <div class="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
+        <button class="welcome-x" aria-label="إغلاق">✕</button>
+        <div class="welcome-top"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية"></div>
+        <h2 id="wTitle">أهلاً فيك 👋</h2>
+        <p class="muted">سجّل دخولك عشان تستفيد من كل ميزات الموقع مجاناً:</p>
+        <ul class="welcome-perks">
+          <li><span>🔔</span>إشعار على إيميلك بكل منحة جديدة بتناسب مرحلتك</li>
+          <li><span>❤️</span>احفظ المنح وتابع عدّاد آخر موعد لكل وحدة</li>
+          <li><span>⚡</span>اطلب خدماتنا بسرعة بدون ما تعيد كتابة بياناتك</li>
+        </ul>
+        <div class="welcome-btns">
+          <a class="btn btn-gold" href="/register" data-w="register">✨ إنشاء حساب مجاني</a>
+          <a class="btn btn-primary" href="/login" data-w="login">تسجيل الدخول</a>
+        </div>
+        <button class="welcome-guest" data-w="guest">المتابعة كضيف ←</button>
+      </div>`;
+    const close = () => { localStorage.setItem("welcomeSeen", String(Date.now())); bg.classList.add("out"); document.body.style.overflow = ""; setTimeout(() => bg.remove(), 250); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    bg.addEventListener("click", (e) => {
+      const w = e.target.closest("[data-w]");
+      if (e.target === bg || e.target.closest(".welcome-x") || (w && w.dataset.w === "guest")) return close();
+      if (w) { e.preventDefault(); sessionStorage.setItem("afterLogin", here()); close(); go(w.getAttribute("href")); }
+    });
+    setTimeout(() => {
+      if (user || /^\/(login|register|account|admin)/.test(location.pathname)) return;
+      document.body.appendChild(bg); document.body.style.overflow = "hidden";
+      document.addEventListener("keydown", onKey);
+      bg.querySelector(".btn-gold").focus({ preventScroll: true });
+    }, 900);
+  }
   renderAccountSlot();
   // Floating WhatsApp button
   {
@@ -1473,4 +1592,5 @@
   });
   window.addEventListener("popstate", route);
   route();
+  welcomeGate();
 })();
