@@ -31,7 +31,7 @@ module.exports = () => ({
   announcements: [
     {
       id: 7, urgent: false, publishedAt: new Date().toISOString(),
-      title: "أهلاً بكم في موقع Tawjihi Channel للمنح الدراسية 🎓",
+      title: "أهلاً بكم في موقع منح فلسطين للمنح الدراسية 🎓",
       body: "هنا ستجدون أحدث المنح الدراسية مع الشروط وروابط التقديم الرسمية. تابعونا على قناة التيليجرام ليصلكم كل جديد.",
     },
   ],

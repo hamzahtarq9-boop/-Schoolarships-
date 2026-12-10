@@ -1,7 +1,7 @@
 (() => {
   const CFG = window.APP_CONFIG || {};
   const API = (CFG.API_BASE || "/api").replace(/\/$/, "");
-  const SITE = CFG.SITE_NAME || "Tawjihi Channel";
+  const SITE = CFG.SITE_NAME || "منح فلسطين";
   const app = document.getElementById("app");
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -388,7 +388,7 @@
       const d = Object.fromEntries(new FormData(e.target));
       const svc = list.find((s) => s.key === d.service) || list[0];
       const lines = [
-        "مرحباً 👋 أرغب بطلب خدمة من منحة توجيهي:",
+        "مرحباً 👋 أرغب بطلب خدمة من منح فلسطين:",
         "",
         `🔹 الخدمة: ${svc.title} (${svc.en})`,
         `👤 الاسم: ${d.name.trim()}`,
@@ -492,7 +492,7 @@
             <div><b data-count="${list.filter((s) => s.coverageType === "Fully Funded").length}">0</b>ممولة بالكامل</div>
             <div><b data-count="${open.length}">0</b>مفتوحة الآن</div>
           </div>
-          <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية — minahgaza.org"></div></div>
+          <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="/logo-full.webp" alt="منح فلسطين | Palestine Scholarships — minahgaza.org"></div></div>
         </div>
         <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none"><path d="M0,35 C360,80 1080,-10 1440,35 L1440,70 L0,70 Z"/></svg>
       </section>
@@ -871,7 +871,7 @@
   async function NewsPost(id) {
     const a = (await loadNews()).find((x) => String(x.id) === String(id));
     if (!a) { app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><div style="font-size:2.5rem">📰</div><h3>الخبر غير موجود</h3><a class="btn btn-primary" href="/news" style="margin-top:12px">كل الأخبار</a></div></div>`; return; }
-    document.title = a.title + " | Tawjihi Channel";
+    document.title = a.title + " | منح فلسطين";
     app.innerHTML = `
       <div class="container" style="padding:34px 0 60px;max-width:820px">
         <a href="/news" class="muted" style="display:inline-block;margin-bottom:14px">→ كل الأخبار</a>
@@ -941,7 +941,7 @@
   // ---------- Privacy & terms (text lives in /legal.js) ----------
   async function Privacy() {
     if (!window.LEGAL_DATA) await new Promise((ok, no) => {
-      const s = document.createElement("script"); s.src = "/legal.js?v=1";
+      const s = document.createElement("script"); s.src = "/legal.js?v=2";
       s.onload = ok; s.onerror = no; document.head.appendChild(s);
     });
     const L = window.LEGAL_DATA;
@@ -954,7 +954,7 @@
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>من نحن</h1><p>${esc(SITE)} — منح دراسية</p></div></div>
       <div class="container" style="padding:30px 0 60px;max-width:900px">
-        <div class="panel reveal brand-box"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية — minahgaza.org"></div>
+        <div class="panel reveal brand-box"><img src="/logo-full.webp" alt="منح فلسطين | Palestine Scholarships — minahgaza.org"></div>
         <div class="panel reveal"><h2>رسالتنا</h2><p>${esc(SITE)} منصة مجانية هدفها مساعدة طلاب التوجيهي والخريجين في فلسطين والوطن العربي في الوصول إلى فرص الدراسة في الخارج، عبر نشر المنح الدراسية الموثوقة بشكل منظم وواضح مع شروطها ومزاياها وروابط التقديم الرسمية.</p></div>
         <div class="panel reveal"><h2>ماذا نقدّم؟</h2>
           <ul class="list"><li>منح للبكالوريوس والماجستير والدكتوراه</li><li>بحث وفلترة حسب الدولة والمرحلة ونوع التمويل</li><li>عدّاد تنازلي مباشر (أيام، ساعات، دقائق، ثواني) لكل منحة</li><li>حساب مجاني لحفظ المنح ومتابعتها</li><li>وضع داكن مريح للعين</li><li>أخبار ونصائح للتقديم عبر الموقع وقناة التيليجرام</li></ul>
@@ -988,7 +988,7 @@
       const form = e.target, btn = form.querySelector("button");
       const d = Object.fromEntries(new FormData(form));
       const text = [
-        "مرحباً 👋 عندي استفسار من موقع منحة توجيهي:",
+        "مرحباً 👋 عندي استفسار من موقع منح فلسطين:",
         "",
         `👤 الاسم: ${d.name.trim()}`,
         d.email && d.email.trim() ? `📧 الإيميل: ${d.email.trim()}` : null,
@@ -1600,7 +1600,7 @@
   async function route() {
     const path = location.pathname.replace(/\/+$/, "") || "/";
     const params = new URLSearchParams(location.search);
-    document.title = SITE + " — منح دراسية";
+    document.title = "منح فلسطين | Palestine Scholarships";
     $$("#navLinks a[href]").forEach((a) => {
       const href = a.getAttribute("href");
       a.classList.toggle("active", href === "/" ? path === "/" : path.startsWith(href));
@@ -1700,7 +1700,7 @@
     bg.innerHTML = `
       <div class="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
         <button class="welcome-x" aria-label="إغلاق">✕</button>
-        <div class="welcome-top"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية"></div>
+        <div class="welcome-top"><img src="/logo-full.webp" alt="منح فلسطين | Palestine Scholarships"></div>
         <h2 id="wTitle">أهلاً فيك 👋</h2>
         <p class="muted">سجّل دخولك عشان تستفيد من كل ميزات الموقع مجاناً:</p>
         <ul class="welcome-perks">
@@ -1785,7 +1785,7 @@
         deferred.prompt();
         const r = await deferred.userChoice.catch(() => null);
         deferred = null;
-        if (r && r.outcome === "accepted") { toast("جاري التثبيت… بيطلع التطبيق باسم «Tawjihi» بقائمة التطبيقات خلال لحظات 🎉", 7000); hideBar(); }
+        if (r && r.outcome === "accepted") { toast("جاري التثبيت… بيطلع التطبيق باسم «منح فلسطين» بقائمة التطبيقات خلال لحظات 🎉", 7000); hideBar(); }
         return;
       }
       help();
@@ -1959,7 +1959,7 @@
     const group = CFG.WHATSAPP_GROUP_URL, channel = CFG.WHATSAPP_CHANNEL_URL;
     if (!group && !channel && !WA_NUM) wrap.remove();
     else {
-      if (WA_NUM) $("#waDirect").href = waLink("مرحباً 👋 عندي استفسار من موقع منحة توجيهي"); else $("#waDirect").remove();
+      if (WA_NUM) $("#waDirect").href = waLink("مرحباً 👋 عندي استفسار من موقع منح فلسطين"); else $("#waDirect").remove();
       if (group) $("#waGroup").href = group; else $("#waGroup").remove();
       if (channel) $("#waChannel").href = channel; else $("#waChannel").remove();
       const setOpen = (o) => { menu.hidden = !o; wrap.classList.toggle("open", o); btn.setAttribute("aria-expanded", o); };

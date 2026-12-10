@@ -4,7 +4,7 @@
 window.APP_CONFIG = {
   // الموقع والـ API على نفس السيرفر، لذلك نستخدم مساراً نسبياً
   API_BASE: "/api",
-  SITE_NAME: "Tawjihi Channel",
+  SITE_NAME: "منح فلسطين",
 
   // ---------- روابط مجتمعنا ----------
   TELEGRAM_URL: "https://t.me/minhatawj",

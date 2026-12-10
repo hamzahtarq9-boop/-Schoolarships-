@@ -66,7 +66,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  const title = d.title || "Tawjihi Channel — منح دراسية";
+  const title = d.title || "منح فلسطين | Palestine Scholarships";
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || "في منحة جديدة على الموقع 🎓",
     icon: "/icon-192.png",
