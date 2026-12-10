@@ -1,0 +1,141 @@
+// Giveaway (prize draw): settings, entries and the random draw.
+// Each entry is its own small file, so many people can enter at the same moment
+// without overwriting each other. The draw result lives in the document "giveaway-<id>".
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+const { load, update } = require("./store");
+
+// ---------- settings (edit here for the next giveaway) ----------
+const GIVEAWAY = {
+  id: "2026-12",
+  title: "سحب منح بلس الكبير 🎁",
+  // Gaza time (UTC+2): Thursday 10 Dec 2026 3:00 PM -> Friday 11 Dec 2026 4:00 PM
+  start: process.env.GW_START || "2026-12-10T13:00:00Z",
+  end: process.env.GW_END || "2026-12-11T14:00:00Z",
+  prizes: [
+    { place: 1, medal: "🥇", title: "الفائز الأول", items: ["سيرة ذاتية احترافية (CV)", "رسالة الدافع (Motivation Letter)", "تعهد لغة (Language Pledge)"] },
+    { place: 2, medal: "🥈", title: "الفائز الثاني", items: ["سيرة ذاتية احترافية (CV)", "رسالة الدافع (Motivation Letter)"] },
+    { place: 3, medal: "🥉", title: "الفائز الثالث", items: ["سيرة ذاتية احترافية (CV)"] },
+  ],
+};
+const status = (now = Date.now()) => (now < Date.parse(GIVEAWAY.start) ? "soon" : now < Date.parse(GIVEAWAY.end) ? "open" : "closed");
+
+// ---------- entry files ----------
+const prefix = `giveaway/${GIVEAWAY.id}/`;
+const fileOf = (userId) => `${prefix}u${userId}.json`;
+
+const blobBackend = () => {
+  const { put, get, list, head, BlobNotFoundError } = require("@vercel/blob");
+  return {
+    async create(name, data) {
+      try {
+        await put(name, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false });
+        return true;
+      } catch (e) {
+        if (/already exists|precondition/i.test(String(e && e.message))) return false;
+        throw e;
+      }
+    },
+    async exists(name) {
+      try { await head(name); return true; } catch (e) { if (e instanceof BlobNotFoundError) return false; throw e; }
+    },
+    async read(name) {
+      const r = await get(name, { access: "private", useCache: false });
+      if (!r || r.statusCode !== 200) return null;
+      return JSON.parse(await new Response(r.stream).text());
+    },
+    async names() {
+      const out = [];
+      let cursor;
+      do {
+        const r = await list({ prefix, cursor, limit: 1000 });
+        out.push(...r.blobs.map((b) => b.pathname));
+        cursor = r.hasMore ? r.cursor : undefined;
+      } while (cursor);
+      return out;
+    },
+  };
+};
+const fileBackend = (root) => {
+  const full = (n) => path.join(root, n);
+  return {
+    async create(name, data) {
+      fs.mkdirSync(path.dirname(full(name)), { recursive: true });
+      try { fs.writeFileSync(full(name), JSON.stringify(data), { flag: "wx" }); return true; }
+      catch (e) { if (e.code === "EEXIST") return false; throw e; }
+    },
+    async exists(name) { return fs.existsSync(full(name)); },
+    async read(name) { return fs.existsSync(full(name)) ? JSON.parse(fs.readFileSync(full(name), "utf8")) : null; },
+    async names() {
+      const dir = full(prefix);
+      return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => prefix + f) : [];
+    },
+  };
+};
+const backend = process.env.LOCAL_STORE_DIR ? fileBackend(process.env.LOCAL_STORE_DIR) : blobBackend();
+
+// Participant count, cached briefly (shown publicly).
+let countCache = { n: 0, at: 0 };
+async function count() {
+  if (Date.now() - countCache.at > 20000) countCache = { n: (await backend.names()).length, at: Date.now() };
+  return countCache.n;
+}
+
+async function enter(user, { phone, level }) {
+  const entry = { userId: user.id, name: user.name, email: user.email, phone, level, at: new Date().toISOString() };
+  const created = await backend.create(fileOf(user.id), entry);
+  if (created) countCache.n++;
+  return { created, entry: created ? entry : await backend.read(fileOf(user.id)) };
+}
+const hasEntered = (userId) => backend.exists(fileOf(userId));
+async function entries() {
+  const names = await backend.names();
+  const out = [];
+  for (let i = 0; i < names.length; i += 25) out.push(...(await Promise.all(names.slice(i, i + 25).map((n) => backend.read(n).catch(() => null)))));
+  return out.filter(Boolean).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+// ---------- draw ----------
+const DOC = `giveaway-${GIVEAWAY.id}`;
+const initDoc = () => ({ winners: [], disqualified: [] });
+const result = () => load(DOC, initDoc, { fresh: true });
+
+// Picks winners at random (crypto-secure) for every empty place, or re-draws one place.
+// Returns { winners, fresh: [new winners] }.
+async function draw({ place } = {}) {
+  const names = await backend.names();
+  return update(DOC, initDoc, async (d) => {
+    d.winners = d.winners || [];
+    d.disqualified = d.disqualified || [];
+    if (place != null) {
+      const old = d.winners.find((w) => w.place === place);
+      if (old) { d.disqualified.push({ ...old, removedAt: new Date().toISOString() }); d.winners = d.winners.filter((w) => w !== old); }
+    }
+    const taken = new Set([...d.winners, ...d.disqualified].map((w) => fileOf(w.userId)));
+    const pool = names.filter((n) => !taken.has(n));
+    const fresh = [];
+    for (const p of GIVEAWAY.prizes) {
+      if (d.winners.some((w) => w.place === p.place)) continue;
+      if (place != null && p.place !== place) continue;
+      if (!pool.length) break;
+      const [pick] = pool.splice(crypto.randomInt(pool.length), 1);
+      const e = await backend.read(pick);
+      if (!e) continue;
+      const w = { place: p.place, userId: e.userId, name: e.name, email: e.email, phone: e.phone, level: e.level, enteredAt: e.at, drawnAt: new Date().toISOString(), poolSize: names.length };
+      d.winners.push(w);
+      fresh.push(w);
+    }
+    d.winners.sort((a, b) => a.place - b.place);
+    d.drawnAt = d.drawnAt || new Date().toISOString();
+    return { winners: d.winners, fresh };
+  });
+}
+async function markEmailed(userId, r) {
+  await update(DOC, initDoc, (d) => { const w = (d.winners || []).find((x) => x.userId === userId); if (w) w.emailed = r; });
+}
+
+// "Mohammed Ahmad Ali" -> "Mohammed A."
+const publicName = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || "—"; };
+
+module.exports = { GIVEAWAY, status, count, enter, hasEntered, entries, draw, result, markEmailed, publicName };

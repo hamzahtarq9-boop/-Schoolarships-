@@ -9,6 +9,7 @@ const mail = require("../lib/mail");
 const push = require("../lib/push");
 const indexnow = require("../lib/indexnow");
 const i18n = require("../lib/i18n");
+const giveaway = require("../lib/giveaway");
 const crypto = require("crypto");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
@@ -522,6 +523,76 @@ async function crud(req, res, key, id, clean, sortFn) {
   return send(res, status, status === 204 ? undefined : result, NO_STORE);
 }
 
+// ---------- giveaway (prize draw) ----------
+const PHONE_RE = /^\+?[0-9][0-9 \-]{6,18}[0-9]$/;
+async function giveawayRoute(req, res, parts) {
+  const G = giveaway.GIVEAWAY, m = req.method, action = parts[1];
+  const prizeOf = (place) => G.prizes.find((p) => p.place === place);
+
+  // Public status: dates, prizes, number of participants, winners (short names only).
+  if (m === "GET" && !action) {
+    const r = await giveaway.result();
+    return send(res, 200, {
+      id: G.id, title: G.title, start: G.start, end: G.end, prizes: G.prizes, status: giveaway.status(), now: new Date().toISOString(),
+      count: await giveaway.count(),
+      winners: (r.winners || []).map((w) => ({ place: w.place, name: giveaway.publicName(w.name) })),
+    }, { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=15" });
+  }
+
+  // The logged-in user: entered or not.
+  if (m === "GET" && action === "me") {
+    const who = userIdFrom(req);
+    if (!who) throw fail(401, "Please log in");
+    return send(res, 200, { entered: await giveaway.hasEntered(who.id) }, NO_STORE);
+  }
+
+  if (m === "POST" && action === "enter") {
+    const who = userIdFrom(req);
+    if (!who) throw fail(401, "Please log in");
+    const st = giveaway.status();
+    if (st !== "open") throw fail(409, st === "soon" ? "Not started" : "Closed");
+    const b = await readBody(req);
+    const phone = (str(b.phone, 30) || "").replace(/[^\d+ \-]/g, "");
+    if (!PHONE_RE.test(phone)) throw fail(400, "Invalid phone");
+    if (b.follows !== true) throw fail(400, "Follow our pages first");
+    const level = ["Bachelor", "Master", "PhD", "Other"].includes(b.level) ? b.level : "Other";
+    const d = await load(USERS, initUsers, { fresh: true });
+    const u = d.items.find((x) => x.id === who.id);
+    if (!u || u.pwv !== who.pwv) throw fail(401, "Please log in");
+    if (u.verified === false) throw fail(403, "Email not verified", { needVerify: true, email: u.email });
+    const r = await giveaway.enter(u, { phone, level });
+    return send(res, r.created ? 201 : 200, { entered: true, already: !r.created }, NO_STORE);
+  }
+
+  // ----- admin -----
+  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  if (m === "GET" && action === "admin") {
+    const [list, r] = await Promise.all([giveaway.entries(), giveaway.result()]);
+    return send(res, 200, { entries: list, winners: r.winners || [], disqualified: r.disqualified || [], status: giveaway.status() }, NO_STORE);
+  }
+  if (m === "POST" && action === "draw") {
+    const b = await readBody(req);
+    if (giveaway.status() !== "closed" && b.force !== true) throw fail(409, "Giveaway still running");
+    const place = b.place == null ? null : Number(b.place);
+    if (place != null && !prizeOf(place)) throw fail(400, "Invalid place");
+    const out = await giveaway.draw({ place });
+    // Congratulate each new winner by email.
+    for (const w of out.fresh) {
+      let r = { sent: false };
+      if (mail.enabled() && EMAIL_RE.test(w.email || "")) {
+        try { await mail.sendOne(w.email, mail.giveawayWinEmail({ name: w.name, prize: prizeOf(w.place), giveawayTitle: G.title.replace(/\s*🎁/, "") })); r = { sent: true }; }
+        catch (e) { r = { sent: false, error: e.message }; console.error("giveaway email failed", w.userId, e); }
+      }
+      w.emailed = r;
+      await giveaway.markEmailed(w.userId, r).catch(() => {});
+    }
+    await invalidateByTag(CONTENT_TAG).catch(() => {});
+    const r = await giveaway.result();
+    return send(res, 200, { winners: r.winners, fresh: out.fresh, disqualified: r.disqualified }, NO_STORE);
+  }
+  throw fail(404, "Not found");
+}
+
 const newest = (a, b) => b.id - a.id;
 const initMessages = () => ({ nextId: 1, items: [] });
 
@@ -571,6 +642,9 @@ module.exports = async (req, res) => {
           ? { "Cache-Control": "public, max-age=3600", "Vercel-CDN-Cache-Control": "public, max-age=31536000" }
           : SHORT_CACHE);
       }
+
+      case "giveaway":
+        return await giveawayRoute(req, res, parts);
 
       case "health":
         return send(res, 200, { status: "UP", email: mail.enabled() }, NO_STORE);

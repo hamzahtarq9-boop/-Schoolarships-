@@ -20,7 +20,7 @@ let uiStrings = null;
 function extract() {
   if (uiStrings) return uiStrings;
   const out = new Set();
-  for (const f of ["app.js", "checklist.js", "index.html"]) {
+  for (const f of ["app.js", "checklist.js", "giveaway.js", "index.html"]) {
     let src;
     try { src = fs.readFileSync(path.join(PUB, f), "utf8"); } catch { continue; }
     src = src.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");

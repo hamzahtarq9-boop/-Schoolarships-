@@ -501,6 +501,7 @@
         </div>
         <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none"><path d="M0,35 C360,80 1080,-10 1440,35 L1440,70 L0,70 Z"/></svg>
       </section>
+      ${gwVisible() ? `<div class="container gw-banner-wrap">${gwBanner()}</div>` : ""}
 
       <section class="block h-sec"><div class="container">
         <div class="section-head reveal"><h2>🎓 المنح</h2><a class="h-more" href="/scholarships">عرض الكل ←</a></div>
@@ -986,6 +987,32 @@
     window.CHECKLIST.render(app, { esc, toast, waNumber: WA_NUM });
   }
 
+  // ---------- Giveaway (/giveaway) — React page, loaded only when opened ----------
+  const GW = { start: Date.parse("2026-12-10T13:00:00Z"), end: Date.parse("2026-12-11T14:00:00Z") };
+  const gwVisible = () => Date.now() < GW.end + 3 * 86400000;
+  let gwLoading = null;
+  const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  async function Giveaway() {
+    document.title = "سحب منح بلس الكبير 🎁 | منح بلس";
+    const css = document.getElementById("gwCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "gwCss"; l.rel = "stylesheet"; l.href = "/giveaway.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    if (!window.GIVEAWAY) {
+      gwLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/giveaway.js?v=1")).catch((e) => { gwLoading = null; throw e; });
+      await gwLoading;
+    }
+    await css;
+    window.GIVEAWAY.mount(app, {
+      api, toast, socials: SOCIALS, icons: ICONS, locale: LOCALE,
+      user: () => user, isAdmin: () => !!adminToken(),
+      login: (to) => { sessionStorage.setItem("afterLogin", "/giveaway"); go(to); },
+    });
+  }
+  const gwBanner = () => {
+    if (!gwVisible()) return "";
+    const now = Date.now(), st = now < GW.start ? "soon" : now < GW.end ? "open" : "closed";
+    const t = { soon: ["🎁 سحب على جوائز قيّمة بيبدأ اليوم!", "CV احترافي + رسالة دافع + تعهد لغة — جهّز حسابك من هلأ"], open: ["🎁 السحب الكبير شغّال هلأ!", "ادخل السحب على CV احترافي + رسالة دافع + تعهد لغة — مجاناً"], closed: ["🏆 نتائج سحب منح بلس", "شوف مين فاز بالجوائز 🎉"] }[st];
+    return `<a class="gw-banner reveal" href="/giveaway"><span class="gw-b-ico">🎁</span><span class="gw-b-txt"><b>${t[0]}</b><small>${t[1]}</small></span><span class="gw-b-go">${st === "closed" ? "النتائج" : "ادخل السحب"} ←</span></a>`;
+  };
+
   const WA_NUM = String(CFG.SERVICES_WHATSAPP_NUMBER || "").replace(/\D/g, "");
   const waLink = (text) => `https://wa.me/${WA_NUM}${text ? "?text=" + encodeURIComponent(text) : ""}`;
   // Opens WhatsApp in a new tab; must run inside the click handler or the browser blocks it.
@@ -1401,8 +1428,9 @@
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["push", "🔔 إشعارات الجوال"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
     let body = "";
+    if (tab === "giveaway") { go("/giveaway"); return; }
     if (tab === "scholarships") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة منحة جديدة</button>
       <div class="table-wrap"><table>
@@ -1682,7 +1710,8 @@
     $$(".modal-bg").forEach((m) => m.remove());
     document.body.style.overflow = "";
     const parts = path.split("/").filter(Boolean);
-    app.innerHTML = ["login", "register", "about", "contact", "checklist"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
+    if (window.GIVEAWAY) window.GIVEAWAY.unmount();
+    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
     try {
       if (!parts.length) await Home();
@@ -1696,6 +1725,7 @@
       else if (parts[0] === "contact") Contact();
       else if (parts[0] === "services") Services(params);
       else if (parts[0] === "checklist") await Checklist();
+      else if (parts[0] === "giveaway") await Giveaway();
       else if (parts[0] === "login") Login();
       else if (parts[0] === "register") Register();
       else if (parts[0] === "account") await Account(params);
@@ -2058,6 +2088,7 @@
     e.preventDefault();
     if (href !== here()) go(href); else window.scrollTo({ top: 0, behavior: "smooth" });
   });
+  if (gwVisible()) { const nl = $("#navLinks"), g = document.createElement("a"); g.href = "/giveaway"; g.className = "nav-gw"; g.textContent = "🎁 السحب"; nl.insertBefore(g, nl.children[1]); }
   window.addEventListener("popstate", route);
   Promise.race([I18N.ready, new Promise((ok) => setTimeout(ok, 6000))]).then(route).finally(() => window.hideSplash && window.hideSplash());
   welcomeGate();

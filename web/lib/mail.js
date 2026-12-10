@@ -133,6 +133,25 @@ ${details ? `<p style="margin:16px 0 4px;color:#6b7789;font-size:13px">تفاص�
   };
 }
 
+// Sent to each giveaway winner right after the draw.
+function giveawayWinEmail({ name, prize, giveawayTitle }) {
+  const items = prize.items.map((t) => `<tr><td style="padding:9px 14px;font-weight:bold;color:#0A1F44">✅ ${esc(t)}</td></tr>`).join("");
+  const wa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`مرحباً، أنا ${name} — ${prize.title} في ${giveawayTitle} 🎉 بدي أستلم جائزتي`)}`;
+  return {
+    subject: `🎉 مبروك الفوز! أنت ${prize.title} في ${giveawayTitle}`,
+    html: layout(`<p style="text-align:center;font-size:54px;margin:0 0 4px">${prize.medal}</p>
+<h2 style="font-size:24px;color:#0A1F44;margin:0 0 8px;text-align:center">مبروك الفوز يا ${esc(name)}! 🎉</h2>
+<p style="margin:0 0 16px;text-align:center">تم اختيارك عشوائياً <b>${esc(prize.title)}</b> في <b>${esc(giveawayTitle)}</b> على موقع منح بلس.</p>
+<p style="margin:0 0 8px;color:#6b7789;font-size:13px">🎁 جائزتك:</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f1de;border:1px solid #ecdcae;border-radius:12px;font-size:14px">${items}</table>
+<p style="margin:18px 0 0">لاستلام جائزتك، تواصل معنا على الواتساب من نفس الرقم اللي سجّلت فيه بالسحب، وابعتلنا اسمك وهاد الإيميل.</p>
+<p style="text-align:center;margin:22px 0 4px"><a href="${wa}" style="display:inline-block;background:#1fb855;color:#fff;text-decoration:none;font-weight:bold;padding:13px 28px;border-radius:10px">💬 استلم جائزتك على الواتساب</a></p>
+<p style="margin:22px 0 0">ألف مبروك، وبالتوفيق بمشوارك الدراسي 🤍<br><b style="color:#0A1F44">فريق منح بلس</b></p>`,
+      "وصلتك هذه الرسالة لأنك شاركت في السحب على موقع منح بلس.<br>"),
+    text: `مبروك الفوز يا ${name}! أنت ${prize.title} في ${giveawayTitle}.\nجائزتك: ${prize.items.join("، ")}\nلاستلامها تواصل معنا على الواتساب: https://wa.me/${WHATSAPP}`,
+  };
+}
+
 async function sendOne(to, msg) {
   return call("/emails", { from: FROM, to: [to], reply_to: REPLY_TO, ...msg });
 }
@@ -154,4 +173,4 @@ async function sendMany(messages) {
 const unsubSig = (id, secret) => crypto.createHmac("sha256", secret).update("unsub:" + id).digest("hex").slice(0, 32);
 const unsubUrl = (id, secret) => `${SITE_URL}/api/users/unsubscribe?u=${id}&t=${unsubSig(id, secret)}`;
 
-module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, receiptEmail, unsubSig, unsubUrl, layout };
+module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, receiptEmail, giveawayWinEmail, unsubSig, unsubUrl, layout };
