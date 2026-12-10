@@ -544,10 +544,6 @@
           </a>`).join("")}</div>
       </div></section>` : ""}
 
-      <section class="block"><div class="container"><a class="ck-promo reveal" href="/checklist">
-        <span class="ck-promo-ic">🗂️</span>
-        <span class="ck-promo-tx"><b>جهّز ملفك: قائمة التحقق لأوراق المنح</b><small>علّم الأوراق اللي جهزتها وشوف نسبة جاهزية ملفك — بكالوريوس أو ماجستير</small></span>
-        <span class="ck-promo-go">ابدأ الآن ←</span></a></div></section>
       ${appSection()}
 
       ${SOCIALS.length ? `<section class="block h-sec h-last"><div class="container">
@@ -974,6 +970,7 @@
   let ckLoading;
   async function Checklist() {
     document.title = "جهّز ملفك: قائمة التحقق لأوراق المنح | منح فلسطين";
+    if (!document.getElementById("ckCss")) await new Promise((ok) => { const l = document.createElement("link"); l.id = "ckCss"; l.rel = "stylesheet"; l.href = "/checklist.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
     if (!window.CHECKLIST) {
       ckLoading ||= new Promise((ok, fail) => { const s = document.createElement("script"); s.src = "/checklist.js?v=1"; s.onload = ok; s.onerror = () => { ckLoading = null; fail(new Error("load")); }; document.head.appendChild(s); });
       await ckLoading;
