@@ -22,7 +22,7 @@
   const daysLeft = (d) => (d ? Math.ceil((endOf(d) - new Date()) / 86400000) : null);
   const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" }) : "—");
   const flagOf = (c) => FLAGS[c] || "🎓";
-  const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2800); };
+  const toast = (msg, ms = 2800) => { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms); };
   const adminToken = () => localStorage.getItem("adminToken");
   const userToken = () => localStorage.getItem("userToken");
   const skeleton = (n = 6) => `<div class="container" style="padding:40px 0"><div class="grid">${Array.from({ length: n }, () => `<div class="skel"><div class="s" style="height:140px;border-radius:0"></div><div style="padding:18px;display:grid;gap:10px"><div class="s" style="height:14px;width:60%"></div><div class="s" style="height:20px"></div><div class="s" style="height:14px;width:40%"></div><div class="s" style="height:46px"></div></div></div>`).join("")}</div></div>`;
@@ -1755,7 +1755,7 @@
         deferred.prompt();
         const r = await deferred.userChoice.catch(() => null);
         deferred = null;
-        if (r && r.outcome === "accepted") { toast("تم تثبيت التطبيق 🎉"); hideBar(); }
+        if (r && r.outcome === "accepted") { toast("جاري التثبيت… بيطلع التطبيق باسم «Tawjihi» بقائمة التطبيقات خلال لحظات 🎉", 7000); hideBar(); }
         return;
       }
       help();
