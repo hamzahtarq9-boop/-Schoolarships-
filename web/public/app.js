@@ -1009,8 +1009,8 @@
   let authCfg;
   const loadAuthCfg = () => (authCfg ||= api("/users/config").catch(() => ({})));
   const googleSlot = () => `<div class="g-slot" hidden><div class="g-btn"></div><div class="or-line"><span>أو</span></div></div>`;
-  async function mountGoogle(text) {
-    const slot = $(".g-slot"); if (!slot) return;
+  async function mountGoogle(text, root) {
+    const slot = (root || document).querySelector(".g-slot"); if (!slot) return;
     const cfg = await loadAuthCfg();
     if (!cfg.googleClientId) return;
     if (!window.google || !google.accounts) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }).catch(() => null);
@@ -1018,6 +1018,8 @@
     google.accounts.id.initialize({
       client_id: cfg.googleClientId, ux_mode: "popup",
       callback: async ({ credential }) => {
+        const wg = document.querySelector(".welcome-bg");
+        if (wg) { localStorage.setItem("welcomeSeen", String(Date.now())); wg.remove(); document.body.style.overflow = ""; }
         try {
           const r = await api("/users/google", { method: "POST", body: JSON.stringify({ credential }) });
           if (r && r.needVerify) return Verify(r.email);
@@ -1554,6 +1556,7 @@
           <li><span>❤️</span>احفظ المنح وتابع عدّاد آخر موعد لكل وحدة</li>
           <li><span>⚡</span>اطلب خدماتنا بسرعة بدون ما تعيد كتابة بياناتك</li>
         </ul>
+        ${googleSlot()}
         <div class="welcome-btns">
           <a class="btn btn-gold" href="/register" data-w="register">✨ إنشاء حساب مجاني</a>
           <a class="btn btn-primary" href="/login" data-w="login">تسجيل الدخول</a>
@@ -1572,6 +1575,8 @@
       document.body.appendChild(bg); document.body.style.overflow = "hidden";
       document.addEventListener("keydown", onKey);
       bg.querySelector(".btn-gold").focus({ preventScroll: true });
+      sessionStorage.setItem("afterLogin", here());
+      mountGoogle("continue_with", bg);
     }, 900);
   }
   renderAccountSlot();
