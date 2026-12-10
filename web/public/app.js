@@ -1683,6 +1683,66 @@
       mountGoogle("continue_with", bg);
     }, sessionStorage.getItem("splashSeen") ? 900 : 2100);
   }
+  // ---------- Install as an app (PWA) ----------
+  {
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    let deferred = null;
+    if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    if (standalone) document.documentElement.classList.add("is-app");
+    $$("[data-install]").forEach((a) => (a.hidden = standalone));
+
+    const iosHelp = () => {
+      const bg = document.createElement("div");
+      bg.className = "slw-bg ins-bg";
+      bg.innerHTML = `
+        <div class="ins" role="dialog" aria-modal="true">
+          <button class="slw-x" aria-label="إغلاق">✕</button>
+          <img src="/icon-192.png" alt="" width="72" height="72">
+          <h2>ثبّت التطبيق على الآيفون 📲</h2>
+          <ol>
+            <li><span>1</span><div>اضغط زر المشاركة <b class="ins-ico"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></b> تحت بالمتصفح Safari</div></li>
+            <li><span>2</span><div>انزل واختار <b>«إضافة إلى الشاشة الرئيسية»</b></div></li>
+            <li><span>3</span><div>اضغط <b>«إضافة»</b>، وبيطلع التطبيق على شاشتك ✨</div></li>
+          </ol>
+          <button class="slw-close gold">تمام، فهمت</button>
+        </div>`;
+      const close = () => { bg.classList.add("out"); document.body.style.overflow = ""; setTimeout(() => bg.remove(), 350); };
+      bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest(".slw-x, .slw-close")) close(); });
+      document.body.appendChild(bg); document.body.style.overflow = "hidden";
+    };
+    const install = async () => {
+      if (standalone) return toast("التطبيق مثبّت عندك ✓");
+      if (deferred) {
+        deferred.prompt();
+        const r = await deferred.userChoice.catch(() => null);
+        deferred = null;
+        if (r && r.outcome === "accepted") { toast("تم تثبيت التطبيق 🎉"); hideBar(); }
+        return;
+      }
+      if (ios) return iosHelp();
+      toast("افتح قائمة المتصفح ⋮ واختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»");
+    };
+    document.addEventListener("click", (e) => { const a = e.target.closest("[data-install]"); if (!a) return; e.preventDefault(); install(); });
+
+    // Small bar at the bottom, shown once a week to visitors who can install
+    let bar = null;
+    const hideBar = () => { if (!bar) return; bar.classList.add("out"); setTimeout(() => bar && bar.remove(), 300); bar = null; };
+    const showBar = () => {
+      if (standalone || bar || Date.now() - Number(localStorage.getItem("installAsked") || 0) < 7 * 86400000) return;
+      if (/^\/(admin|login|register)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg")) return setTimeout(showBar, 8000);
+      bar = document.createElement("div");
+      bar.className = "ins-bar";
+      bar.innerHTML = `<img src="/icon-192.png" alt="" width="44" height="44"><div><b>حمّل تطبيق الموقع 📲</b><small>مجاني وخفيف، بيفتح من شاشتك</small></div><button class="ins-go" data-install>تثبيت</button><button class="ins-no" aria-label="لاحقاً">✕</button>`;
+      bar.querySelector(".ins-no").onclick = () => { localStorage.setItem("installAsked", String(Date.now())); hideBar(); };
+      bar.querySelector(".ins-go").addEventListener("click", () => localStorage.setItem("installAsked", String(Date.now())));
+      document.body.appendChild(bar);
+    };
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; setTimeout(showBar, 12000); });
+    window.addEventListener("appinstalled", () => { hideBar(); $$("[data-install]").forEach((a) => (a.hidden = true)); });
+    if (ios && !standalone && matchMedia("(max-width: 900px)").matches) setTimeout(showBar, 12000);
+  }
+
   renderAccountSlot();
   // Floating WhatsApp button
   {
