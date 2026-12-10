@@ -168,6 +168,43 @@ function newsEmail(a, name, unsubUrl) {
   };
 }
 
+// Request to the Ministry of Education for a certified copy of the Tawjihi
+// transcript and certificate. Sent on the student's behalf (they are in CC and
+// Reply-To), so it is a plain formal letter, without our newsletter layout.
+function moeRequestEmail(f) {
+  const rows = [
+    ["الاسم بالعربية", f.nameAr],
+    ["الاسم بالإنجليزية (حسب جواز السفر)", f.nameEn],
+    ["رقم جواز السفر", f.passportNo],
+    ["رقم الهوية", f.idNo],
+    ["رقم الجلوس", f.seatNo],
+    ["سنة التخرج", f.gradYear],
+    ["الفرع", f.branch],
+    ["المدرسة", `${f.school} (المديرية: ${f.directorate})`],
+  ];
+  const intro = "أرجو من حضرتكم التكرم باستخراج وإرسال نسخة إلكترونية مصدقة من كشف درجات الثانوية العامة (التوجيهي) وشهادة الكرتون الخاصة بي، على أن تكون البيانات والاسم باللغة الإنجليزية مطابقة تماماً لجواز السفر الخاص بي.";
+  const text = [
+    "السلام عليكم ورحمة الله وبركاته،", "", "تحية طيبة وبعد،", "", intro, "", "بياناتي الشخصية:",
+    ...rows.map(([k, v]) => `${k}: ${v}`), "",
+    "مرفق لحضراتكم صورة جواز السفر للاعتماد ومطابقة البيانات.", "",
+    "شاكرين ومقدرين جهودكم وتعاونكم الدائم.", "", "مع خالص الاحترام والتقدير،", f.nameAr, `رقم التواصل: ${f.phone}`,
+  ].join("\n");
+  const td = "padding:8px 12px;border:1px solid #dfe5ee";
+  const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.9;color:#1b2536;max-width:640px">
+<p>السلام عليكم ورحمة الله وبركاته،</p>
+<p>تحية طيبة وبعد،</p>
+<p>${esc(intro)}</p>
+<p style="margin-bottom:6px"><b>بياناتي الشخصية:</b></p>
+<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:14px">${rows.map(([k, v]) => `<tr><td style="${td};background:#f4f6fa;color:#55627a;width:42%">${esc(k)}</td><td style="${td};font-weight:bold"${/[A-Za-z0-9]/.test(v) && !/[؀-ۿ]/.test(v) ? ' dir="ltr" align="right"' : ""}>${esc(v)}</td></tr>`).join("")}</table>
+<p>مرفق لحضراتكم صورة جواز السفر للاعتماد ومطابقة البيانات.</p>
+<p>شاكرين ومقدرين جهودكم وتعاونكم الدائم.</p>
+<p>مع خالص الاحترام والتقدير،<br><b>${esc(f.nameAr)}</b><br>رقم التواصل: <span dir="ltr">${esc(f.phone)}</span></p>
+<hr style="border:0;border-top:1px solid #e3e8f0;margin:22px 0 10px">
+<p style="font-size:12px;color:#8a95a8;margin:0">أُرسل هذا الطلب من الطالب عبر منصة منح بلس (minahgaza.org). الرد على هذه الرسالة يصل إلى بريد الطالب مباشرة.</p>
+</div>`;
+  return { subject: `طلب نسخة إلكترونية مصدقة من كشف درجات وشهادة الثانوية العامة — ${f.nameAr} — رقم الجلوس ${f.seatNo}`, html, text };
+}
+
 async function sendOne(to, msg) {
   return call("/emails", { from: FROM, to: [to], reply_to: REPLY_TO, ...msg });
 }
@@ -189,4 +226,4 @@ async function sendMany(messages) {
 const unsubSig = (id, secret) => crypto.createHmac("sha256", secret).update("unsub:" + id).digest("hex").slice(0, 32);
 const unsubUrl = (id, secret) => `${SITE_URL}/api/users/unsubscribe?u=${id}&t=${unsubSig(id, secret)}`;
 
-module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, newsEmail, receiptEmail, giveawayWinEmail, unsubSig, unsubUrl, layout };
+module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, newsEmail, receiptEmail, giveawayWinEmail, moeRequestEmail, unsubSig, unsubUrl, layout };

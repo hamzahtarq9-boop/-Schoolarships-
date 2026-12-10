@@ -339,6 +339,7 @@
 
       <section class="block" id="services-list"><div class="container">
         <div class="section-head reveal"><h2>خدماتنا</h2><p class="muted">اختر الخدمة اللي بتحتاجها — وكل خدمة بتنعمل لك من الصفر</p></div>
+        ${certCard()}
         <div class="svc-grid">${activeServices().map(serviceCard).join("")}</div>
         ${SERVICES.filter((x) => !x.available).map(pausedCard).join("")}
       </div></section>
@@ -1006,6 +1007,28 @@
       login: (to) => { sessionStorage.setItem("afterLogin", "/giveaway"); go(to); },
     });
   }
+  // ---------- Tawjihi certificate request (/certificate) — React page, members only ----------
+  let ceLoading = null;
+  async function Certificate() {
+    document.title = "شهادة التوجيهي وكشف الدرجات من الوزارة مجاناً | منح بلس";
+    const css = document.getElementById("ceCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "ceCss"; l.rel = "stylesheet"; l.href = "/certificate.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    if (!window.CERT) {
+      ceLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/certificate.js?v=1")).catch((e) => { ceLoading = null; throw e; });
+      await ceLoading;
+    }
+    await css;
+    window.CERT.mount(app, { api, toast, go, user: () => user });
+  }
+  const certCard = () => `
+    <a class="ce-svc reveal" href="/certificate">
+      <span class="ce-svc-ic">📜</span>
+      <div>
+        <div class="ce-svc-tags"><span>🎁 مجانية</span><span>👑 حصرية للأعضاء</span></div>
+        <h3>شهادة التوجيهي وكشف الدرجات من الوزارة</h3>
+        <p>نسخة إلكترونية مصدقة من كشف الدرجات وشهادة الكرتون بالاسم الإنجليزي مطابق لجوازك. عبّي بياناتك وارفع الجواز، ونبعت الطلب لوزارة التربية والتعليم باسمك.</p>
+      </div>
+      <span class="ce-svc-go">اطلبها مجاناً ←</span>
+    </a>`;
   const gwBanner = () => {
     if (!gwVisible()) return "";
     const now = Date.now(), st = now < GW.start ? "soon" : now < GW.end ? "open" : "closed";
@@ -1455,7 +1478,7 @@
     if (tab === "messages") body = `
       <div class="table-wrap"><table>
         <tr><th>النوع</th><th>الاسم</th><th>التواصل</th><th>الرسالة</th><th>التاريخ</th><th></th></tr>
-        ${msgs.map((m) => `<tr><td>${m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
+        ${msgs.map((m) => `<tr><td>${m.kind === "moe" ? `<span class="tag green">📜 شهادة الوزارة</span>` : m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
           <td><button class="btn btn-danger btn-sm" data-del="${m.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد رسائل</td></tr>`}
       </table></div>`;
     if (tab === "push") body = `
@@ -1711,7 +1734,8 @@
     document.body.style.overflow = "";
     const parts = path.split("/").filter(Boolean);
     if (window.GIVEAWAY) window.GIVEAWAY.unmount();
-    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
+    if (window.CERT) window.CERT.unmount();
+    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
     try {
       if (!parts.length) await Home();
@@ -1726,6 +1750,7 @@
       else if (parts[0] === "services") Services(params);
       else if (parts[0] === "checklist") await Checklist();
       else if (parts[0] === "giveaway") await Giveaway();
+      else if (parts[0] === "certificate") await Certificate();
       else if (parts[0] === "login") Login();
       else if (parts[0] === "register") Register();
       else if (parts[0] === "account") await Account(params);

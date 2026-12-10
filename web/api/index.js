@@ -42,13 +42,13 @@ const sendText = (res, status, text, type) => {
 };
 const purgeContent = () => invalidateByTag(CONTENT_TAG).catch((e) => console.error("purge failed", e));
 
-async function readBody(req) {
+async function readBody(req, max = 200_000) {
   if (req.body !== undefined && req.body !== null && req.body !== "") {
     return typeof req.body === "string" ? JSON.parse(req.body) : req.body;
   }
   const chunks = [];
   let size = 0;
-  for await (const c of req) { size += c.length; if (size > 200_000) throw fail(413, "Too large"); chunks.push(c); }
+  for await (const c of req) { size += c.length; if (size > max) throw fail(413, "Too large"); chunks.push(c); }
   const s = Buffer.concat(chunks).toString("utf8");
   return s ? JSON.parse(s) : {};
 }
@@ -648,6 +648,81 @@ async function giveawayRoute(req, res, parts) {
   throw fail(404, "Not found");
 }
 
+// ---------- Ministry of Education certificate request (/certificate) ----------
+// A signed-in student fills the official template and uploads their passport;
+// we email it to the ministry with the student in CC and as Reply-To.
+const MOE_EMAIL = process.env.MOE_EMAIL || "complaints@moe.edu.ps";
+const MOE_BRANCHES = ["العلمي", "الأدبي", "الشرعي", "التجاري / الريادة والأعمال", "الصناعي", "الزراعي", "التكنولوجي", "الفندقي", "الاقتصاد المنزلي"];
+const PASSPORT_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+async function moeRoute(req, res, parts) {
+  if (parts[1] === "info" && req.method === "GET") {
+    const who = userIdFrom(req);
+    let last = null;
+    if (who) { const d = await load("moe", () => ({ items: [] }), { fresh: true }); last = (d.items.filter((x) => x.userId === who.id).pop() || {}).at || null; }
+    return send(res, 200, { email: MOE_EMAIL, branches: MOE_BRANCHES, last }, NO_STORE);
+  }
+  if (parts[1] !== "request" || req.method !== "POST") throw fail(404, "Not found");
+  const who = userIdFrom(req);
+  if (!who) throw fail(401, "Please log in");
+  const users = await load(USERS, initUsers, { fresh: true });
+  const u = users.items.find((x) => x.id === who.id);
+  if (!u || u.pwv !== who.pwv) throw fail(401, "Please log in");
+  if (u.verified === false) throw fail(403, "Verify your email first");
+  if (!mail.enabled()) throw fail(503, "Email is not configured");
+
+  const b = await readBody(req, 4_300_000);
+  const t = (k, max, re) => { const v = str(b[k], max); if (!v || (re && !re.test(v))) throw fail(400, "Invalid field: " + k, { field: k }); return v.replace(/[\r\n<>]+/g, " "); };
+  const f = {
+    nameAr: t("nameAr", 120, /^[\u0600-\u06FF\s]{6,}$/),
+    nameEn: t("nameEn", 120, /^[A-Za-z][A-Za-z\s.'-]{5,}$/),
+    passportNo: t("passportNo", 20, /^[A-Za-z0-9]{5,20}$/),
+    idNo: t("idNo", 12, /^\d{9}$/),
+    seatNo: t("seatNo", 15, /^\d{3,15}$/),
+    gradYear: t("gradYear", 4, /^(19[89]\d|20\d\d)$/),
+    branch: t("branch", 60),
+    school: t("school", 150),
+    directorate: t("directorate", 100),
+    phone: t("phone", 25, /^\+?[\d\s-]{7,20}$/),
+  };
+  if (!MOE_BRANCHES.includes(f.branch)) throw fail(400, "Invalid field: branch", { field: "branch" });
+  const pp = b.passport || {};
+  const ext = PASSPORT_TYPES[pp.type];
+  const data = typeof pp.data === "string" ? pp.data.replace(/^data:[^,]+,/, "") : "";
+  const bytes = Math.floor(data.length * 3 / 4);
+  if (!ext || !/^[A-Za-z0-9+/=]+$/.test(data) || bytes < 5_000 || bytes > 3_000_000) throw fail(400, "Invalid passport file", { field: "passport" });
+
+  // One request per student every 24 hours, and at most 150 a day in total.
+  const day = 86400000, now = Date.now();
+  await update("moe", () => ({ items: [] }), (d) => {
+    d.items = d.items.filter((x) => now - Date.parse(x.at) < 30 * day);
+    const mine = d.items.filter((x) => x.userId === u.id).pop();
+    if (mine && now - Date.parse(mine.at) < day) throw fail(429, "Already sent today", { next: new Date(Date.parse(mine.at) + day).toISOString() });
+    if (d.items.filter((x) => now - Date.parse(x.at) < day).length >= 150) throw fail(429, "Daily limit reached");
+    d.items.push({ userId: u.id, at: new Date(now).toISOString(), seatNo: f.seatNo });
+  });
+
+  const m = mail.moeRequestEmail(f);
+  const fromName = f.nameAr.replace(/["\\]/g, "");
+  try {
+    await mail.sendOne(MOE_EMAIL, {
+      ...m,
+      from: `${fromName} عبر منح بلس <noreply@minahgaza.org>`,
+      cc: [u.email], reply_to: [u.email],
+      attachments: [{ filename: `passport-${f.nameEn.replace(/[^A-Za-z]+/g, "-").toLowerCase()}.${ext}`, content: data }],
+    });
+  } catch (e) {
+    console.error("moe email failed", e);
+    await update("moe", () => ({ items: [] }), (d) => { d.items = d.items.filter((x) => !(x.userId === u.id && x.at === new Date(now).toISOString())); }).catch(() => {});
+    throw fail(502, "Email failed");
+  }
+  await update("messages", initMessages, (d) => {
+    d.items.push({ id: d.nextId++, kind: "moe", name: f.nameAr, email: u.email, phone: f.phone, message: `📜 طلب شهادة الثانوية من الوزارة (أُرسل إلى ${MOE_EMAIL})\nرقم الجلوس: ${f.seatNo} · سنة التخرج: ${f.gradYear} · الفرع: ${f.branch}\nالمدرسة: ${f.school} (${f.directorate})`, submittedAt: new Date().toISOString() });
+    if (d.items.length > 1000) d.items = d.items.slice(-1000);
+  }).catch((e) => console.error("moe log failed", e));
+  console.log("moe request sent", u.id);
+  return send(res, 201, { ok: true, to: MOE_EMAIL, cc: u.email }, NO_STORE);
+}
+
 const newest = (a, b) => b.id - a.id;
 const initMessages = () => ({ nextId: 1, items: [] });
 
@@ -697,6 +772,9 @@ module.exports = async (req, res) => {
           ? { "Cache-Control": "public, max-age=3600", "Vercel-CDN-Cache-Control": "public, max-age=31536000" }
           : SHORT_CACHE);
       }
+
+      case "moe":
+        return await moeRoute(req, res, parts);
 
       case "giveaway":
         return await giveawayRoute(req, res, parts);

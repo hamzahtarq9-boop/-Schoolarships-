@@ -6,7 +6,7 @@ process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin12345";
 const http = require("http"), fs = require("fs"), path = require("path");
 const api = require("./api/index.js");
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".txt": "text/plain", ".xml": "application/xml" };
-const PAGES = /^\/(scholarships|services|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)$/;
+const PAGES = /^\/(scholarships|services|certificate|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)$/;
 http.createServer((req, res) => {
   const [p, qs] = req.url.split("?");
   const toApi = (q) => { req.url = "/api/index?" + q + (qs ? "&" + qs : ""); return api(req, res); };
