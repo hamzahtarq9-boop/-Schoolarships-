@@ -2,7 +2,7 @@
 // The site is written in Arabic; for English and Russian this file swaps every Arabic text
 // on the page for its translation (dictionary from /api/i18n, cached in the browser).
 (function () {
-  const V = "1"; // bump to refresh visitors' cached dictionaries
+  const V = "2"; // bump to refresh visitors' cached dictionaries
   const LANGS = [
     { code: "ar", name: "العربية", short: "ع", dir: "rtl", locale: "ar-EG" },
     { code: "en", name: "English", short: "EN", dir: "ltr", locale: "en-GB" },
