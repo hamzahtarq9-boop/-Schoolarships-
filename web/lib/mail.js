@@ -152,6 +152,22 @@ function giveawayWinEmail({ name, prize, giveawayTitle }) {
   };
 }
 
+// A news post (e.g. "new scholarships are up") sent to all subscribers.
+function newsEmail(a, name, unsubUrl) {
+  const url = `${SITE_URL}/news/${a.id}`;
+  const body = esc(a.body || "").replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#0b3f8a">${u}</a>`).replace(/\n/g, "<br>");
+  return {
+    subject: a.title,
+    html: layout(`<p>أهلاً ${esc(name)} 👋</p>
+<h2 style="font-size:20px;color:#0A1F44;margin:14px 0 10px">${esc(a.title)}</h2>
+<p style="background:#f6f8fc;border-radius:12px;padding:14px 16px">${body}</p>
+<p style="text-align:center;margin:22px 0 6px">${btn(`${SITE_URL}/scholarships`, "تصفّح المنح الجديدة ←")}</p>`,
+      `وصلتك هذه الرسالة لأنك مشترك في تنبيهات المنح. <a href="${unsubUrl}" style="color:#7a8698">إلغاء الاشتراك</a><br>`),
+    text: `${a.title}\n\n${a.body || ""}\n\n${url}\n\nلإلغاء الاشتراك: ${unsubUrl}`,
+    headers: { "List-Unsubscribe": `<${unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
+}
+
 async function sendOne(to, msg) {
   return call("/emails", { from: FROM, to: [to], reply_to: REPLY_TO, ...msg });
 }
@@ -173,4 +189,4 @@ async function sendMany(messages) {
 const unsubSig = (id, secret) => crypto.createHmac("sha256", secret).update("unsub:" + id).digest("hex").slice(0, 32);
 const unsubUrl = (id, secret) => `${SITE_URL}/api/users/unsubscribe?u=${id}&t=${unsubSig(id, secret)}`;
 
-module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, receiptEmail, giveawayWinEmail, unsubSig, unsubUrl, layout };
+module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, newsEmail, receiptEmail, giveawayWinEmail, unsubSig, unsubUrl, layout };

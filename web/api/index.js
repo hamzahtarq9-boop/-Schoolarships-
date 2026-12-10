@@ -422,6 +422,7 @@ async function usersRoute(req, res, parts) {
 const CONTENT = "content";
 const IMPORTS = require("../lib/imports");
 const NEWS_IMPORTS = IMPORTS.NEWS || [];
+const NOTIFY_NEWS = NEWS_IMPORTS.filter((x) => x.notify);
 
 // Reads content and adds any scholarship from lib/imports.js that was never added before.
 // Imports carrying `notify` ("all" or a degree level) are announced to subscribers once:
@@ -443,10 +444,13 @@ async function loadContent() {
         d.importIds[key] = id;
       }
       d.importedNews = d.importedNews || [];
-      for (const { key, ...raw } of NEWS_IMPORTS) {
+      d.newsIds = d.newsIds || {};
+      for (const { key, notify, ...raw } of NEWS_IMPORTS) {
         if (d.importedNews.includes(key)) continue;
-        d.announcements.push({ id: d.nextId++, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() });
+        const id = d.nextId++;
+        d.announcements.push({ id, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() });
         d.importedNews.push(key);
+        d.newsIds[key] = id;
       }
       return d;
     });
@@ -472,7 +476,34 @@ async function loadContent() {
     }
     if (jobs.length) data = await load(CONTENT, seed, { fresh: true });
   }
+  const sentNews = new Set(data.notifiedNewsKeys || []);
+  if (NOTIFY_NEWS.some((x) => !sentNews.has(x.key))) {
+    const jobs = await update(CONTENT, seed, (d) => {
+      d.notifiedNewsKeys = d.notifiedNewsKeys || [];
+      const todo = [];
+      for (const x of NOTIFY_NEWS) {
+        if (d.notifiedNewsKeys.includes(x.key)) continue;
+        d.notifiedNewsKeys.push(x.key);
+        const a = d.announcements.find((it) => it.id === (d.newsIds || {})[x.key]);
+        if (a) todo.push(a);
+      }
+      return todo;
+    });
+    for (const a of jobs) {
+      try {
+        const [email, ph] = await Promise.all([emailNews(a), push.broadcast(push.newsPayload(a)).catch((e) => ({ sent: 0, error: e.message }))]);
+        console.log("news notify", a.id, JSON.stringify({ email, push: ph }));
+      } catch (e) { console.error("news notify failed", a.id, e); }
+    }
+  }
   return data;
+}
+async function emailNews(a) {
+  if (!mail.enabled()) return { sent: 0, failed: 0, total: 0, error: "email not configured" };
+  const d = await load(USERS, initUsers, { fresh: true });
+  const to = d.items.filter((u) => u.verified !== false && u.notify !== false && EMAIL_RE.test(u.email || ""));
+  const r = await mail.sendMany(to.map((u) => ({ to: [u.email], ...mail.newsEmail(a, u.name, mail.unsubUrl(u.id, JWT_SECRET)) })));
+  return { ...r, total: to.length };
 }
 
 async function crud(req, res, key, id, clean, sortFn) {
