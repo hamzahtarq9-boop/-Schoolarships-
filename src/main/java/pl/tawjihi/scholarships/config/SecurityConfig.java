@@ -38,6 +38,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/announcements/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                // WhatsApp bot webhook (called by Meta; protected by verify token + signature check)
+                .requestMatchers("/api/whatsapp/webhook").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
                 // Static website (index.html, css, js, images)
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/*.js", "/*.css", "/*.png", "/*.ico",
