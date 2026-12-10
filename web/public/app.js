@@ -534,13 +534,38 @@
 
       ${news.length ? `<section class="block h-sec"><div class="container">
         <div class="section-head reveal"><h2>📰 آخر الأخبار</h2><a class="h-more" href="/news">الكل ←</a></div>
-        <div class="h-news reveal">${news.slice(0, 3).map((a) => `<a href="/news/${a.id}">${a.urgent ? `<i>عاجل</i>` : ""}<b>${esc(a.title)}</b><small>${fmtDate(a.publishedAt)}</small></a>`).join("")}</div>
+        <div class="h-newsc">${news.slice(0, 3).map((a, i) => `
+          <a class="h-nc reveal ${a.urgent ? "urgent" : ""}" style="--d:${i * 0.08}s" href="/news/${a.id}">
+            <div class="h-nc-top"><span class="h-nc-ic">${a.urgent ? "🔴" : "📰"}</span>${a.urgent ? `<span class="h-nc-badge">عاجل</span>` : ""}<small>${fmtDate(a.publishedAt)}</small></div>
+            <h3>${esc(a.title)}</h3>
+            <p>${esc(String(a.body || "").replace(/\s+/g, " ").slice(0, 140))}${String(a.body || "").length > 140 ? "…" : ""}</p>
+            <span class="h-nc-more">اقرأ الخبر ←</span>
+          </a>`).join("")}</div>
       </div></section>` : ""}
 
       ${SOCIALS.length ? `<section class="block h-sec h-last"><div class="container">
         <div class="section-head reveal"><h2>انضم لمجتمعنا 🤝</h2></div>
         <div class="h-soc reveal">${SOCIALS.map((x) => `<a class="${x.key}" href="${esc(x.url)}" target="_blank" rel="noopener"><span>${ICONS[x.icon]}</span>${{ telegram: "تيليجرام", wachannel: "القناة", wagroup: "المجموعة", instagram: "إنستغرام" }[x.key] || x.name}</a>`).join("")}</div>
-      </div></section>` : ""}`;
+      </div></section>` : ""}
+
+      <section class="block h-sec h-last" id="hFaq" hidden><div class="container">
+        <div class="section-head reveal"><h2>❓ الأسئلة الشائعة</h2><a class="h-more" href="/faq">كل الأسئلة ←</a></div>
+        <div class="h-faq"></div>
+        <a class="h-faq-more" href="/faq"><span>عندك سؤال ثاني؟</span><b>شوف المزيد من الأسئلة ←</b></a>
+      </div></section>`;
+
+    // Two FAQ questions at the bottom (loaded after the page shows)
+    loadFaq().then((data) => {
+      const box = $("#hFaq"); if (!box || !data) return;
+      const picks = data.flatMap((c) => c.items).slice(0, 2);
+      if (!picks.length) return;
+      box.querySelector(".h-faq").innerHTML = picks.map((it) => `<details class="faq-item"><summary>${esc(it.q)}<i aria-hidden="true">+</i></summary><div class="faq-a">${it.a}</div></details>`).join("");
+      box.hidden = false;
+      const prev = box.previousElementSibling; if (prev) prev.classList.remove("h-last");
+      const items = $$("#hFaq details");
+      items.forEach((d) => d.addEventListener("toggle", () => { if (d.open) items.forEach((o) => o !== d && (o.open = false)); }));
+      enhance(box);
+    }).catch(() => {});
 
     // Scholarships rail: one section with tabs (closing soon / featured / latest)
     {
