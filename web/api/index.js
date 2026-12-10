@@ -436,7 +436,7 @@ async function loadContent() {
     data = await update(CONTENT, seed, (d) => {
       d.imported = d.imported || [];
       d.importIds = d.importIds || {};
-      for (const { key, notify, ...raw } of IMPORTS) {
+      for (const { key, notify, cta, ...raw } of IMPORTS) {
         if (d.imported.includes(key)) continue;
         const id = d.nextId++;
         d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() });
@@ -445,7 +445,7 @@ async function loadContent() {
       }
       d.importedNews = d.importedNews || [];
       d.newsIds = d.newsIds || {};
-      for (const { key, notify, ...raw } of NEWS_IMPORTS) {
+      for (const { key, notify, cta, ...raw } of NEWS_IMPORTS) {
         if (d.importedNews.includes(key)) continue;
         const id = d.nextId++;
         d.announcements.push({ id, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() });
@@ -485,24 +485,25 @@ async function loadContent() {
         if (d.notifiedNewsKeys.includes(x.key)) continue;
         d.notifiedNewsKeys.push(x.key);
         const a = d.announcements.find((it) => it.id === (d.newsIds || {})[x.key]);
-        if (a) todo.push(a);
+        if (a) todo.push({ a, cta: x.cta });
       }
       return todo;
     });
-    for (const a of jobs) {
+    for (const { a, cta } of jobs) {
       try {
-        const [email, ph] = await Promise.all([emailNews(a), push.broadcast(push.newsPayload(a)).catch((e) => ({ sent: 0, error: e.message }))]);
+        const payload = { ...push.newsPayload(a), ...(cta ? { url: cta.url + "?source=push" } : {}) };
+        const [email, ph] = await Promise.all([emailNews(a, cta), push.broadcast(payload).catch((e) => ({ sent: 0, error: e.message }))]);
         console.log("news notify", a.id, JSON.stringify({ email, push: ph }));
       } catch (e) { console.error("news notify failed", a.id, e); }
     }
   }
   return data;
 }
-async function emailNews(a) {
+async function emailNews(a, cta) {
   if (!mail.enabled()) return { sent: 0, failed: 0, total: 0, error: "email not configured" };
   const d = await load(USERS, initUsers, { fresh: true });
   const to = d.items.filter((u) => u.verified !== false && u.notify !== false && EMAIL_RE.test(u.email || ""));
-  const r = await mail.sendMany(to.map((u) => ({ to: [u.email], ...mail.newsEmail(a, u.name, mail.unsubUrl(u.id, JWT_SECRET)) })));
+  const r = await mail.sendMany(to.map((u) => ({ to: [u.email], ...mail.newsEmail(a, u.name, mail.unsubUrl(u.id, JWT_SECRET), cta) })));
   return { ...r, total: to.length };
 }
 
