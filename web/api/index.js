@@ -421,6 +421,7 @@ async function usersRoute(req, res, parts) {
 // ---------- content (scholarships & news) ----------
 const CONTENT = "content";
 const IMPORTS = require("../lib/imports");
+const NEWS_IMPORTS = IMPORTS.NEWS || [];
 
 // Reads content and adds any scholarship from lib/imports.js that was never added before.
 // Imports carrying `notify` ("all" or a degree level) are announced to subscribers once:
@@ -429,7 +430,8 @@ const NOTIFY_IMPORTS = IMPORTS.filter((x) => x.notify);
 async function loadContent() {
   let data = await load(CONTENT, seed, { fresh: true });
   const done = new Set(data.imported || []);
-  if (!IMPORTS.every((x) => done.has(x.key))) {
+  const doneNews = new Set(data.importedNews || []);
+  if (!IMPORTS.every((x) => done.has(x.key)) || !NEWS_IMPORTS.every((x) => doneNews.has(x.key))) {
     data = await update(CONTENT, seed, (d) => {
       d.imported = d.imported || [];
       d.importIds = d.importIds || {};
@@ -439,6 +441,12 @@ async function loadContent() {
         d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() });
         d.imported.push(key);
         d.importIds[key] = id;
+      }
+      d.importedNews = d.importedNews || [];
+      for (const { key, ...raw } of NEWS_IMPORTS) {
+        if (d.importedNews.includes(key)) continue;
+        d.announcements.push({ id: d.nextId++, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() });
+        d.importedNews.push(key);
       }
       return d;
     });
