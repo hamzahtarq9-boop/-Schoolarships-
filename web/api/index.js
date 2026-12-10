@@ -7,6 +7,7 @@ const seed = require("../lib/seed");
 const seo = require("../lib/seo");
 const mail = require("../lib/mail");
 const push = require("../lib/push");
+const indexnow = require("../lib/indexnow");
 const crypto = require("crypto");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
@@ -463,6 +464,10 @@ async function crud(req, res, key, id, clean, sortFn) {
     throw fail(405, "Method not allowed");
   }
   await purgeContent();
+  if (status !== 204 && result && result.id != null) {
+    const page = key === "scholarships" ? `/scholarship/${result.id}` : `/news/${result.id}`;
+    await indexnow.ping([page, key === "scholarships" ? "/scholarships" : "/news", "/"]);
+  }
   if (notify) result = { ...result, notified: await notifyScholarship(result).catch((e) => ({ sent: 0, error: e.message })) };
   return send(res, status, status === 204 ? undefined : result, NO_STORE);
 }
