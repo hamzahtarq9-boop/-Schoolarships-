@@ -251,6 +251,7 @@ textarea.field { min-height: 120px; resize: vertical; }
 /* ========== Detail ========== */
 .detail { display: grid; grid-template-columns: 1fr 360px; gap: 24px; padding: 30px 0 64px; align-items: start; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow); }
+.panel, .panel li, .panel p { overflow-wrap: anywhere; min-width: 0; }
 .panel h2 { font-size: 1.3rem; margin-bottom: 14px; font-weight: 900; }
 .panel + .panel { margin-top: 18px; }
 .sticky { position: sticky; top: 96px; }
