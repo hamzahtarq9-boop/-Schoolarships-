@@ -1577,7 +1577,7 @@
       bg.querySelector(".btn-gold").focus({ preventScroll: true });
       sessionStorage.setItem("afterLogin", here());
       mountGoogle("continue_with", bg);
-    }, 900);
+    }, sessionStorage.getItem("splashSeen") ? 900 : 2100);
   }
   renderAccountSlot();
   // Floating WhatsApp button
@@ -1609,6 +1609,6 @@
     if (href !== here()) go(href); else window.scrollTo({ top: 0, behavior: "smooth" });
   });
   window.addEventListener("popstate", route);
-  route();
+  route().finally(() => window.hideSplash && window.hideSplash());
   welcomeGate();
 })();
