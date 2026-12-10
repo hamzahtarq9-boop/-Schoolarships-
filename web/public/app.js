@@ -751,7 +751,7 @@
         (!st.coverage || s.coverageType === st.coverage) &&
         (!st.openOnly || isOpen(s)) &&
         (!st.saved || f.has(s.id)) &&
-        (!q || [s.title, s.university, s.country, s.criteria, s.benefits].join(" ").toLowerCase().includes(q)));
+        (!q || [s.title, s.university, s.country, s.criteria, s.benefits, s.majors].join(" ").toLowerCase().includes(q)));
       if (st.sort === "deadline") r.sort((a, b) => key(a) - key(b));
       if (st.sort === "newest") r.sort((a, b) => b.id - a.id);
       if (st.sort === "title") r.sort((a, b) => a.title.localeCompare(b.title, "ar"));
@@ -810,6 +810,11 @@
           ${s.imageUrl ? `<img src="${esc(safeUrl(s.imageUrl))}" alt="" style="border-radius:18px;margin-bottom:18px;width:100%;max-height:380px;object-fit:cover">` : ""}
           <div class="panel reveal"><h2>📋 شروط التقديم</h2>${lines(s.criteria).length ? `<ul class="list">${lines(s.criteria).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
           <div class="panel reveal"><h2>🎁 مزايا المنحة</h2>${lines(s.benefits).length ? `<ul class="list gold">${lines(s.benefits).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
+          ${lines(s.majors).length ? `<div class="panel reveal"><h2>📚 التخصصات المتاحة</h2><div class="majors">${lines(s.majors).map((l) => `<span>${esc(l)}</span>`).join("")}</div></div>` : ""}
+          ${lines(s.language).length ? `<div class="panel reveal"><h2>🗣️ شروط اللغة</h2><ul class="list">${lines(s.language).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
+          ${lines(s.documents).length ? `<div class="panel reveal"><h2>📄 الأوراق المطلوبة</h2><ul class="list">${lines(s.documents).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
+          ${lines(s.steps).length ? `<div class="panel reveal"><h2>📝 طريقة التقديم</h2><ol class="steps-list">${lines(s.steps).map((l, i) => `<li><span>${i + 1}</span>${esc(l)}</li>`).join("")}</ol></div>` : ""}
+          ${s.notes ? `<div class="panel reveal note-panel"><h2>📌 ملاحظات</h2><p style="white-space:pre-line">${esc(s.notes)}</p></div>` : ""}
           <div class="panel warn reveal"><h2>💡 تنبيه مهم</h2><p>تأكد دائماً من المعلومات والمواعيد من الموقع الرسمي للمنحة قبل التقديم. التقديم على المنح الرسمية مجاني — احذر من أي شخص يطلب منك مالاً مقابل القبول.</p></div>
         </div>
         <aside class="sticky">
@@ -826,6 +831,8 @@
             </div>
             <div style="display:grid;gap:8px;margin-top:16px">
               ${safeUrl(s.applyUrl) !== "#" ? `<a class="btn btn-primary" href="${esc(safeUrl(s.applyUrl))}" target="_blank" rel="noopener">قدّم الآن عبر الموقع الرسمي ↗</a>` : ""}
+              ${s.infoUrl && safeUrl(s.infoUrl) !== "#" ? `<a class="btn btn-ghost" href="${esc(safeUrl(s.infoUrl))}" target="_blank" rel="noopener">🔗 صفحة المنحة الرسمية ↗</a>` : ""}
+              ${s.contactEmail ? `<a class="btn btn-ghost" href="mailto:${esc(s.contactEmail)}" dir="ltr">📧 ${esc(s.contactEmail)}</a>` : ""}
               <button class="btn btn-ghost" id="saveBtn">${on ? "❤️ محفوظة في حسابك" : "🤍 احفظ المنحة في حسابي"}</button>
             </div>
             <div class="actions">
@@ -1465,6 +1472,17 @@
         <div><label>رابط صورة (اختياري)</label><input class="field" type="url" name="imageUrl" value="${esc(v.imageUrl)}" placeholder="https://"></div>
         <div><label>الشروط (كل شرط في سطر)</label><textarea class="field" name="criteria">${esc(v.criteria)}</textarea></div>
         <div><label>المزايا (كل ميزة في سطر)</label><textarea class="field" name="benefits">${esc(v.benefits)}</textarea></div>
+        <details class="more-fields" ${v.majors || v.language || v.documents || v.steps || v.notes || v.infoUrl || v.contactEmail ? "open" : ""}><summary>➕ تفاصيل إضافية (اختياري)</summary>
+          <div><label>التخصصات المتاحة (كل تخصص في سطر)</label><textarea class="field" name="majors">${esc(v.majors)}</textarea></div>
+          <div><label>شروط اللغة (كل شرط في سطر)</label><textarea class="field" name="language">${esc(v.language)}</textarea></div>
+          <div><label>الأوراق المطلوبة (كل ورقة في سطر)</label><textarea class="field" name="documents">${esc(v.documents)}</textarea></div>
+          <div><label>طريقة التقديم (كل خطوة في سطر)</label><textarea class="field" name="steps">${esc(v.steps)}</textarea></div>
+          <div><label>ملاحظات</label><textarea class="field" name="notes">${esc(v.notes)}</textarea></div>
+          <div class="form-row">
+            <div><label>رابط صفحة المنحة (إذا غير رابط التقديم)</label><input class="field" type="url" name="infoUrl" value="${esc(v.infoUrl)}" placeholder="https://"></div>
+            <div><label>إيميل الاستفسار</label><input class="field" type="email" name="contactEmail" value="${esc(v.contactEmail)}" dir="ltr"></div>
+          </div>
+        </details>
         <label class="check"><input type="checkbox" name="featured" ${v.featured ? "checked" : ""}> ⭐ منحة مميزة (تظهر في الصفحة الرئيسية)</label>
         ${item ? "" : `<label class="check"><input type="checkbox" name="notify" checked> 📧 أرسل إيميل للمشتركين عن هاي المنحة</label>`}
       ` : `

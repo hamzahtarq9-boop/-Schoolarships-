@@ -68,6 +68,13 @@ function cleanScholarship(b) {
     featured: !!b.featured,
     criteria: str(b.criteria),
     benefits: str(b.benefits),
+    majors: str(b.majors),
+    language: str(b.language),
+    documents: str(b.documents),
+    steps: str(b.steps),
+    notes: str(b.notes),
+    infoUrl: url(b.infoUrl),
+    contactEmail: (() => { const e = str(b.contactEmail, 200); return e && EMAIL_RE.test(e) ? e : null; })(),
   };
 }
 function cleanAnnouncement(b) {
@@ -387,13 +394,32 @@ async function usersRoute(req, res, parts) {
 
 // ---------- content (scholarships & news) ----------
 const CONTENT = "content";
+const IMPORTS = require("../lib/imports");
+
+// Reads content and adds any scholarship from lib/imports.js that was never added before.
+async function loadContent() {
+  const data = await load(CONTENT, seed, { fresh: true });
+  const done = new Set(data.imported || []);
+  if (IMPORTS.every((x) => done.has(x.key))) return data;
+  const out = await update(CONTENT, seed, (d) => {
+    d.imported = d.imported || [];
+    for (const { key, ...raw } of IMPORTS) {
+      if (d.imported.includes(key)) continue;
+      d.scholarships.push({ id: d.nextId++, ...cleanScholarship(raw), createdAt: new Date().toISOString() });
+      d.imported.push(key);
+    }
+    return d;
+  });
+  await purgeContent().catch(() => {});
+  return out;
+}
 
 async function crud(req, res, key, id, clean, sortFn) {
   const m = req.method;
   if (m === "GET") {
     const admin = req.query.fresh === "1" && (await requireAdmin(req));
     // Reads go straight to origin storage; the CDN in front keeps this rare.
-    const data = await load(CONTENT, seed, { fresh: true });
+    const data = await loadContent();
     const headers = admin ? NO_STORE : CDN_CACHE;
     if (id != null) {
       const item = data[key].find((x) => x.id === id);
@@ -460,7 +486,7 @@ module.exports = async (req, res) => {
         const id = asId(req.query.id), newsId = asId(req.query.news);
         const page = req.query.page;
         if (id == null && newsId == null && !seo.PAGES[page]) throw fail(404, "Not found");
-        const data = id != null || newsId != null ? await load(CONTENT, seed, { fresh: true }) : null;
+        const data = id != null || newsId != null ? await loadContent() : null;
         const scholarship = id != null ? data.scholarships.find((x) => x.id === id) : null;
         const news = newsId != null ? data.announcements.find((x) => x.id === newsId) || false : null;
         const out = seo.renderPage({ page, id, scholarship, news });
@@ -468,7 +494,7 @@ module.exports = async (req, res) => {
       }
 
       case "sitemap": {
-        const data = await load(CONTENT, seed, { fresh: true });
+        const data = await loadContent();
         return sendText(res, 200, seo.sitemap(data), "application/xml; charset=utf-8");
       }
 
@@ -478,7 +504,7 @@ module.exports = async (req, res) => {
       case "scholarships":
         if (parts[2] === "notify" && req.method === "POST") {
           if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
-          const s = (await load(CONTENT, seed, { fresh: true })).scholarships.find((x) => x.id === numId());
+          const s = (await loadContent()).scholarships.find((x) => x.id === numId());
           if (!s) throw fail(404, "Not found");
           return send(res, 200, await notifyScholarship(s), NO_STORE);
         }

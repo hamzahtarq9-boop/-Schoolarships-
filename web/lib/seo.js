@@ -77,6 +77,11 @@ function scholarshipBody(s) {
       ${s.university ? `<p>الجهة: ${esc(s.university)}</p>` : ""}
       ${lines(s.criteria).length ? `<h2>شروط التقديم</h2><ul>${li(lines(s.criteria))}</ul>` : ""}
       ${lines(s.benefits).length ? `<h2>مزايا المنحة</h2><ul>${li(lines(s.benefits))}</ul>` : ""}
+      ${lines(s.majors).length ? `<h2>التخصصات المتاحة</h2><ul>${li(lines(s.majors))}</ul>` : ""}
+      ${lines(s.language).length ? `<h2>شروط اللغة</h2><ul>${li(lines(s.language))}</ul>` : ""}
+      ${lines(s.documents).length ? `<h2>الأوراق المطلوبة</h2><ul>${li(lines(s.documents))}</ul>` : ""}
+      ${lines(s.steps).length ? `<h2>طريقة التقديم</h2><ol>${li(lines(s.steps))}</ol>` : ""}
+      ${s.notes ? `<p>${esc(s.notes)}</p>` : ""}
     </article>`;
 }
 
