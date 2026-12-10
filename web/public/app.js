@@ -322,6 +322,7 @@
           <div class="svc-hero-cta">
             <button class="btn btn-gold" data-order="bundle">💎 اطلب الباقة الشاملة</button>
             <button class="btn btn-ghost-light" data-scroll="services-list">تصفّح الخدمات ↓</button>
+            <a class="btn btn-ghost-light" href="/checklist">🗂️ قائمة تجهيز الأوراق</a>
           </div>
         </div>
       </section>
@@ -543,6 +544,10 @@
           </a>`).join("")}</div>
       </div></section>` : ""}
 
+      <section class="block"><div class="container"><a class="ck-promo reveal" href="/checklist">
+        <span class="ck-promo-ic">🗂️</span>
+        <span class="ck-promo-tx"><b>جهّز ملفك: قائمة التحقق لأوراق المنح</b><small>علّم الأوراق اللي جهزتها وشوف نسبة جاهزية ملفك — بكالوريوس أو ماجستير</small></span>
+        <span class="ck-promo-go">ابدأ الآن ←</span></a></div></section>
       ${appSection()}
 
       ${SOCIALS.length ? `<section class="block h-sec h-last"><div class="container">
@@ -963,6 +968,17 @@
         </div>
         <div style="margin-top:20px">${socialHub("تابعنا على منصاتنا 📣")}</div>
       </div>`;
+  }
+
+  // /checklist — «جهّز ملفك»: the tool itself lives in /checklist.js and is loaded only on this page.
+  let ckLoading;
+  async function Checklist() {
+    document.title = "جهّز ملفك: قائمة التحقق لأوراق المنح | منح فلسطين";
+    if (!window.CHECKLIST) {
+      ckLoading ||= new Promise((ok, fail) => { const s = document.createElement("script"); s.src = "/checklist.js?v=1"; s.onload = ok; s.onerror = () => { ckLoading = null; fail(new Error("load")); }; document.head.appendChild(s); });
+      await ckLoading;
+    }
+    window.CHECKLIST.render(app, { esc, toast, waNumber: WA_NUM });
   }
 
   const WA_NUM = String(CFG.SERVICES_WHATSAPP_NUMBER || "").replace(/\D/g, "");
@@ -1657,7 +1673,7 @@
     $$(".modal-bg").forEach((m) => m.remove());
     document.body.style.overflow = "";
     const parts = path.split("/").filter(Boolean);
-    app.innerHTML = ["login", "register", "about", "contact"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
+    app.innerHTML = ["login", "register", "about", "contact", "checklist"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
     try {
       if (!parts.length) await Home();
@@ -1670,6 +1686,7 @@
       else if (parts[0] === "privacy") await Privacy();
       else if (parts[0] === "contact") Contact();
       else if (parts[0] === "services") Services(params);
+      else if (parts[0] === "checklist") await Checklist();
       else if (parts[0] === "login") Login();
       else if (parts[0] === "register") Register();
       else if (parts[0] === "account") await Account(params);
