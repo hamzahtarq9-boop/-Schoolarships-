@@ -58,10 +58,10 @@ async function count() {
 }
 
 // Sends one notification to every matching subscriber; drops expired ones.
-async function broadcast(payload, level) {
+async function broadcast(payload, level, filter) {
   if (!enabled()) return { sent: 0, failed: 0, total: 0, error: "push not configured" };
   const d = await load(DOC, init, { fresh: true });
-  const to = d.items.filter((s) => !level || !LEVELS.includes(level) || !s.levels || s.levels.includes("all") || s.levels.includes(level));
+  const to = d.items.filter((s) => !level || !LEVELS.includes(level) || !s.levels || s.levels.includes("all") || s.levels.includes(level)).filter((s) => !filter || filter(s));
   const body = JSON.stringify(payload);
   const dead = [];
   let sent = 0, failed = 0, i = 0;

@@ -118,5 +118,15 @@
       "includeFiles": "public/{index.html,faq-data.js,legal.js,app.js,checklist.js,giveaway.js}",
       "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/giveaway/remind?slot=start",
+      "schedule": "0 15 10 12 *"
+    },
+    {
+      "path": "/api/giveaway/remind?slot=last",
+      "schedule": "0 10 11 12 *"
+    }
+  ]
 }

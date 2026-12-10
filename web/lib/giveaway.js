@@ -19,6 +19,11 @@ const GIVEAWAY = {
     { place: 3, medal: "🥉", title: "الفائز الثالث", items: ["سيرة ذاتية احترافية (CV)"] },
   ],
 };
+// Push reminders to people who have not entered yet (sent once each, at or after "at").
+const REMINDERS = [
+  { key: "start", at: "2026-12-10T15:00:00Z", title: "🎁 السحب الكبير بلّش!", body: "ادخل السحب على CV احترافي + رسالة دافع + تعهد لغة — مجاناً. خطوتين وبتكون مشارك 👈" },
+  { key: "last", at: "2026-12-11T10:00:00Z", title: "⏰ تذكير: باقي 4 ساعات على إغلاق السحب!", body: "لسا ما دخلت السحب؟ آخر فرصة اليوم الساعة 4 العصر — ادخل هلأ واربح CV احترافي ورسالة دافع 🎁" },
+];
 const status = (now = Date.now()) => (now < Date.parse(GIVEAWAY.start) ? "soon" : now < Date.parse(GIVEAWAY.end) ? "open" : "closed");
 
 // ---------- entry files ----------
@@ -135,7 +140,14 @@ async function markEmailed(userId, r) {
   await update(DOC, initDoc, (d) => { const w = (d.winners || []).find((x) => x.userId === userId); if (w) w.emailed = r; });
 }
 
+const enteredIds = async () => new Set((await backend.names()).map((n) => Number((n.match(/u(\d+)\.json$/) || [])[1])).filter(Boolean));
+// Claims a reminder so it goes out only once, even if called many times.
+async function claimReminder(key) {
+  return update(DOC, initDoc, (d) => { d.reminded = d.reminded || {}; if (d.reminded[key]) return false; d.reminded[key] = { at: new Date().toISOString() }; return true; });
+}
+async function saveReminder(key, r) { await update(DOC, initDoc, (d) => { d.reminded = d.reminded || {}; d.reminded[key] = { ...d.reminded[key], ...r }; }); }
+
 // "Mohammed Ahmad Ali" -> "Mohammed A."
 const publicName = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || "—"; };
 
-module.exports = { GIVEAWAY, status, count, enter, hasEntered, entries, draw, result, markEmailed, publicName };
+module.exports = { REMINDERS, enteredIds, claimReminder, saveReminder, GIVEAWAY, status, count, enter, hasEntered, entries, draw, result, markEmailed, publicName };

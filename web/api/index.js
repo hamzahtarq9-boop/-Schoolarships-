@@ -564,6 +564,22 @@ async function giveawayRoute(req, res, parts) {
     return send(res, r.created ? 201 : 200, { entered: true, already: !r.created }, NO_STORE);
   }
 
+  // Scheduled reminders (Vercel Cron + manual). Safe to call by anyone: each one is
+  // sent once only, and never before its time.
+  if (action === "remind") {
+    const rem = giveaway.REMINDERS.find((x) => x.key === req.query.slot);
+    if (!rem) throw fail(404, "Not found");
+    if (Date.now() < Date.parse(rem.at)) return send(res, 200, { sent: false, reason: "too early", at: rem.at }, NO_STORE);
+    if (giveaway.status() === "closed") return send(res, 200, { sent: false, reason: "closed" }, NO_STORE);
+    if (!(await giveaway.claimReminder(rem.key))) return send(res, 200, { sent: false, reason: "already sent" }, NO_STORE);
+    const ids = await giveaway.enteredIds();
+    const r = await push.broadcast({ title: rem.title, body: rem.body, url: "/giveaway?source=push", tag: "giveaway-" + rem.key }, null, (s) => !s.userId || !ids.has(s.userId))
+      .catch((e) => ({ sent: 0, error: e.message }));
+    await giveaway.saveReminder(rem.key, { result: r, skippedEntered: ids.size }).catch(() => {});
+    console.log("giveaway reminder", rem.key, JSON.stringify(r));
+    return send(res, 200, { sent: true, result: r, entered: ids.size }, NO_STORE);
+  }
+
   // ----- admin -----
   if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
   if (m === "GET" && action === "admin") {
