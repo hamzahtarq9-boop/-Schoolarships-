@@ -205,6 +205,14 @@ function moeRequestEmail(f) {
   return { subject: `طلب نسخة إلكترونية مصدقة من كشف درجات وشهادة الثانوية العامة — ${f.nameAr} — رقم الجلوس ${f.seatNo}`, html, text };
 }
 
+// Last delivery event of the recent emails sent to one address (from Resend).
+async function recentStatus(addr) {
+  const r = await fetch(API + "/emails?limit=100", { headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY } });
+  if (!r.ok) return { error: "Resend " + r.status + ": " + (await r.text().catch(() => "")).slice(0, 200) };
+  const j = await r.json();
+  return (j.data || []).filter((e) => [].concat(e.to || []).includes(addr)).map((e) => ({ at: e.created_at, last_event: e.last_event }));
+}
+
 async function sendOne(to, msg) {
   return call("/emails", { from: FROM, to: [to], reply_to: REPLY_TO, ...msg });
 }
@@ -226,4 +234,4 @@ async function sendMany(messages) {
 const unsubSig = (id, secret) => crypto.createHmac("sha256", secret).update("unsub:" + id).digest("hex").slice(0, 32);
 const unsubUrl = (id, secret) => `${SITE_URL}/api/users/unsubscribe?u=${id}&t=${unsubSig(id, secret)}`;
 
-module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, newsEmail, receiptEmail, giveawayWinEmail, moeRequestEmail, unsubSig, unsubUrl, layout };
+module.exports = { enabled, sendOne, sendMany, codeEmail, resetEmail, scholarshipEmail, newsEmail, receiptEmail, giveawayWinEmail, moeRequestEmail, recentStatus, unsubSig, unsubUrl, layout };

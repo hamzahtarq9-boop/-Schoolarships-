@@ -662,6 +662,11 @@ async function moeRoute(req, res, parts) {
     if (who) { const d = await load("moe", () => ({ items: [] }), { fresh: true }); last = (d.items.filter((x) => x.userId === who.id).pop() || {}).at || null; }
     return send(res, 200, { email: MOE_EMAIL, branches: MOE_BRANCHES, last }, NO_STORE);
   }
+  // Delivery status of recent ministry emails (no personal data: status and time only).
+  if (parts[1] === "status" && req.method === "GET") {
+    if (!mail.enabled()) throw fail(503, "Email is not configured");
+    return send(res, 200, await mail.recentStatus(MOE_EMAIL), NO_STORE);
+  }
   if (parts[1] !== "request" || req.method !== "POST") throw fail(404, "Not found");
   const who = userIdFrom(req);
   if (!who) throw fail(401, "Please log in");
