@@ -864,11 +864,13 @@
       <button type="button" class="share-btn cp" data-copy="${esc(url)}">🔗<span>نسخ الرابط</span></button>
     </div>`;
   const newsUrl = (a) => location.origin + "/news/" + a.id;
+  // Escapes text, then turns http(s) links into clickable links.
+  const linkify = (t) => esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,:;!?)\]»"'،]/g, (u) => `<a href="${u}" target="_blank" rel="noopener" dir="ltr">${u.replace(/^https?:\/\//, "")}</a>`);
   const newsItem = (a, full) => `
     <article class="news-item reveal ${a.urgent ? "urgent" : ""}" id="news-${a.id}">
       <div class="meta">${a.urgent ? `<span class="tag red">🔴 عاجل</span>` : ""}<span class="tag">${fmtDate(a.publishedAt)}</span></div>
       ${full ? `<h1 class="news-title">${esc(a.title)}</h1>` : `<h3><a href="/news/${a.id}">${esc(a.title)}</a></h3>`}
-      <p class="muted" style="white-space:pre-line">${esc(a.body)}</p>
+      <p class="muted news-body">${linkify(a.body)}</p>
       ${shareRow(newsUrl(a), a.title)}
     </article>`;
   async function NewsPost(id) {
@@ -1481,6 +1483,7 @@
 
   function notifyToast(n) {
     if (!n) return;
+    if (n.total === 0 && n.push && !n.error) return toast(n.push.sent ? `🔔 انبعت إشعار الجوال لـ ${n.push.sent} جهاز ✓` : n.push.error ? "⚠️ ما انبعت الإشعار: " + n.push.error : "ما في أجهزة مفعّل عليها الإشعارات لسا", 5000);
     const p = n.push && n.push.sent ? ` · 🔔 ${n.push.sent} جهاز` : "";
     if (n.error === "email not configured") return toast(p ? `🔔 انبعت إشعار الجوال لـ ${n.push.sent} جهاز (الإيميل مش مفعّل)` : "⚠️ الإيميل لسا مش مفعّل على الموقع — ما انبعت إشعار", 5000);
     if (!n.total && !p) return toast("ما في مشتركين بالتنبيهات لسا");
@@ -1528,10 +1531,11 @@
           </div>
         </details>
         <label class="check"><input type="checkbox" name="featured" ${v.featured ? "checked" : ""}> ⭐ منحة مميزة (تظهر في الصفحة الرئيسية)</label>
-        ${item ? "" : `<label class="check"><input type="checkbox" name="notify" checked> 📧 أرسل إيميل للمشتركين عن هاي المنحة</label>`}
+        ${item ? "" : `<label class="check"><input type="checkbox" name="notify" checked> 🔔 أرسل إشعار جوال + إيميل للمشتركين عن هاي المنحة</label>`}
       ` : `
         <div><label>النص</label><textarea class="field" name="body">${esc(v.body)}</textarea></div>
         <label class="check"><input type="checkbox" name="urgent" ${v.urgent ? "checked" : ""}> 🔴 خبر عاجل</label>
+        ${item ? "" : `<label class="check"><input type="checkbox" name="notify"> 🔔 أرسل إشعار جوال للمشتركين عن هاد الخبر (للأخبار المهمة)</label>`}
       `}
       <div style="display:flex;gap:10px"><button class="btn btn-primary">💾 حفظ</button><button type="button" class="btn btn-ghost" id="cancel">إلغاء</button></div>
     </form>`;
@@ -1539,12 +1543,14 @@
     const close = () => bg.remove();
     bg.querySelector("#cancel").onclick = close;
     bg.onclick = (e) => { if (e.target === bg) close(); };
+    const ef = bg.querySelector("#editForm");
+    if (!isS && ef.urgent && ef.notify) ef.urgent.onchange = () => { if (ef.urgent.checked) ef.notify.checked = true; };
     bg.querySelector("#editForm").onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
       const data = Object.fromEntries(new FormData(f));
       for (const k in data) if (data[k] === "") data[k] = null;
-      if (isS) { data.featured = f.featured.checked; data.notify = !!(f.notify && f.notify.checked); } else data.urgent = f.urgent.checked;
+      if (isS) { data.featured = f.featured.checked; data.notify = !!(f.notify && f.notify.checked); } else { data.urgent = f.urgent.checked; data.notify = !!(f.notify && f.notify.checked); }
       const path = isS ? "/scholarships" : "/announcements";
       try {
         const btn = f.querySelector(".btn-primary"); btn.disabled = true; if (data.notify) btn.textContent = "⏳ جاري الحفظ والإرسال…";

@@ -97,12 +97,28 @@ function bearer(req) {
 async function initAdmin() {
   const pwd = process.env.ADMIN_PASSWORD;
   if (!pwd) throw new Error("ADMIN_PASSWORD is not configured");
-  return { username: ADMIN_USERNAME, hash: await bcrypt.hash(pwd, 10), pwv: 1 };
+  return { username: ADMIN_USERNAME, hash: await bcrypt.hash(pwd, 10), pwv: 1, envFp: envFp() };
+}
+// Fingerprint of ADMIN_PASSWORD (not the password). When the owner sets a new ADMIN_PASSWORD
+// in Vercel, the fingerprint changes and the stored login is reset to it (old sessions end).
+const envFp = () => crypto.createHmac("sha256", "admin-env").update(String(process.env.ADMIN_PASSWORD || "")).digest("hex").slice(0, 24);
+async function loadAdmin() {
+  const admin = await load("admin", initAdmin, { fresh: true });
+  if (!process.env.ADMIN_PASSWORD || admin.envFp === envFp()) return admin;
+  // An older record without a fingerprint is reset only if ADMIN_PASSWORD no longer matches it.
+  const reset = !!admin.envFp || !(await bcrypt.compare(process.env.ADMIN_PASSWORD, admin.hash));
+  const hash = reset ? await bcrypt.hash(process.env.ADMIN_PASSWORD, 10) : null;
+  return update("admin", initAdmin, (a) => {
+    if (a.envFp === envFp()) return a;
+    if (reset) { a.hash = hash; a.pwv = (a.pwv || 1) + 1; a.username = ADMIN_USERNAME; }
+    a.envFp = envFp();
+    return a;
+  });
 }
 async function requireAdmin(req) {
   const p = bearer(req);
   if (!p || p.role === "user") return null;
-  const admin = await load("admin", initAdmin, { fresh: true });
+  const admin = await loadAdmin();
   return p.sub === admin.username && p.pwv === admin.pwv ? admin : null;
 }
 const adminToken = (a) => sign({ sub: a.username, role: "admin", pwv: a.pwv });
@@ -469,7 +485,7 @@ async function crud(req, res, key, id, clean, sortFn) {
   let notify = false;
   if (m === "POST" && id == null) {
     const raw = await readBody(req);
-    notify = key === "scholarships" && raw.notify === true;
+    notify = raw.notify === true;
     const item = clean(raw);
     result = await update(CONTENT, seed, (d) => {
       const it = { id: d.nextId++, ...item, [key === "scholarships" ? "createdAt" : "publishedAt"]: new Date().toISOString() };
@@ -496,7 +512,8 @@ async function crud(req, res, key, id, clean, sortFn) {
     const page = key === "scholarships" ? `/scholarship/${result.id}` : `/news/${result.id}`;
     await indexnow.ping([page, key === "scholarships" ? "/scholarships" : "/news", "/"]);
   }
-  if (notify) result = { ...result, notified: await notifyScholarship(result).catch((e) => ({ sent: 0, error: e.message })) };
+  if (notify && key === "scholarships") result = { ...result, notified: await notifyScholarship(result).catch((e) => ({ sent: 0, error: e.message })) };
+  if (notify && key === "announcements") result = { ...result, notified: { total: 0, push: await push.broadcast(push.newsPayload(result)).catch((e) => ({ sent: 0, error: e.message })) } };
   return send(res, status, status === 204 ? undefined : result, NO_STORE);
 }
 
@@ -628,7 +645,7 @@ module.exports = async (req, res) => {
         if (!JWT_SECRET) throw fail(500, "JWT_SECRET is not configured");
         if (parts[1] === "login") {
           const b = await readBody(req);
-          const admin = await load("admin", initAdmin, { fresh: true });
+          const admin = await loadAdmin();
           const ok = b.username === admin.username && typeof b.password === "string" && (await bcrypt.compare(b.password, admin.hash));
           if (!ok) throw fail(401, "Invalid username or password");
           return send(res, 200, { token: adminToken(admin), username: admin.username }, NO_STORE);

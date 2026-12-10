@@ -1006,3 +1006,8 @@ section.block.h-sec.h-last { padding-bottom: 50px; }
 @media (prefers-reduced-motion: reduce) { .h-app-phone, .h-app-notif { animation: none; } }
 @media (max-width: 760px) { .h-app-perks { width: fit-content; margin-inline: auto; justify-items: start; text-align: start; } }
 
+
+/* news text: keep long links/words inside the card */
+.news-item { min-width: 0; overflow-wrap: anywhere; }
+.news-body { white-space: pre-line; }
+.news-body a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; word-break: break-all; }

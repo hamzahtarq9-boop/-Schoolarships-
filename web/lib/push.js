@@ -85,4 +85,11 @@ const scholarshipPayload = (s) => ({
   tag: "sch-" + s.id,
 });
 
-module.exports = { enabled, publicKey: () => PUB, subscribe, unsubscribe, broadcast, count, scholarshipPayload };
+const newsPayload = (a) => ({
+  title: (a.urgent ? "🔴 خبر عاجل: " : "📰 خبر جديد: ") + String(a.title).slice(0, 80),
+  body: String(a.body || "").replace(/\s+/g, " ").trim().slice(0, 120),
+  url: "/news/" + a.id + "?source=push",
+  tag: "news-" + a.id,
+});
+
+module.exports = { enabled, publicKey: () => PUB, subscribe, unsubscribe, broadcast, count, scholarshipPayload, newsPayload };
