@@ -39,6 +39,38 @@ The website lives in `src/main/resources/static/` and is served by the same Spri
 - Admin account: created from the `ADMIN_USERNAME` / `ADMIN_PASSWORD` env vars. A password changed from the dashboard is kept across restarts.
 - On an empty database, a few well-known scholarships are added as starter content (`ContentSeeder`).
 
+## WhatsApp bot (بوت الواتساب)
+
+The same Spring Boot app answers WhatsApp messages through the official **WhatsApp Cloud API** (Meta).
+Code: `src/main/java/pl/tawjihi/scholarships/whatsapp/`.
+
+**What it does:** on any message (e.g. "مرحبا") it sends a menu: all scholarships, fully funded,
+upcoming deadlines, latest news, search, and site/Telegram links. Users can also type a country
+(تركيا، ألمانيا) or a degree (بكالوريوس، ماجستير، دكتوراه). Tapping a scholarship sends its details
+and the official apply link. Data comes from the same database as the website, so anything added
+from the admin dashboard appears in the bot right away.
+
+### Setup (خطوات التشغيل)
+1. Go to **developers.facebook.com** → *My Apps* → *Create App* → type **Business** → add the **WhatsApp** product.
+2. In *WhatsApp → API Setup*: copy the **Phone number ID** and a **temporary access token**
+   (for production create a permanent token: *Business Settings → System Users*). Use Meta's free test
+   number to try it, or add your own number (it must not be in use by a normal WhatsApp app).
+3. In *App settings → Basic*: copy the **App secret**.
+4. On Render, add these environment variables and redeploy:
+   - `WHATSAPP_VERIFY_TOKEN` — any secret word you choose
+   - `WHATSAPP_ACCESS_TOKEN` — the token from step 2
+   - `WHATSAPP_PHONE_NUMBER_ID` — the ID from step 2
+   - `WHATSAPP_APP_SECRET` — from step 3 (lets the bot reject requests that don't come from Meta)
+   - `SITE_URL` — your site, e.g. `https://your-app.onrender.com` (used for links in replies)
+   - `TELEGRAM_URL` — optional, defaults to the channel link
+5. In *WhatsApp → Configuration → Webhook*: set the **Callback URL** to
+   `https://YOUR-SITE/api/whatsapp/webhook`, the **Verify token** to the word from step 4, click
+   *Verify and save*, then subscribe to the **messages** field.
+6. Send "مرحبا" to the number from WhatsApp. With the test number, first add your phone under *To* in API Setup.
+
+Until the access token and phone number ID are set, the bot only writes its replies to the log, so
+nothing breaks on a deploy without them.
+
 ## Run locally
 
 ### 1. Backend (Spring Boot)
@@ -92,6 +124,7 @@ Opens on `http://localhost:5173`. The UI works even before the backend is reacha
 | DELETE | /api/announcements/{id}        | JWT (admin) |
 | POST   | /api/contact                    | public      |
 | POST   | /api/auth/login                 | public      |
+| GET/POST | /api/whatsapp/webhook         | Meta (verify token + signature) |
 
 ## Deployment (free-tier friendly)
 
