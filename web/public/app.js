@@ -456,8 +456,13 @@
     const featured = (list.some((s) => s.featured) ? list.filter((s) => s.featured && isOpen(s)) : open).slice(0, 6);
     const latest = list.slice().sort((a, b) => b.id - a.id).slice(0, 6);
     const countries = uniq(list.map((s) => s.country));
-    const closing = open.filter((s) => s.deadline).sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 3);
+    const closing = open.filter((s) => s.deadline).sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 6);
     const byDeg = (d) => list.filter((s) => s.degreeLevel === d && isOpen(s)).length;
+    const tabs = [
+      closing.length && { k: "closing", label: "⏰ تنتهي قريباً", items: closing },
+      { k: "featured", label: "⭐ مميزة", items: featured },
+      { k: "latest", label: "🆕 الأحدث", items: latest },
+    ].filter(Boolean);
 
     app.innerHTML = `
       <section class="hero">
@@ -481,62 +486,87 @@
                 .map(([k, t], i) => `<button type="button" class="hs-pill ${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
             </div>
           </div>
+          <div class="h-stats">
+            <div><b data-count="${list.length}">0</b>منحة</div>
+            <div><b data-count="${countries.length}">0</b>دولة</div>
+            <div><b data-count="${list.filter((s) => s.coverageType === "Fully Funded").length}">0</b>ممولة بالكامل</div>
+            <div><b data-count="${open.length}">0</b>مفتوحة الآن</div>
+          </div>
           <div class="hero-logo"><div class="glow" id="tiltLogo"><img src="/logo-full.webp" alt="Tawjihi Channel — منح دراسية — minahgaza.org"></div></div>
         </div>
         <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none"><path d="M0,35 C360,80 1080,-10 1440,35 L1440,70 L0,70 Z"/></svg>
       </section>
 
-      <div class="container">
-        <div class="stats">
-          <div class="stat reveal" style="--c:var(--blue)"><div class="ico">🎓</div><b data-count="${list.length}">0</b>منحة منشورة</div>
-          <div class="stat reveal" style="--c:var(--green);--d:.08s"><div class="ico">✅</div><b data-count="${open.length}">0</b>مفتوحة للتقديم</div>
-          <div class="stat reveal" style="--c:var(--gold);--d:.16s"><div class="ico">🌍</div><b data-count="${countries.length}">0</b>دولة</div>
-          <div class="stat reveal" style="--c:var(--red);--d:.24s"><div class="ico">💰</div><b data-count="${list.filter((s) => s.coverageType === "Fully Funded").length}">0</b>ممولة بالكامل</div>
+      <section class="block h-sec"><div class="container">
+        <div class="section-head reveal"><h2>🎓 المنح</h2><a class="h-more" href="/scholarships">عرض الكل ←</a></div>
+        <div class="h-tabs" role="tablist">${tabs.map((t, i) => `<button type="button" role="tab" class="h-tab ${i ? "" : "on"}" data-t="${t.k}" aria-selected="${!i}">${t.label}</button>`).join("")}</div>
+        <div class="h-rail-wrap">
+          <button type="button" class="h-arrow prev" aria-label="السابق">‹</button>
+          <div class="h-rail" id="hRail"></div>
+          <button type="button" class="h-arrow next" aria-label="التالي">›</button>
         </div>
-      </div>
+        <div class="h-dots" id="hDots"></div>
+      </div></section>
 
-      <section class="block"><div class="container">
+      <section class="block h-sec"><div class="container">
         <div class="section-head reveal"><h2>تصفّح حسب المرحلة</h2></div>
-        <div class="cats">
-          <a class="cat reveal" href="/scholarships?degree=Bachelor"><div class="ico">🎓</div><h3>منح البكالوريوس</h3><p class="muted">لطلاب التوجيهي والثانوية العامة</p><span class="count">${byDeg("Bachelor")} منحة مفتوحة ←</span></a>
-          <a class="cat reveal" style="--d:.1s" href="/scholarships?degree=Master"><div class="ico">📘</div><h3>منح الماجستير</h3><p class="muted">لخريجي البكالوريوس</p><span class="count">${byDeg("Master")} منحة مفتوحة ←</span></a>
-          <a class="cat reveal" style="--d:.2s" href="/scholarships?degree=PhD"><div class="ico">🔬</div><h3>منح الدكتوراه</h3><p class="muted">للباحثين وحملة الماجستير</p><span class="count">${byDeg("PhD")} منحة مفتوحة ←</span></a>
+        <div class="h-levels reveal">
+          ${[["Bachelor", "🎓", "بكالوريوس"], ["Master", "📘", "ماجستير"], ["PhD", "🔬", "دكتوراه"]].map(([k, ic, t]) =>
+            `<a href="/scholarships?degree=${k}"><span>${ic}</span><b>${t}</b><small>${byDeg(k)} منحة مفتوحة</small></a>`).join("")}
         </div>
       </div></section>
 
-      ${closing.length ? `<section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head reveal"><h2>⏰ تنتهي قريباً — لا تفوّتها!</h2></div>
-        <div class="grid">${closing.map(card).join("")}</div>
-      </div></section>` : ""}
-
-      <section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head reveal"><h2>⭐ منح مميزة</h2><a class="btn btn-ghost btn-sm" href="/scholarships">عرض كل المنح ←</a></div>
-        <div class="grid">${featured.map(card).join("") || emptyGrid("سيتم نشر المنح قريباً")}</div>
+      <section class="block h-sec"><div class="container">
+        <a class="h-svc reveal" href="/services">
+          <span class="h-svc-ic">📄</span>
+          <span class="h-svc-tx"><b>بدك ملف تقديم قوي؟</b><small>سيرة ذاتية، رسالة دافع، تعهد لغة — إحنا بنجهّزه معك</small></span>
+          <span class="h-svc-go">اطلب الآن</span>
+        </a>
       </div></section>
 
-      <section class="block" style="padding-top:0"><div class="container">${servicesTeaser()}</div></section>
-
-      <section class="block" style="padding-top:0"><div class="container">${socialHub()}${accountCta()}</div></section>
-
-      ${latest.length > 3 ? `<section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head reveal"><h2>🆕 أحدث المنح المضافة</h2></div>
-        <div class="grid">${latest.map(card).join("")}</div>
-      </div></section>` : ""}
-
-      <section class="block" style="padding-top:0"><div class="container">
+      <section class="block h-sec"><div class="container">
         <div class="section-head reveal"><h2>كيف تقدّم على منحة؟</h2></div>
-        <div class="steps">
-          <div class="step reveal"><h3>اختر المنحة</h3><p class="muted">ابحث وفلتر حسب الدولة والمرحلة ونوع التمويل.</p></div>
-          <div class="step reveal" style="--d:.08s"><h3>احفظها في حسابك</h3><p class="muted">اضغط ❤️ لتتابع عدّادها التنازلي من صفحة حسابك.</p></div>
-          <div class="step reveal" style="--d:.16s"><h3>جهّز أوراقك</h3><p class="muted">الشهادات، جواز السفر، رسالة الدافع، وخطابات التوصية.</p></div>
-          <div class="step reveal" style="--d:.24s"><h3>قدّم قبل الموعد</h3><p class="muted">ادخل على الرابط الرسمي وقدّم مبكراً قبل الزحمة.</p></div>
+        <div class="h-steps reveal">
+          ${[["اختار المنحة", "ابحث وفلتر حسب الدولة والمرحلة"], ["احفظها بحسابك", "تابع عدّادها التنازلي"], ["جهّز أوراقك", "الشهادات، الجواز، رسالة الدافع"], ["قدّم قبل الموعد", "من الرابط الرسمي مبكراً"]]
+            .map(([t, d], i) => `<div><span>${i + 1}</span><b>${t}</b><small>${d}</small></div>`).join("")}
         </div>
       </div></section>
 
-      ${news.length ? `<section class="block" style="padding-top:0"><div class="container">
-        <div class="section-head reveal"><h2>📰 آخر الأخبار</h2><a class="btn btn-ghost btn-sm" href="/news">كل الأخبار ←</a></div>
-        <div class="news-mini">${news.slice(0, 3).map((a) => newsItem(a)).join("")}</div>
+      ${news.length ? `<section class="block h-sec"><div class="container">
+        <div class="section-head reveal"><h2>📰 آخر الأخبار</h2><a class="h-more" href="/news">الكل ←</a></div>
+        <div class="h-news reveal">${news.slice(0, 3).map((a) => `<a href="/news/${a.id}">${a.urgent ? `<i>عاجل</i>` : ""}<b>${esc(a.title)}</b><small>${fmtDate(a.publishedAt)}</small></a>`).join("")}</div>
+      </div></section>` : ""}
+
+      ${SOCIALS.length ? `<section class="block h-sec h-last"><div class="container">
+        <div class="section-head reveal"><h2>انضم لمجتمعنا 🤝</h2></div>
+        <div class="h-soc reveal">${SOCIALS.map((x) => `<a class="${x.key}" href="${esc(x.url)}" target="_blank" rel="noopener"><span>${ICONS[x.icon]}</span>${{ telegram: "تيليجرام", wachannel: "القناة", wagroup: "المجموعة", instagram: "إنستغرام" }[x.key] || x.name}</a>`).join("")}</div>
       </div></section>` : ""}`;
+
+    // Scholarships rail: one section with tabs (closing soon / featured / latest)
+    {
+      const rail = $("#hRail"), dots = $("#hDots");
+      const show = (k) => {
+        const items = (tabs.find((t) => t.k === k) || tabs[0]).items;
+        rail.innerHTML = items.length ? items.map((x) => card(x).replace('class="card reveal"', 'class="card"')).join("") : emptyGrid("سيتم نشر المنح قريباً");
+        rail.scrollTo({ left: 0 });
+        dots.innerHTML = items.length > 1 ? items.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : "";
+        enhance(rail);
+      };
+      $$(".h-tab").forEach((b) => b.addEventListener("click", () => {
+        $$(".h-tab").forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-selected", o === b); });
+        show(b.dataset.t);
+      }));
+      rail.addEventListener("scroll", () => {
+        const cards = rail.children; if (!cards.length || !dots.children.length) return;
+        const w = cards[0].getBoundingClientRect().width + 14;
+        const i = Math.min(dots.children.length - 1, Math.round(Math.abs(rail.scrollLeft) / w));
+        [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i));
+      }, { passive: true });
+      const step = (dir) => { const c = rail.children[0]; if (c) rail.scrollBy({ left: dir * (c.getBoundingClientRect().width + 14), behavior: "smooth" }); };
+      $(".h-arrow.prev").onclick = () => step(1);
+      $(".h-arrow.next").onclick = () => step(-1);
+      show(tabs[0].k);
+    }
 
     // Rotating headline word
     const words = ["ممولة بالكامل", "في تركيا", "في ألمانيا", "للماجستير", "للبكالوريوس", "تغيّر حياتك"];
