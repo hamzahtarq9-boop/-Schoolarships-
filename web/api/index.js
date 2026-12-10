@@ -179,15 +179,16 @@ async function sendResetCode(email) {
 }
 
 // ---------- scholarship notifications ----------
-async function notifyScholarship(s) {
-  const [email, ph] = await Promise.all([emailScholarship(s), push.broadcast(push.scholarshipPayload(s), s.degreeLevel).catch((e) => ({ sent: 0, error: e.message }))]);
+// level: whose subscribers get it; defaults to the scholarship's level ("all" = everyone).
+async function notifyScholarship(s, level = s.degreeLevel) {
+  const [email, ph] = await Promise.all([emailScholarship(s, level), push.broadcast(push.scholarshipPayload(s), level).catch((e) => ({ sent: 0, error: e.message }))]);
   if (email.sent || ph.sent) await update(CONTENT, seed, (c) => { const it = c.scholarships.find((x) => x.id === s.id); if (it) it.notifiedAt = new Date().toISOString(); });
   return { ...email, push: ph };
 }
-async function emailScholarship(s) {
+async function emailScholarship(s, level = s.degreeLevel) {
   if (!mail.enabled()) return { sent: 0, failed: 0, total: 0, error: "email not configured" };
   const d = await load(USERS, initUsers, { fresh: true });
-  const to = d.items.filter((u) => u.verified !== false && u.notify !== false && wantsLevel(u, s.degreeLevel) && EMAIL_RE.test(u.email || ""));
+  const to = d.items.filter((u) => u.verified !== false && u.notify !== false && wantsLevel(u, level) && EMAIL_RE.test(u.email || ""));
   const r = await mail.sendMany(to.map((u) => ({ to: [u.email], ...mail.scholarshipEmail(s, u.name, mail.unsubUrl(u.id, JWT_SECRET)) })));
   return { ...r, total: to.length };
 }
@@ -403,21 +404,48 @@ const CONTENT = "content";
 const IMPORTS = require("../lib/imports");
 
 // Reads content and adds any scholarship from lib/imports.js that was never added before.
+// Imports carrying `notify` ("all" or a degree level) are announced to subscribers once:
+// the key is claimed in `notifiedKeys` with a conditional write, so only one request sends.
+const NOTIFY_IMPORTS = IMPORTS.filter((x) => x.notify);
 async function loadContent() {
-  const data = await load(CONTENT, seed, { fresh: true });
+  let data = await load(CONTENT, seed, { fresh: true });
   const done = new Set(data.imported || []);
-  if (IMPORTS.every((x) => done.has(x.key))) return data;
-  const out = await update(CONTENT, seed, (d) => {
-    d.imported = d.imported || [];
-    for (const { key, ...raw } of IMPORTS) {
-      if (d.imported.includes(key)) continue;
-      d.scholarships.push({ id: d.nextId++, ...cleanScholarship(raw), createdAt: new Date().toISOString() });
-      d.imported.push(key);
+  if (!IMPORTS.every((x) => done.has(x.key))) {
+    data = await update(CONTENT, seed, (d) => {
+      d.imported = d.imported || [];
+      d.importIds = d.importIds || {};
+      for (const { key, notify, ...raw } of IMPORTS) {
+        if (d.imported.includes(key)) continue;
+        const id = d.nextId++;
+        d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() });
+        d.imported.push(key);
+        d.importIds[key] = id;
+      }
+      return d;
+    });
+    await purgeContent().catch(() => {});
+  }
+  const sent = new Set(data.notifiedKeys || []);
+  if (NOTIFY_IMPORTS.some((x) => !sent.has(x.key))) {
+    const jobs = await update(CONTENT, seed, (d) => {
+      d.notifiedKeys = d.notifiedKeys || [];
+      const todo = [];
+      for (const x of NOTIFY_IMPORTS) {
+        if (d.notifiedKeys.includes(x.key)) continue;
+        d.notifiedKeys.push(x.key);
+        const id = (d.importIds || {})[x.key];
+        const s = d.scholarships.find((it) => (id != null ? it.id === id : it.title === x.title));
+        if (s && !s.notifiedAt) todo.push({ s, level: x.notify });
+      }
+      return todo;
+    });
+    for (const { s, level } of jobs) {
+      try { console.log("import notify", s.id, JSON.stringify(await notifyScholarship(s, level))); }
+      catch (e) { console.error("import notify failed", s.id, e); }
     }
-    return d;
-  });
-  await purgeContent().catch(() => {});
-  return out;
+    if (jobs.length) data = await load(CONTENT, seed, { fresh: true });
+  }
+  return data;
 }
 
 async function crud(req, res, key, id, clean, sortFn) {

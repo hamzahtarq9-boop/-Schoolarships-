@@ -103,6 +103,7 @@ module.exports = [
   },
   {
     key: "unsw-sydney-2027",
+    notify: "all", // يبعث إيميل + إشعار جوال لكل المشتركين مرة وحدة (كل المراحل)
     title: "منح جامعة UNSW Sydney الأسترالية 2027 — بكالوريوس وماجستير ودكتوراه",
     university: "UNSW Sydney (جامعة نيو ساوث ويلز)",
     country: "أستراليا",
