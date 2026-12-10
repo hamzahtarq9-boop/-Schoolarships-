@@ -692,3 +692,47 @@ tr:last-child td { border-bottom: 0; }
 .legal p, .legal li { line-height: 1.9; color: var(--ink); }
 .legal ul { padding-inline-start: 22px; display: grid; gap: 6px; }
 .legal a { color: var(--brand-gold); text-decoration: underline; }
+
+/* Salawat reminder */
+.slw-bg { position: fixed; inset: 0; z-index: 210; display: grid; place-items: center; padding: 18px; background: rgba(3,10,24,.66); backdrop-filter: blur(10px); animation: fade .35s; }
+.slw-bg.out { opacity: 0; transition: opacity .35s; }
+.slw-bg.out .slw { transform: scale(.94) translateY(10px); transition: transform .35s; }
+.slw { position: relative; width: min(420px, 100%); text-align: center; border-radius: 30px; padding: 34px 26px 22px; overflow: hidden; color: #fff;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(212,175,55,.22), transparent 60%),
+    repeating-conic-gradient(from 22.5deg at 50% 50%, rgba(212,175,55,.045) 0 22.5deg, transparent 22.5deg 45deg),
+    linear-gradient(160deg, #13306a, #0A1F44 55%, #061633);
+  border: 1px solid rgba(212,175,55,.55);
+  box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 0 6px rgba(10,31,68,.9), inset 0 0 0 7px rgba(212,175,55,.35);
+  animation: slw-in .6s cubic-bezier(.2,.9,.25,1.2); }
+@keyframes slw-in { from { opacity: 0; transform: scale(.85) translateY(24px); } }
+.slw-x { position: absolute; top: 14px; inset-inline-end: 14px; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; background: rgba(255,255,255,.08); color: #e9edf5; font-size: .95rem; z-index: 2; }
+.slw-star { position: relative; width: 92px; height: 92px; margin: 0 auto 10px; display: grid; place-items: center; color: #D4AF37; filter: drop-shadow(0 0 14px rgba(212,175,55,.55)); }
+.slw-star svg { position: absolute; inset: 0; animation: sp-spin 18s linear infinite; }
+.slw-star span { font-family: "Aref Ruqaa", serif; font-size: 1.35rem; line-height: 1; color: #f3d77a; animation: slw-glow 2.4s ease-in-out infinite; }
+@keyframes slw-glow { 50% { text-shadow: 0 0 18px rgba(243,215,122,.9); transform: scale(1.06); } }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+.slw-hi { color: rgba(233,237,245,.75); font-weight: 700; margin-bottom: 2px; }
+.slw h2 { font-family: "Aref Ruqaa", Cairo, serif; font-size: clamp(1.6rem, 6.5vw, 2rem); line-height: 1.6; margin: 0 0 8px;
+  background: linear-gradient(90deg, #b8932e, #f6e3a1 45%, #D4AF37 60%, #b8932e); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sp-shine 3s linear infinite; }
+@keyframes sp-shine { to { background-position: -200% 0; } }
+.slw-hadith { color: #e9edf5; opacity: .9; line-height: 1.9; font-size: .98rem; margin: 0 auto 18px; max-width: 320px; }
+.slw-hadith small { display: block; color: #D4AF37; opacity: .85; font-size: .8rem; }
+.slw-btn { position: relative; width: 100%; border: 0; cursor: pointer; border-radius: 18px; padding: 15px 16px; font: 800 1.05rem Cairo, Tajawal, sans-serif; color: #0A1F44;
+  background: linear-gradient(135deg, #f6e3a1, #D4AF37 45%, #b8932e); box-shadow: 0 10px 28px rgba(212,175,55,.35), inset 0 1px 0 rgba(255,255,255,.6); overflow: hidden; transition: transform .15s; }
+.slw-btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-120%); animation: slw-sheen 3.2s ease-in-out infinite; }
+@keyframes slw-sheen { 60%, 100% { transform: translateX(120%); } }
+.slw-btn:active { transform: scale(.97); }
+.slw-btn:focus { outline: none; }
+.slw-btn:focus-visible { outline: 2px solid #f3d77a; outline-offset: 3px; }
+.slw-btn.hit { animation: slw-hit .45s; }
+@keyframes slw-hit { 30% { transform: scale(.95); box-shadow: 0 0 0 10px rgba(212,175,55,.18), 0 10px 28px rgba(212,175,55,.45); } }
+.slw-count { margin-top: 12px; color: rgba(233,237,245,.8); font-size: .92rem; }
+.slw-count b { display: inline-block; color: #f3d77a; font-size: 1.3rem; font-family: Cairo, sans-serif; font-weight: 900; min-width: 1.5ch; }
+.slw-count b.pop { animation: slw-pop .45s; }
+@keyframes slw-pop { 40% { transform: scale(1.45); text-shadow: 0 0 14px rgba(243,215,122,.9); } }
+.slw-close { margin-top: 14px; background: transparent; border: 1px solid rgba(233,237,245,.2); color: rgba(233,237,245,.85); border-radius: 999px; padding: 8px 22px; cursor: pointer; font: 700 .92rem Cairo, Tajawal, sans-serif; transition: .25s; }
+.slw-close.gold { border-color: rgba(212,175,55,.7); color: #f3d77a; background: rgba(212,175,55,.1); }
+.slw-p { position: absolute; pointer-events: none; color: #f3d77a; font-size: 1.1rem; text-shadow: 0 0 10px rgba(243,215,122,.9); transform: translate(-50%, -50%); animation: slw-fly 1.2s ease-out forwards; z-index: 3; }
+@keyframes slw-fly { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .slw *, .slw::after, .slw-btn::after { animation: none !important; } }

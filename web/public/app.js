@@ -966,8 +966,9 @@
   function finishAuth(r, msg) {
     setUser(r.user, r.token);
     if (msg) toast(msg);
-    if (!r.user.degrees) return DegreesPick(afterLogin);
-    afterLogin();
+    const next = () => { afterLogin(); salawatGate(700); };
+    if (!r.user.degrees) return DegreesPick(next);
+    next();
   }
 
   // ---- Levels the student wants (used for email alerts) ----
@@ -1539,6 +1540,54 @@
   $("#footSocial").innerHTML = SOCIALS.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="f-soc"><span>${ICONS[x.icon]}</span>${x.name}</a>`).join("");
   // First visit: invite the student to sign in, create an account, or continue as a guest.
   // Not shown to signed-in students, search engines, or on the sign-in pages themselves.
+  // ---- Salawat reminder: shown once per visit to signed-in users ----
+  function salawatGate(delay) {
+    if (!user || sessionStorage.getItem("salawatShown") || document.querySelector(".slw-bg")) return;
+    sessionStorage.setItem("salawatShown", "1");
+    setTimeout(() => {
+      if (!user || document.querySelector(".welcome-bg")) return;
+      let count = Number(localStorage.getItem("salawatCount") || 0), tapped = 0;
+      const bg = document.createElement("div");
+      bg.className = "slw-bg";
+      bg.innerHTML = `
+        <div class="slw" role="dialog" aria-modal="true" aria-labelledby="slwTitle">
+          <button class="slw-x" aria-label="إغلاق">✕</button>
+          <div class="slw-star" aria-hidden="true"><svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="2.2"><rect x="22" y="22" width="56" height="56" rx="3"/><rect x="22" y="22" width="56" height="56" rx="3" transform="rotate(45 50 50)"/><circle cx="50" cy="50" r="21"/></g></svg><span>محمد</span></div>
+          <p class="slw-hi">أهلاً ${esc((user.name || "").split(" ")[0])} 🤍</p>
+          <h2 id="slwTitle">لا تنسَ الصلاة على النبي ﷺ</h2>
+          <p class="slw-hadith">«مَن صلّى عليَّ صلاةً واحدة، صلّى اللهُ عليه بها عشرًا»<small>رواه مسلم</small></p>
+          <button class="slw-btn" type="button"><span>اللهم صلِّ وسلّم على نبينا محمد ﷺ</span></button>
+          <div class="slw-count" aria-live="polite"><b>${count}</b> صلاة مع موقعنا</div>
+          <button class="slw-close" type="button">إغلاق</button>
+        </div>`;
+      const close = () => { bg.classList.add("out"); document.body.style.overflow = ""; setTimeout(() => bg.remove(), 350); document.removeEventListener("keydown", onKey); };
+      const onKey = (e) => { if (e.key === "Escape") close(); };
+      const btn = bg.querySelector(".slw-btn"), num = bg.querySelector(".slw-count b"), done = bg.querySelector(".slw-close");
+      btn.addEventListener("click", (e) => {
+        count++; tapped++; localStorage.setItem("salawatCount", String(count));
+        num.textContent = count; num.classList.remove("pop"); void num.offsetWidth; num.classList.add("pop");
+        btn.classList.remove("hit"); void btn.offsetWidth; btn.classList.add("hit");
+        if (navigator.vibrate) navigator.vibrate(12);
+        const r = btn.getBoundingClientRect(), card = bg.querySelector(".slw").getBoundingClientRect();
+        const x = (e.clientX || r.left + r.width / 2) - card.left, y = r.top - card.top + r.height / 2;
+        for (let i = 0; i < 9; i++) {
+          const p = document.createElement("span");
+          p.className = "slw-p"; p.textContent = i % 3 ? "✦" : "✧";
+          p.style.left = x + "px"; p.style.top = y + "px";
+          p.style.setProperty("--dx", (Math.random() * 180 - 90).toFixed(0) + "px");
+          p.style.setProperty("--dy", (-80 - Math.random() * 120).toFixed(0) + "px");
+          p.style.setProperty("--r", (Math.random() * 60 - 30).toFixed(0) + "deg");
+          p.style.animationDelay = (i * 25) + "ms";
+          bg.querySelector(".slw").appendChild(p); setTimeout(() => p.remove(), 1400);
+        }
+        if (tapped === 1) { done.textContent = "جزاك الله خيراً 🤍"; done.classList.add("gold"); }
+      });
+      bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest(".slw-x") || e.target.closest(".slw-close")) close(); });
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(bg); document.body.style.overflow = "hidden";
+    }, delay);
+  }
+
   function welcomeGate() {
     const seen = Number(localStorage.getItem("welcomeSeen") || 0);
     if (user || Date.now() - seen < 3 * 86400000 || /bot|crawl|spider|lighthouse|preview|facebookexternalhit|whatsapp|telegram/i.test(navigator.userAgent)) return;
@@ -1611,4 +1660,5 @@
   window.addEventListener("popstate", route);
   route().finally(() => window.hideSplash && window.hideSplash());
   welcomeGate();
+  if (!/^\/(login|register|admin)/.test(location.pathname)) salawatGate(sessionStorage.getItem("splashSeen") ? 800 : 2000);
 })();
