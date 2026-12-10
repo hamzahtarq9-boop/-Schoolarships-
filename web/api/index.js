@@ -724,6 +724,51 @@ async function moeRoute(req, res, parts) {
   return send(res, 201, { ok: true, to: MOE_EMAIL, cc: u.email }, NO_STORE);
 }
 
+// ---------- Site ratings (5 stars + comment), from the rating popup ----------
+const initRatings = () => ({ nextId: 1, items: [] });
+const ratingSummary = (items) => ({ count: items.length, avg: items.length ? Math.round((items.reduce((t, x) => t + x.stars, 0) / items.length) * 10) / 10 : 0, dist: [1, 2, 3, 4, 5].map((n) => items.filter((x) => x.stars === n).length) });
+async function ratingsRoute(req, res, parts) {
+  if (req.method === "GET" && parts[1] === "summary") {
+    const d = await load("ratings", initRatings);
+    return send(res, 200, ratingSummary(d.items), { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" });
+  }
+  if (req.method === "POST" && !parts[1]) {
+    const b = await readBody(req);
+    if (b.website) return send(res, 201, { ok: true }, NO_STORE); // honeypot
+    const stars = Number(b.stars);
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw fail(400, "Invalid rating");
+    const comment = str(b.comment, 1000);
+    const device = (str(b.device, 40) || "").replace(/[^\w-]/g, "") || null;
+    const who = userIdFrom(req);
+    let name = str(b.name, 60);
+    if (who) { const u = (await load(USERS, initUsers)).items.find((x) => x.id === who.id); if (u) name = u.name; }
+    const now = new Date().toISOString();
+    let isNew = true;
+    await update("ratings", initRatings, (d) => {
+      if (d.items.filter((x) => Date.now() - Date.parse(x.at) < 86400000).length >= 500) throw fail(429, "Too many ratings today");
+      // One rating per account or device: a second one replaces the first.
+      const old = d.items.find((x) => (who && x.userId === who.id) || (device && x.device === device));
+      if (old) { isNew = false; Object.assign(old, { stars, comment, name, userId: who ? who.id : old.userId, at: now }); }
+      else d.items.push({ id: d.nextId++, stars, comment, name, userId: who ? who.id : null, device, at: now });
+    });
+    if (comment || stars <= 3) {
+      await update("messages", initMessages, (d) => {
+        d.items.push({ id: d.nextId++, kind: "rating", name: name || "زائر", email: null, phone: null, message: `${"⭐".repeat(stars)} (${stars}/5)${isNew ? "" : " — تعديل تقييم سابق"}${comment ? "\n" + comment : ""}`, submittedAt: now });
+        if (d.items.length > 1000) d.items = d.items.slice(-1000);
+      }).catch((e) => console.error("rating log failed", e));
+    }
+    return send(res, 201, { ok: true }, NO_STORE);
+  }
+  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  const d = await load("ratings", initRatings, { fresh: true });
+  if (req.method === "GET" && !parts[1]) return send(res, 200, { ...ratingSummary(d.items), items: d.items.slice().sort(newest) }, NO_STORE);
+  if (req.method === "DELETE" && /^\d+$/.test(parts[1] || "")) {
+    await update("ratings", initRatings, (x) => { x.items = x.items.filter((r) => r.id !== Number(parts[1])); });
+    return send(res, 204, undefined, NO_STORE);
+  }
+  throw fail(405, "Method not allowed");
+}
+
 const newest = (a, b) => b.id - a.id;
 const initMessages = () => ({ nextId: 1, items: [] });
 
@@ -773,6 +818,9 @@ module.exports = async (req, res) => {
           ? { "Cache-Control": "public, max-age=3600", "Vercel-CDN-Cache-Control": "public, max-age=31536000" }
           : SHORT_CACHE);
       }
+
+      case "ratings":
+        return await ratingsRoute(req, res, parts);
 
       case "moe":
         return await moeRoute(req, res, parts);

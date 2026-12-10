@@ -1442,16 +1442,17 @@
   async function Admin(tab = "scholarships") {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
-    let sch, news, msgs = [], users = [], pushStats = null;
+    let sch, news, msgs = [], users = [], pushStats = null, rates = null;
     try {
       [sch, news] = await Promise.all([loadScholarships(true), loadNews(true)]);
       if (tab === "messages") msgs = await api("/contact", { auth: true });
       if (tab === "users") users = await api("/users", { auth: true });
       if (tab === "push") pushStats = await api("/push/stats", { auth: true });
+      if (tab === "ratings") rates = await api("/ratings", { auth: true });
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
     let body = "";
     if (tab === "giveaway") { go("/giveaway"); return; }
     if (tab === "scholarships") body = `
@@ -1478,9 +1479,22 @@
     if (tab === "messages") body = `
       <div class="table-wrap"><table>
         <tr><th>النوع</th><th>الاسم</th><th>التواصل</th><th>الرسالة</th><th>التاريخ</th><th></th></tr>
-        ${msgs.map((m) => `<tr><td>${m.kind === "moe" ? `<span class="tag green">📜 شهادة الوزارة</span>` : m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
+        ${msgs.map((m) => `<tr><td>${m.kind === "rating" ? `<span class="tag amber">⭐ تقييم</span>` : m.kind === "moe" ? `<span class="tag green">📜 شهادة الوزارة</span>` : m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
           <td><button class="btn btn-danger btn-sm" data-del="${m.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد رسائل</td></tr>`}
       </table></div>`;
+    if (tab === "ratings") {
+      const max = Math.max(1, ...rates.dist);
+      body = `
+      <div class="rt-admin">
+        <div class="rt-admin-avg"><b>${rates.avg || "—"}</b><span>${"★".repeat(Math.round(rates.avg))}<i>${"★".repeat(5 - Math.round(rates.avg))}</i></span><small>${rates.count} تقييم</small></div>
+        <div class="rt-admin-dist">${[5, 4, 3, 2, 1].map((n) => `<div><span>${n} ★</span><i><em style="width:${(rates.dist[n - 1] / max) * 100}%"></em></i><b>${rates.dist[n - 1]}</b></div>`).join("")}</div>
+      </div>
+      <div class="table-wrap"><table>
+        <tr><th>التقييم</th><th>الاسم</th><th>التعليق</th><th>التاريخ</th><th></th></tr>
+        ${rates.items.map((r) => `<tr><td style="white-space:nowrap;color:#d99a06;font-size:1.1rem">${"★".repeat(r.stars)}<span style="color:var(--line)">${"★".repeat(5 - r.stars)}</span></td><td>${esc(r.name || "زائر")}${r.userId ? ` <span class="tag blue">عضو</span>` : ""}</td><td style="white-space:pre-line;max-width:460px">${r.comment ? esc(r.comment) : `<span class="muted">بدون تعليق</span>`}</td><td>${fmtDate(r.at)}</td>
+          <td><button class="btn btn-danger btn-sm" data-del="${r.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">لا توجد تقييمات بعد</td></tr>`}
+      </table></div>`;
+    }
     if (tab === "push") body = `
       <div class="panel" style="max-width:620px">
         <h2>🔔 إشعارات الجوال</h2>
@@ -1512,7 +1526,7 @@
 
     $("#logout").onclick = () => { localStorage.removeItem("adminToken"); store.scholarships = store.news = null; AdminLogin(); };
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
-    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users" }[tab];
+    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings" }[tab];
     const items = tab === "scholarships" ? sch : news;
     const add = $("#addBtn"); if (add) add.onclick = () => openEditor(tab, null);
     $$("[data-edit]").forEach((b) => (b.onclick = () => openEditor(tab, items.find((x) => String(x.id) === b.dataset.edit))));
@@ -1772,6 +1786,42 @@
   $("#footSocial").innerHTML = SOCIALS.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="f-soc"><span>${ICONS[x.icon]}</span>${x.name}</a>`).join("");
   // First visit: invite the student to sign in, create an account, or continue as a guest.
   // Not shown to signed-in students, search engines, or on the sign-in pages themselves.
+  // ---- Rating popup (rate.js): on a return visit, after some time on the site ----
+  // Visits are counted once per browser session. Not shown again after rating; after
+  // "later" it waits 5 days, and stops after 3 dismissals.
+  function rateGate() {
+    const K = { visits: "rtVisits", done: "rtDone", next: "rtNextAt", skips: "rtSkips" };
+    try {
+      if (!sessionStorage.getItem("rtCounted")) {
+        sessionStorage.setItem("rtCounted", "1");
+        // Visitors from before this feature (welcome already seen) count as returning.
+        let v = Number(localStorage.getItem(K.visits) || (localStorage.getItem("welcomeSeen") ? 1 : 0));
+        localStorage.setItem(K.visits, String(v + 1));
+      }
+      if (localStorage.getItem(K.done) || Number(localStorage.getItem(K.skips) || 0) >= 3) return;
+      if (Number(localStorage.getItem(K.visits)) < 2 || Date.now() < Number(localStorage.getItem(K.next) || 0)) return;
+    } catch { return; }
+    const device = () => { let d = localStorage.getItem("rtDevice"); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("rtDevice", d); } return d; };
+    let tries = 0;
+    const show = async () => {
+      if (sessionStorage.getItem("rtShown")) return;
+      const busy = /^\/(admin|login|register|certificate)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, #splash:not(.done)") || document.hidden;
+      if (busy) { if (++tries < 20) setTimeout(show, 15000); return; }
+      sessionStorage.setItem("rtShown", "1");
+      try {
+        if (!window.RATE) await (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/rate.js?v=1"));
+      } catch { return; }
+      window.RATE.open({
+        api, toast, icons: ICONS, user: () => user, device,
+        onClose(rated) {
+          if (rated) localStorage.setItem(K.done, String(Date.now()));
+          else { localStorage.setItem(K.next, String(Date.now() + 5 * 86400000)); localStorage.setItem(K.skips, String(Number(localStorage.getItem(K.skips) || 0) + 1)); }
+        },
+      });
+    };
+    setTimeout(show, 40000);
+  }
+
   // ---- Salawat reminder: shown once per visit to signed-in users ----
   function salawatGate(delay) {
     if (!user || sessionStorage.getItem("salawatShown") || document.querySelector(".slw-bg")) return;
@@ -2117,5 +2167,6 @@
   window.addEventListener("popstate", route);
   Promise.race([I18N.ready, new Promise((ok) => setTimeout(ok, 6000))]).then(route).finally(() => window.hideSplash && window.hideSplash());
   welcomeGate();
+  rateGate();
   if (!/^\/(login|register|admin)/.test(location.pathname)) salawatGate(sessionStorage.getItem("splashSeen") ? 800 : 2000);
 })();
