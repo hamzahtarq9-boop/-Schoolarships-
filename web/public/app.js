@@ -1027,8 +1027,8 @@
         } catch (err) { toast(err.status === 502 ? "تعذّر إرسال رمز التحقق، حاول لاحقاً" : "تعذّر الدخول عبر Google، حاول مجدداً"); }
       },
     });
-    const w = Math.min(380, slot.clientWidth || 320);
-    google.accounts.id.renderButton(slot.querySelector(".g-btn"), { theme: document.documentElement.dataset.theme === "dark" ? "filled_black" : "outline", size: "large", shape: "pill", text: text, locale: "ar", width: w });
+    const w = Math.max(200, Math.min(400, slot.clientWidth || 320));
+    google.accounts.id.renderButton(slot.querySelector(".g-btn"), { theme: "outline", size: "large", shape: "pill", text: text, locale: "ar", width: w });
     slot.hidden = false;
   }
 

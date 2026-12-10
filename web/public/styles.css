@@ -599,6 +599,9 @@ tr:last-child td { border-bottom: 0; }
 /* Sign-in extras: Google button, forgot link, level picker */
 .g-slot { display: grid; gap: 14px; justify-items: center; }
 .g-btn { min-height: 44px; display: flex; justify-content: center; width: 100%; }
+/* The site's dark color-scheme makes the browser paint Google's iframe white; keep it light so it stays transparent. */
+.g-btn, .g-btn iframe { color-scheme: light; }
+.g-btn iframe { border-radius: 999px; }
 .or-line { display: flex; align-items: center; gap: 12px; width: 100%; color: var(--muted); font-size: .85rem; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .forgot { text-align: start; margin-top: -6px; }
