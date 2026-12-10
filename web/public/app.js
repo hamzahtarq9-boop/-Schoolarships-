@@ -876,6 +876,18 @@
     if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t && t.tagName === "DETAILS") t.open = true; }
   }
 
+  // ---------- Privacy & terms (text lives in /legal.js) ----------
+  async function Privacy() {
+    if (!window.LEGAL_DATA) await new Promise((ok, no) => {
+      const s = document.createElement("script"); s.src = "/legal.js?v=1";
+      s.onload = ok; s.onerror = no; document.head.appendChild(s);
+    });
+    const L = window.LEGAL_DATA;
+    app.innerHTML = `
+      <div class="page-head"><div class="container"><h1>سياسة الخصوصية وشروط الاستخدام</h1><p>آخر تحديث: ${esc(L.updated)}</p></div></div>
+      <div class="container" style="padding:30px 0 60px;max-width:900px"><div class="panel legal">${L.html}</div></div>`;
+  }
+
   function About() {
     app.innerHTML = `
       <div class="page-head"><div class="container"><h1>من نحن</h1><p>${esc(SITE)} — منح دراسية</p></div></div>
@@ -1502,6 +1514,7 @@
       else if (parts[0] === "news") await News();
       else if (parts[0] === "faq") await Faq();
       else if (parts[0] === "about") About();
+      else if (parts[0] === "privacy") await Privacy();
       else if (parts[0] === "contact") Contact();
       else if (parts[0] === "services") Services(params);
       else if (parts[0] === "login") Login();
@@ -1527,7 +1540,7 @@
   function welcomeGate() {
     const seen = Number(localStorage.getItem("welcomeSeen") || 0);
     if (user || Date.now() - seen < 3 * 86400000 || /bot|crawl|spider|lighthouse|preview|facebookexternalhit|whatsapp|telegram/i.test(navigator.userAgent)) return;
-    if (/^\/(login|register|account|admin)/.test(location.pathname)) return;
+    if (/^\/(login|register|account|admin|privacy)/.test(location.pathname)) return;
     const bg = document.createElement("div");
     bg.className = "welcome-bg";
     bg.innerHTML = `
@@ -1555,7 +1568,7 @@
       if (w) { e.preventDefault(); sessionStorage.setItem("afterLogin", here()); close(); go(w.getAttribute("href")); }
     });
     setTimeout(() => {
-      if (user || /^\/(login|register|account|admin)/.test(location.pathname)) return;
+      if (user || /^\/(login|register|account|admin|privacy)/.test(location.pathname)) return;
       document.body.appendChild(bg); document.body.style.overflow = "hidden";
       document.addEventListener("keydown", onKey);
       bg.querySelector(".btn-gold").focus({ preventScroll: true });

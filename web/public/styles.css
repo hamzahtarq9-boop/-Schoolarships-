@@ -681,3 +681,11 @@ tr:last-child td { border-bottom: 0; }
 .welcome-x { position: absolute; top: 12px; inset-inline-end: 12px; z-index: 1; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; background: rgba(255,255,255,.14); color: #fff; font-size: .9rem; }
 .hero.search-open { z-index: 5; }
 .hero-grid > * { min-width: 0; }
+
+/* Privacy & terms */
+.legal h2 { margin-top: 26px; }
+.legal h2:first-child { margin-top: 0; }
+.legal h3 { font-size: 1.05rem; font-weight: 800; margin: 20px 0 8px; color: var(--ink); }
+.legal p, .legal li { line-height: 1.9; color: var(--ink); }
+.legal ul { padding-inline-start: 22px; display: grid; gap: 6px; }
+.legal a { color: var(--brand-gold); text-decoration: underline; }

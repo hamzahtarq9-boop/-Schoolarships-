@@ -18,6 +18,7 @@ const PAGES = {
   news: { path: "/news", title: "أخبار المنح الدراسية ومواعيد التقديم", desc: "آخر الإعلانات والتحديثات حول المنح الدراسية ومواعيد التقديم لطلاب فلسطين والتوجيهي." },
   faq: { path: "/faq", title: "الأسئلة الشائعة عن المنح الدراسية", desc: "إجابات مبسطة: شو يعني منحة ممولة بالكامل؟ الفرق بين Motivation Letter و Cover Letter، الأوراق المطلوبة، تعهد اللغة، وكيف تستعد للآيلتس والمقابلة." },
   about: { path: "/about", title: "من نحن", desc: "Tawjihi Channel منصة مجانية تساعد طلاب التوجيهي والخريجين في غزة وفلسطين والوطن العربي في الوصول إلى المنح الدراسية الموثوقة." },
+  privacy: { path: "/privacy", title: "سياسة الخصوصية وشروط الاستخدام", desc: "كيف يتعامل موقع Tawjihi Channel مع بياناتك: ما نجمعه، كيف نستخدمه، وكيف تحذف حسابك. وشروط استخدام الموقع." },
   contact: { path: "/contact", title: "تواصل معنا", desc: "عندك سؤال أو تعرف منحة نضيفها؟ تواصل معنا عبر الموقع أو الواتساب أو التليجرام." },
   login: { path: "/login", title: "تسجيل الدخول", noindex: true },
   register: { path: "/register", title: "إنشاء حساب مجاني", noindex: true },
@@ -115,6 +116,7 @@ function renderPage({ page, scholarship, id, news }) {
     const p = PAGES[page];
     meta = { title: p.title, desc: p.desc || PAGES.scholarships.desc, url: SITE_URL + p.path, image: DEFAULT_IMAGE, noindex: p.noindex };
     if (page === "faq") { meta.extra = faqJsonLd(); body = faqBody(); }
+    if (page === "privacy") body = `<article class="container" style="padding:40px 0"><h1>${esc(p.title)}</h1>${require("../public/legal.js").html}</article>`;
   }
   let html = getTemplate().replace(/<!--SEO-->[\s\S]*?<!--\/SEO-->/, `<!--SEO-->\n  ${headTags(meta)}\n  <!--/SEO-->`);
   if (body) html = html.replace('<main id="app"></main>', `<main id="app">${body}</main>`);
@@ -148,6 +150,7 @@ function sitemap(content) {
     { loc: "/faq", lastmod: today, priority: "0.6", changefreq: "monthly" },
     { loc: "/about", lastmod: today, priority: "0.3", changefreq: "monthly" },
     { loc: "/contact", lastmod: today, priority: "0.3", changefreq: "monthly" },
+    { loc: "/privacy", lastmod: today, priority: "0.2", changefreq: "yearly" },
     ...content.scholarships.map((s) => ({ loc: `/scholarship/${s.id}`, lastmod: day(s.updatedAt || s.createdAt), priority: "0.8", changefreq: "weekly" })),
     ...(content.announcements || []).map((a) => ({ loc: `/news/${a.id}`, lastmod: day(a.publishedAt), priority: "0.5", changefreq: "monthly" })),
   ];
