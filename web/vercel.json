@@ -115,7 +115,8 @@
   ],
   "functions": {
     "api/index.js": {
-      "includeFiles": "public/{index.html,faq-data.js,legal.js}"
+      "includeFiles": "public/{index.html,faq-data.js,legal.js,app.js,checklist.js}",
+      "maxDuration": 60
     }
   }
 }

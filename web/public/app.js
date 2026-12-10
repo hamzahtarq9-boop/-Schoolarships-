@@ -20,7 +20,11 @@
   const lines = (s) => String(s || "").split(/\n|•/).map((x) => x.trim().replace(/^[-–*]\s*/, "")).filter(Boolean);
   const endOf = (d) => new Date(d + "T23:59:59");
   const daysLeft = (d) => (d ? Math.ceil((endOf(d) - new Date()) / 86400000) : null);
-  const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" }) : "—");
+  const I18N = window.I18N || { lang: "ar", locale: "ar-EG", t: (x) => x };
+  const LOCALE = I18N.locale;
+  const LQ = I18N.lang === "ar" ? "" : "lang=" + I18N.lang;
+  const withLang = (list) => { (Array.isArray(list) ? list : [list]).forEach((s) => s && s.countryAr && FLAGS[s.countryAr] && (FLAGS[s.country] = FLAGS[s.countryAr])); return list; };
+  const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(LOCALE, { year: "numeric", month: "long", day: "numeric" }) : "—");
   const flagOf = (c) => FLAGS[c] || "🎓";
   const toast = (msg, ms = 2800) => { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms); };
   const adminToken = () => localStorage.getItem("adminToken");
@@ -45,18 +49,18 @@
   // ---------- Data ----------
   const store = { scholarships: null, news: null };
   // When the admin is logged in, always read the latest data (bypasses caches).
-  const fresh = () => (adminToken() ? { q: "?fresh=1", o: { auth: true } } : { q: "", o: {} });
+  const fresh = () => (adminToken() ? { q: "?fresh=1", o: { auth: true } } : { q: LQ ? "?" + LQ : "", o: {} });
   async function loadScholarships(force) {
     if (!store.scholarships || force) {
       const f = fresh();
-      store.scholarships = await api("/scholarships" + f.q, f.o).catch((e) => { if (f.q) { localStorage.removeItem("adminToken"); return api("/scholarships"); } throw e; });
+      store.scholarships = withLang(await api("/scholarships" + f.q, f.o).catch((e) => { if (f.o.auth) { localStorage.removeItem("adminToken"); return api("/scholarships"); } throw e; }));
     }
     return store.scholarships;
   }
   async function loadNews(force) {
     if (!store.news || force) {
       const f = fresh();
-      store.news = await api("/announcements" + f.q, f.o).catch((e) => { if (f.q) return api("/announcements"); throw e; });
+      store.news = await api("/announcements" + f.q, f.o).catch((e) => { if (f.o.auth) return api("/announcements"); throw e; });
     }
     return store.news.slice().sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
   }
@@ -477,7 +481,7 @@
               <form class="hs-bar" id="heroSearch" role="search" autocomplete="off">
                 <svg class="hs-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input name="q" id="heroQ" aria-label="ابحث عن منحة" role="combobox" aria-expanded="false" aria-controls="hsPanel" aria-autocomplete="list">
-                <span class="hs-ph" id="hsPh" aria-hidden="true"></span>
+                <span class="hs-ph" id="hsPh" aria-hidden="true" data-notr></span>
                 <button type="button" class="hs-clear" id="hsClear" aria-label="مسح" hidden>✕</button>
                 <kbd class="hs-kbd" aria-hidden="true">/</kbd>
                 <button class="hs-go" aria-label="ابحث"><span>ابحث</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -636,12 +640,13 @@
     const url = (t) => { const p = new URLSearchParams(); if (t) p.set("q", t); if (filter === "full") p.set("coverage", "Fully Funded"); else if (filter) p.set("degree", filter); return "/scholarships" + (p.toString() ? "?" + p : ""); };
 
     // Typewriter placeholder with real examples
-    const examples = ["منحة الحكومة التركية…", "ماجستير في ألمانيا…", "منح ممولة بالكامل…", "Erasmus Mundus…", "دكتوراه في ماليزيا…"];
+    const examples = ["منحة الحكومة التركية…", "ماجستير في ألمانيا…", "منح ممولة بالكامل…", "Erasmus Mundus…", "دكتوراه في ماليزيا…"].map(I18N.t);
+    const lookFor = I18N.t("ابحث عن") + " ";
     let ei = 0, ci = 0, del = false;
     const type = () => {
       if (!document.body.contains(ph)) return;
       const w = examples[ei];
-      ph.textContent = "ابحث عن " + w.slice(0, ci);
+      ph.textContent = lookFor + w.slice(0, ci);
       if (!del && ci < w.length) ci++; else if (!del) { del = true; return setTimeout(type, 1500); }
       else if (ci > 0) ci--; else { del = false; ei = (ei + 1) % examples.length; }
       setTimeout(type, del ? 35 : 70);
@@ -785,7 +790,7 @@
   async function Detail(id) {
     const list = await loadScholarships();
     let s = list.find((x) => String(x.id) === String(id));
-    if (!s) { try { s = await api("/scholarships/" + encodeURIComponent(id)); } catch {} }
+    if (!s) { try { s = withLang(await api("/scholarships/" + encodeURIComponent(id) + (LQ ? "?" + LQ : ""))); } catch {} }
     if (!s) { app.innerHTML = `<div class="container" style="padding:80px 0"><div class="empty"><h2>المنحة غير موجودة</h2><a class="btn btn-primary" href="/scholarships" style="margin-top:12px">كل المنح</a></div></div>`; return; }
     document.title = s.title + " — " + SITE;
     const related = list.filter((x) => x.id !== s.id && (x.country === s.country || x.degreeLevel === s.degreeLevel)).slice(0, 3);
@@ -897,7 +902,7 @@
 
   // ---------- FAQ ----------
   // Questions live in /faq-data.js (also used by the server for Google's FAQ markup).
-  const loadFaq = () => window.FAQ_DATA ? Promise.resolve(window.FAQ_DATA) : new Promise((ok, no) => {
+  const loadFaq = () => I18N.faq ? Promise.resolve(I18N.faq) : window.FAQ_DATA ? Promise.resolve(window.FAQ_DATA) : new Promise((ok, no) => {
     const s = document.createElement("script"); s.src = "/faq-data.js?v=11";
     s.onload = () => ok(window.FAQ_DATA); s.onerror = no; document.head.appendChild(s);
   });
@@ -945,6 +950,7 @@
 
   // ---------- Privacy & terms (text lives in /legal.js) ----------
   async function Privacy() {
+    if (I18N.legal) window.LEGAL_DATA = I18N.legal;
     if (!window.LEGAL_DATA) await new Promise((ok, no) => {
       const s = document.createElement("script"); s.src = "/legal.js?v=3";
       s.onload = ok; s.onerror = no; document.head.appendChild(s);
@@ -2053,7 +2059,7 @@
     if (href !== here()) go(href); else window.scrollTo({ top: 0, behavior: "smooth" });
   });
   window.addEventListener("popstate", route);
-  route().finally(() => window.hideSplash && window.hideSplash());
+  Promise.race([I18N.ready, new Promise((ok) => setTimeout(ok, 6000))]).then(route).finally(() => window.hideSplash && window.hideSplash());
   welcomeGate();
   if (!/^\/(login|register|admin)/.test(location.pathname)) salawatGate(sessionStorage.getItem("splashSeen") ? 800 : 2000);
 })();

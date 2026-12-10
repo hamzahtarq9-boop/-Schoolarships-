@@ -8,6 +8,7 @@ const seo = require("../lib/seo");
 const mail = require("../lib/mail");
 const push = require("../lib/push");
 const indexnow = require("../lib/indexnow");
+const i18n = require("../lib/i18n");
 const crypto = require("crypto");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
@@ -31,6 +32,7 @@ const CDN_CACHE = {
   "Vercel-Cache-Tag": CONTENT_TAG,
 };
 // Text responses (HTML, XML) share the content CDN cache and its purge tag.
+const SHORT_CACHE = { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=60" };
 const sendText = (res, status, text, type) => {
   res.statusCode = status;
   res.setHeader("Content-Type", type);
@@ -470,13 +472,16 @@ async function crud(req, res, key, id, clean, sortFn) {
     const admin = req.query.fresh === "1" && (await requireAdmin(req));
     // Reads go straight to origin storage; the CDN in front keeps this rare.
     const data = await loadContent();
-    const headers = admin ? NO_STORE : CDN_CACHE;
-    if (id != null) {
-      const item = data[key].find((x) => x.id === id);
-      if (!item) throw fail(404, "Not found");
-      return send(res, 200, item, headers);
+    let headers = admin ? NO_STORE : CDN_CACHE;
+    let items = id != null ? data[key].filter((x) => x.id === id) : data[key].slice().sort(sortFn);
+    if (id != null && !items.length) throw fail(404, "Not found");
+    const lang = req.query.lang;
+    if (!admin && i18n.LANGS.includes(lang)) {
+      const t = await i18n.content(items, key, lang);
+      items = t.items;
+      if (!t.complete) headers = SHORT_CACHE;
     }
-    return send(res, 200, data[key].slice().sort(sortFn), headers);
+    return send(res, 200, id != null ? items[0] : items, headers);
   }
 
   if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
@@ -551,6 +556,20 @@ module.exports = async (req, res) => {
       case "sitemap": {
         const data = await loadContent();
         return sendText(res, 200, seo.sitemap(data), "application/xml; charset=utf-8");
+      }
+
+      // Translations for the language switcher (English / Russian).
+      case "i18n": {
+        const lang = req.query.lang;
+        if (!i18n.LANGS.includes(lang)) throw fail(404, "Not found");
+        if (req.method === "POST") {
+          const b = await readBody(req);
+          return send(res, 200, await i18n.extra(Array.isArray(b.q) ? b.q : [], lang), NO_STORE);
+        }
+        const d = await i18n.dictionary(lang);
+        return send(res, 200, d, d.complete
+          ? { "Cache-Control": "public, max-age=3600", "Vercel-CDN-Cache-Control": "public, max-age=31536000" }
+          : SHORT_CACHE);
       }
 
       case "health":
