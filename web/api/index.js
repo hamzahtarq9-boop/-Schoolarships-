@@ -6,6 +6,7 @@ const { load, update } = require("../lib/store");
 const seed = require("../lib/seed");
 const seo = require("../lib/seo");
 const mail = require("../lib/mail");
+const push = require("../lib/push");
 const crypto = require("crypto");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
@@ -178,11 +179,15 @@ async function sendResetCode(email) {
 
 // ---------- scholarship notifications ----------
 async function notifyScholarship(s) {
+  const [email, ph] = await Promise.all([emailScholarship(s), push.broadcast(push.scholarshipPayload(s), s.degreeLevel).catch((e) => ({ sent: 0, error: e.message }))]);
+  if (email.sent || ph.sent) await update(CONTENT, seed, (c) => { const it = c.scholarships.find((x) => x.id === s.id); if (it) it.notifiedAt = new Date().toISOString(); });
+  return { ...email, push: ph };
+}
+async function emailScholarship(s) {
   if (!mail.enabled()) return { sent: 0, failed: 0, total: 0, error: "email not configured" };
   const d = await load(USERS, initUsers, { fresh: true });
   const to = d.items.filter((u) => u.verified !== false && u.notify !== false && wantsLevel(u, s.degreeLevel) && EMAIL_RE.test(u.email || ""));
   const r = await mail.sendMany(to.map((u) => ({ to: [u.email], ...mail.scholarshipEmail(s, u.name, mail.unsubUrl(u.id, JWT_SECRET)) })));
-  if (r.sent) await update(CONTENT, seed, (c) => { const it = c.scholarships.find((x) => x.id === s.id); if (it) it.notifiedAt = new Date().toISOString(); });
   return { ...r, total: to.length };
 }
 const userToken = (u) => sign({ sub: "u:" + u.id, role: "user", pwv: u.pwv });
@@ -515,6 +520,35 @@ module.exports = async (req, res) => {
 
       case "users":
         return await usersRoute(req, res, parts);
+
+      case "push": {
+        const m = req.method;
+        if (m === "GET" && parts[1] === "key") return send(res, 200, { key: push.publicKey() || null }, NO_STORE);
+        if (m === "POST" && parts[1] === "subscribe") {
+          if (!push.enabled()) throw fail(503, "Push is not configured");
+          const who = userIdFrom(req);
+          if (!(await push.subscribe(await readBody(req), who && who.id))) throw fail(400, "Invalid subscription");
+          return send(res, 200, { ok: true }, NO_STORE);
+        }
+        if (m === "POST" && parts[1] === "unsubscribe") {
+          const b = await readBody(req);
+          await push.unsubscribe(b.endpoint);
+          return send(res, 200, { ok: true }, NO_STORE);
+        }
+        if (m === "GET" && parts[1] === "stats") {
+          if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+          return send(res, 200, { enabled: push.enabled(), subscribers: await push.count() }, NO_STORE);
+        }
+        if (m === "POST" && parts[1] === "test") {
+          if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+          const b = await readBody(req);
+          const title = String(b.title || "").trim().slice(0, 100), body = String(b.body || "").trim().slice(0, 240);
+          const u = String(b.url || "/").trim();
+          if (!title) throw fail(400, "Title is required");
+          return send(res, 200, await push.broadcast({ title, body, url: /^\/[^/]/.test(u) || u === "/" ? u : "/", tag: "msg-" + Date.now() }), NO_STORE);
+        }
+        throw fail(404, "Not found");
+      }
 
       case "contact": {
         const id = numId();

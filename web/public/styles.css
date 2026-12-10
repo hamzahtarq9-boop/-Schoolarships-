@@ -955,3 +955,13 @@ section.block.h-sec.h-last { padding-bottom: 50px; }
 .ib-txt b { white-space: normal; line-height: 1.35; font-size: .95rem; }
 .ins-go { padding: 10px 14px; }
 @media (max-width: 380px) { .ib-ico img { width: 40px; height: 40px; } }
+
+/* Push prompt */
+.ib-bell { position: relative; flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, #f6e3a1, #D4AF37); box-shadow: 0 4px 14px rgba(212,175,55,.35); }
+.ib-bell svg { width: 26px; height: 26px; fill: none; stroke: #0A1F44; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; animation: ib-ring-bell 2.6s 1s ease-in-out infinite; }
+.ib-bell i { position: absolute; top: 8px; inset-inline-end: 8px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; border: 2px solid #f3d77a; animation: ib-dot 2.6s 1s infinite; }
+@keyframes ib-ring-bell { 0%, 50%, 100% { transform: rotate(0); } 5% { transform: rotate(16deg); } 10% { transform: rotate(-14deg); } 15% { transform: rotate(10deg); } 20% { transform: rotate(-6deg); } 25% { transform: rotate(0); } }
+@keyframes ib-dot { 0%, 100% { transform: scale(1); } 8% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .ib-bell svg, .ib-bell i { animation: none; } }
+.ins-bar:not(.ask) .ib-later { display: none; }
+.ins-bar.ask .ib-later { animation: ib-fade .35s ease; }

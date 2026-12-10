@@ -2,7 +2,7 @@
 // - Pages: network first, fall back to the last saved copy, then to /offline.html.
 // - Static files (css/js/images/fonts): served from cache, refreshed in the background.
 // - API: public GET lists are network first with a cached fallback; everything else is never cached.
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = "static-" + VERSION;
 const PAGES = "pages-" + VERSION;
 const DATA = "data-" + VERSION;
@@ -60,4 +60,35 @@ self.addEventListener("fetch", (e) => {
       return hit || net;
     }));
   }
+});
+
+// ---------- Push notifications ----------
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  const title = d.title || "Tawjihi Channel — منح دراسية";
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || "في منحة جديدة على الموقع 🎓",
+    icon: "/icon-192.png",
+    badge: "/badge-96.png",
+    dir: "rtl",
+    lang: "ar",
+    tag: d.tag || undefined,
+    renotify: Boolean(d.tag),
+    vibrate: [120, 60, 120],
+    data: { url: d.url || "/" },
+    actions: [{ action: "open", title: "عرض المنحة" }],
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const w of wins) {
+      if (new URL(w.url).origin === self.location.origin && "navigate" in w) { await w.focus(); return w.navigate(url); }
+    }
+    return self.clients.openWindow(url);
+  })());
 });

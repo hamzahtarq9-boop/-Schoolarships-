@@ -1279,7 +1279,12 @@
         <div><label>🎯 المنح اللي بتهمني</label>${degreeChips(user.degrees || ["all"])}</div>
         <label class="check"><input type="checkbox" name="notify" ${user.notify !== false ? "checked" : ""}> 📧 أرسلوا لي إيميل لما تنزل منحة جديدة</label>
         <button class="btn btn-primary">💾 حفظ</button>
-      </form>`;
+      </form>
+      <div class="panel push-panel" style="max-width:520px;margin-top:16px">
+        <h2>🔔 إشعارات الجوال</h2>
+        <p class="muted">بيوصلك إشعار على جوالك أول ما تنزل منحة جديدة، حتى لو الموقع مسكّر.</p>
+        <button class="btn btn-ghost" data-push>🔔 فعّل إشعارات المنح</button>
+      </div>`;
     if (tab === "password") body = `
       <form class="panel form" id="pwForm" style="max-width:520px">
         <h2>${user.hasPassword === false ? "تعيين كلمة مرور" : "تغيير كلمة المرور"}</h2>
@@ -1316,6 +1321,16 @@
       if (!degrees.length) return toast("اختار مرحلة وحدة على الأقل");
       try { setUser(await api("/users/me", { method: "PUT", user: true, body: JSON.stringify({ name: pf.name.value, notify: pf.notify.checked, degrees }) })); toast("تم الحفظ ✓"); route(); }
       catch { toast("تعذّر الحفظ"); }
+    };
+    const pf2 = $("#pushForm");
+    if (pf2) pf2.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(pf2));
+      if (!confirm(`إرسال الإشعار لكل الأجهزة المشتركة (${pushStats.subscribers})؟`)) return;
+      const btn = pf2.querySelector("button"); btn.disabled = true;
+      try { const r = await api("/push/test", { method: "POST", auth: true, body: JSON.stringify(d) }); toast(`🔔 انبعت لـ ${r.sent} جهاز` + (r.failed ? ` (${r.failed} فشل)` : "") + " ✓", 4000); pf2.reset(); }
+      catch (err) { handleAdminErr(err); }
+      btn.disabled = false;
     };
     const pw = $("#pwForm");
     if (pw) pw.onsubmit = async (e) => {
@@ -1354,15 +1369,16 @@
   async function Admin(tab = "scholarships") {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
-    let sch, news, msgs = [], users = [];
+    let sch, news, msgs = [], users = [], pushStats = null;
     try {
       [sch, news] = await Promise.all([loadScholarships(true), loadNews(true)]);
       if (tab === "messages") msgs = await api("/contact", { auth: true });
       if (tab === "users") users = await api("/users", { auth: true });
+      if (tab === "push") pushStats = await api("/push/stats", { auth: true });
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["push", "🔔 إشعارات الجوال"], ["password", "🔑 كلمة المرور"]];
     let body = "";
     if (tab === "scholarships") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة منحة جديدة</button>
@@ -1391,6 +1407,18 @@
         ${msgs.map((m) => `<tr><td>${m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
           <td><button class="btn btn-danger btn-sm" data-del="${m.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد رسائل</td></tr>`}
       </table></div>`;
+    if (tab === "push") body = `
+      <div class="panel" style="max-width:620px">
+        <h2>🔔 إشعارات الجوال</h2>
+        ${pushStats && pushStats.enabled ? `<p class="muted">عدد الأجهزة المشتركة: <b>${pushStats.subscribers}</b></p>
+        <p class="muted" style="font-size:.88rem">لما تضغط 📧 جنب أي منحة، أو تضيف منحة جديدة وتفعّل الإرسال، بيوصل إيميل وإشعار جوال مع بعض. ومن هون بتقدر تبعت إشعار خاص لكل المشتركين.</p>
+        <form class="form" id="pushForm" style="margin-top:14px">
+          <div><label>العنوان</label><input class="field" name="title" required maxlength="100" placeholder="مثلاً: 🔥 باقي 3 أيام على منحة SOAS"></div>
+          <div><label>النص</label><textarea class="field" name="body" maxlength="240" placeholder="سطر أو سطرين"></textarea></div>
+          <div><label>الرابط لما يضغط على الإشعار</label><input class="field" name="url" value="/" dir="ltr" placeholder="/scholarship/8"></div>
+          <button class="btn btn-primary">🚀 إرسال الإشعار</button>
+        </form>` : `<p class="muted">الإشعارات لسا مش مفعّلة على السيرفر.</p>`}
+      </div>`;
     if (tab === "password") body = `
       <form class="panel form" id="pwForm" style="max-width:480px">
         <h2>${user.hasPassword === false ? "تعيين كلمة مرور" : "تغيير كلمة المرور"}</h2>
@@ -1421,7 +1449,7 @@
     }));
     $$("[data-notify]").forEach((b) => (b.onclick = async () => {
       const s = sch.find((x) => String(x.id) === b.dataset.notify);
-      if (!confirm(`إرسال إيميل عن «${s.title}» لكل المشتركين؟` + (s.notifiedAt ? "\n\n⚠️ تم إرسال إشعار عنها من قبل." : ""))) return;
+      if (!confirm(`إرسال إيميل وإشعار جوال عن «${s.title}» لكل المشتركين؟` + (s.notifiedAt ? "\n\n⚠️ تم إرسال إشعار عنها من قبل." : ""))) return;
       b.disabled = true;
       try { notifyToast(await api(`/scholarships/${s.id}/notify`, { method: "POST", auth: true })); store.scholarships = null; Admin(tab); }
       catch (err) { b.disabled = false; handleAdminErr(err); }
@@ -1438,9 +1466,10 @@
 
   function notifyToast(n) {
     if (!n) return;
-    if (n.error === "email not configured") return toast("⚠️ الإيميل لسا مش مفعّل على الموقع — ما انبعت إشعار");
-    if (!n.total) return toast("ما في مشتركين بالتنبيهات لسا");
-    toast(n.failed ? `📧 انبعت لـ ${n.sent} من ${n.total} — الباقي ما انبعت (غالباً وصلنا الحد اليومي)` : `📧 انبعت الإشعار لـ ${n.sent} مشترك ✓`);
+    const p = n.push && n.push.sent ? ` · 🔔 ${n.push.sent} جهاز` : "";
+    if (n.error === "email not configured") return toast(p ? `🔔 انبعت إشعار الجوال لـ ${n.push.sent} جهاز (الإيميل مش مفعّل)` : "⚠️ الإيميل لسا مش مفعّل على الموقع — ما انبعت إشعار", 5000);
+    if (!n.total && !p) return toast("ما في مشتركين بالتنبيهات لسا");
+    toast((n.failed ? `📧 انبعت لـ ${n.sent} من ${n.total} — الباقي ما انبعت (غالباً وصلنا الحد اليومي)` : `📧 انبعت الإيميل لـ ${n.sent} مشترك ✓`) + p, 5000);
   }
 
   function handleAdminErr(err) {
@@ -1601,6 +1630,7 @@
       app.firstElementChild && app.firstElementChild.classList.add("page-enter");
       enhance();
       onScroll();
+      if (window.syncPushButtons) window.syncPushButtons();
     } catch (e) {
       console.error(e);
       app.innerHTML = errorView();
@@ -1777,7 +1807,7 @@
       if (standalone || bar || localStorage.getItem("installDone")) return;
       const at = Number(localStorage.getItem(REMIND) || 0);
       if (Date.now() < at) return;
-      if (/^\/(admin|login|register)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg")) return setTimeout(showBar, 6000);
+      if (/^\/(admin|login|register)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .push-bar")) return setTimeout(showBar, 6000);
       const reminded = at > 0;
       bar = document.createElement("div");
       bar.className = "ins-bar";
@@ -1809,6 +1839,118 @@
     window.addEventListener("appinstalled", () => { localStorage.setItem("installDone", "1"); hideBar(); $$("[data-install]").forEach((a) => (a.hidden = true)); });
     if (deferred || ((ios || android) && !standalone && matchMedia("(max-width: 900px)").matches)) setTimeout(showBar, 6000);
   }
+
+  // ---------- Phone notifications (web push) ----------
+  const PUSH = (() => {
+    const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+    const reg = () => navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
+    let keyP = null;
+    const key = () => (keyP = keyP || api("/push/key").then((r) => r && r.key).catch(() => null));
+    const current = async () => { if (!ok) return null; const r = await reg(); return r.pushManager.getSubscription(); };
+    const state = async () => {
+      if (!ok) return isIOS && !standalone ? "ios-install" : "unsupported";
+      if (Notification.permission === "denied") return "denied";
+      return (await current()) && Notification.permission === "granted" ? "on" : "off";
+    };
+    const levels = () => (user && user.degrees) || ["all"];
+    const save = (sub) => api("/push/subscribe", { method: "POST", user: !!user, body: JSON.stringify({ subscription: sub.toJSON(), levels: levels() }) });
+    async function enable() {
+      if (!ok) {
+        if (isIOS && !standalone) { toast("على الآيفون لازم تثبّت التطبيق أول، وبعدين فعّل الإشعارات من جوّاه 📲", 6000); $("[data-install]") && $("[data-install]").click(); }
+        else toast("متصفحك ما بيدعم الإشعارات، جرّب Chrome 🙏", 5000);
+        return false;
+      }
+      const k = await key();
+      if (!k) { toast("الإشعارات لسا مش مفعّلة على الموقع"); return false; }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        toast(perm === "denied" ? "رفضت الإشعارات 🙁 فعّلها من إعدادات الموقع بالمتصفح (🔒 جنب الرابط)" : "ما تم التفعيل", 6000);
+        return false;
+      }
+      const r = await reg();
+      let sub = await r.pushManager.getSubscription();
+      if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(k) });
+      await save(sub);
+      localStorage.setItem("pushOn", "1");
+      r.showNotification("تم تفعيل الإشعارات ✓", { body: "رح يوصلك إشعار أول ما تنزل منحة جديدة 🎓", icon: "/icon-192.png", badge: "/badge-96.png", dir: "rtl", lang: "ar", tag: "welcome-push" }).catch(() => {});
+      return true;
+    }
+    async function disable() {
+      const sub = await current();
+      if (sub) { await api("/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+      localStorage.removeItem("pushOn");
+    }
+    // Keep the server copy fresh (levels can change, browsers rotate subscriptions).
+    if (ok && Notification.permission === "granted") current().then((s) => s && save(s).catch(() => {})).catch(() => {});
+    return { ok, isIOS, standalone, state, enable, disable, key };
+  })();
+
+  // Buttons anywhere: [data-push] toggles notifications and keeps its label in sync.
+  const pushLabel = (st) => ({ on: "🔕 إيقاف إشعارات المنح", denied: "🔔 الإشعارات محظورة من المتصفح" }[st] || "🔔 فعّل إشعارات المنح");
+  const syncPushButtons = async () => {
+    const st = await PUSH.state();
+    $$("[data-push]").forEach((b) => { if (!b.classList.contains("ins-go")) b.textContent = pushLabel(st); b.dataset.state = st; if (st === "unsupported") b.hidden = true; });
+  };
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-push]"); if (!b) return;
+    e.preventDefault();
+    b.disabled = true;
+    try {
+      if (b.dataset.state === "on") { await PUSH.disable(); toast("تم إيقاف الإشعارات"); }
+      else if (await PUSH.enable()) toast("🔔 تم تفعيل الإشعارات، رح نبلّغك بكل منحة جديدة", 4500);
+    } catch (err) {
+      console.warn("push", err);
+      toast("ما زبط التفعيل 🙁 تأكد إنك فاتح الموقع من Chrome (مش وضع التصفح الخفي) وجرّب كمان مرة", 6000);
+    }
+    b.disabled = false;
+    syncPushButtons(); hidePushBar();
+  });
+  window.syncPushButtons = syncPushButtons;
+
+  // Gentle prompt at the bottom (never together with the install bar).
+  let pushBar = null;
+  const PREM = "pushRemindAt";
+  const hidePushBar = () => { if (!pushBar) return; const b = pushBar; pushBar = null; b.classList.add("out"); setTimeout(() => b.remove(), 450); };
+  const showPushBar = async () => {
+    if (pushBar || !PUSH.ok || Notification.permission !== "default") return;
+    if (Date.now() < Number(localStorage.getItem(PREM) || 0)) return;
+    if (!(await PUSH.key())) return;
+    if (/^\/(admin|login|register)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .ins-bar")) return setTimeout(showPushBar, 8000);
+    pushBar = document.createElement("div");
+    pushBar.className = "ins-bar push-bar";
+    pushBar.setAttribute("role", "dialog");
+    pushBar.innerHTML = `
+      <div class="ib-main">
+        <span class="ib-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg><i></i></span>
+        <div class="ib-txt"><b>خلّيك أول واحد بيعرف 🔔</b><small>إشعار على جوالك أول ما تنزل منحة جديدة</small></div>
+        <button class="ins-go" data-push>تفعيل</button>
+      </div>
+      <button class="ib-later-btn">ذكّرني لاحقاً</button>
+      <div class="ib-later">
+        <span class="ib-q">إمتى بدك نذكّرك؟</span>
+        <div class="ib-chips">
+          <button data-ms="3600000" data-l="بعد ساعة">⏱️ بعد ساعة</button>
+          <button data-ms="86400000" data-l="بكرة">🌙 بكرة</button>
+          <button data-ms="604800000" data-l="بعد أسبوع">📅 بعد أسبوع</button>
+        </div>
+        <button class="ib-never">لا شكراً</button>
+      </div>
+      <div class="ib-done"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><div><b>تمام، رح نذكّرك <span></span></b><small>وبتقدر تفعّلها كمان من أسفل الموقع 👇</small></div></div>`;
+    pushBar.querySelector(".ins-go").textContent = "تفعيل";
+    pushBar.querySelector(".ins-go").dataset.state = "off";
+    pushBar.querySelector(".ib-later-btn").onclick = () => pushBar.classList.add("ask");
+    pushBar.querySelectorAll(".ib-chips button").forEach((c) => (c.onclick = () => {
+      localStorage.setItem(PREM, String(Date.now() + Number(c.dataset.ms)));
+      pushBar.classList.add("done"); pushBar.querySelector(".ib-done span").textContent = c.dataset.l; setTimeout(hidePushBar, 1900);
+    }));
+    pushBar.querySelector(".ib-never").onclick = () => { localStorage.setItem(PREM, String(Date.now() + 30 * 86400000)); hidePushBar(); };
+    document.body.appendChild(pushBar);
+  };
+  syncPushButtons();
+  if (PUSH.ok) setTimeout(showPushBar, PUSH.standalone ? 5000 : 30000);
 
   renderAccountSlot();
   // Floating WhatsApp button
