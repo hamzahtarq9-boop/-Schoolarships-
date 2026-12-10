@@ -98,8 +98,11 @@ async function cache(lang) {
 // Fixes for words machine translation gets wrong on this site (applied to cached text too).
 const POLISH = {
   en: [[/\bDetect(ing)? (signs|marks)\b/gi, "Academic transcript"], [/\b(monthly) salary\b/gi, "$1 stipend"], [/\bsalary\b/g, "stipend"],
-    [/\breserved\b/g, "saved"], [/\bAirline ticket\b/g, "Flight ticket"], [/\bGaza sector\b/g, "Gaza Strip"], [/\bFeatured Bonus\b/g, "Featured scholarship"]],
-  ru: [[/[Зз]арплат(а|ы|у)/g, "стипенди$1"], [/сектор(е|а)? Газ/g, "Сектор$1 Газ"]],
+    [/\breserved\b/g, "saved"], [/\bAirline ticket\b/g, "Flight ticket"], [/\bGaza sector\b/g, "Gaza Strip"], [/\bFeatured Bonus\b/g, "Featured scholarship"],
+    [/\bfrom (history|archives)\b/gi, "from saved"], [/\bRemoved from saved\b/g, "Removed from saved"]],
+  ru: [[/[Зз]арплат(а|ы|у)/g, "стипенди$1"], [/сектор(е|а)? Газ/g, "Сектор$1 Газ"], [/Обнаружение знаков/g, "Выписка оценок"],
+    [/([Гг])рант(ами|ах|ам|ов|ом|ы|а|у|е)?(?![а-яё])/g, (w, g, e = "") => (g === "Г" ? "С" : "с") + "типенди" + ({ "": "я", ами: "ями", ах: "ях", ам: "ям", ов: "й", ом: "ей", ы: "и", а: "и", у: "ю", е: "и" }[e])],
+    [/(из|в) (истории|архива|архиве)/g, (w, p) => (p === "из" ? "из сохранённых" : "в сохранённых")]],
 };
 const polish = (t, lang) => (POLISH[lang] || []).reduce((a, [re, to]) => a.replace(re, to), t);
 
