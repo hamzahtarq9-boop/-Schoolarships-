@@ -4,9 +4,9 @@ const fs = require("fs");
 const path = require("path");
 
 const SITE_URL = (process.env.SITE_URL || "https://minahgaza.org").replace(/\/$/, "");
-const SITE_NAME = "منح فلسطين | Palestine Scholarships";
+const SITE_NAME = "منح بلس | MinahPlus";
 // Image shown in link previews (WhatsApp, Telegram, Facebook…), 1200×630.
-const DEFAULT_IMAGE = process.env.SHARE_IMAGE_URL || `${SITE_URL}/share.jpg`;
+const DEFAULT_IMAGE = process.env.SHARE_IMAGE_URL || `${SITE_URL}/share.jpg?v=2`;
 
 const DEGREES = { Bachelor: "البكالوريوس", Master: "الماجستير", PhD: "الدكتوراه", Diploma: "الدبلوم", Training: "التدريب" };
 const COVERAGE = { "Fully Funded": "ممولة بالكامل", Partial: "ممولة جزئياً" };
@@ -18,8 +18,8 @@ const PAGES = {
   news: { path: "/news", title: "أخبار المنح الدراسية ومواعيد التقديم", desc: "آخر الإعلانات والتحديثات حول المنح الدراسية ومواعيد التقديم لطلاب فلسطين والتوجيهي." },
   checklist: { path: "/checklist", title: "جهّز ملفك: قائمة التحقق لتجهيز أوراق المنح الدراسية", desc: "أداة تفاعلية مجانية: علّم الأوراق اللي جهزتها للمنحة (جواز، كشف علامات، CV، رسالة دافع، توصيات، شهادة لغة) وشوف نسبة جاهزية ملفك — للتوجيهي والماجستير." },
   faq: { path: "/faq", title: "الأسئلة الشائعة عن المنح الدراسية", desc: "إجابات مبسطة: شو يعني منحة ممولة بالكامل؟ الفرق بين Motivation Letter و Cover Letter، الأوراق المطلوبة، تعهد اللغة، وكيف تستعد للآيلتس والمقابلة." },
-  about: { path: "/about", title: "من نحن", desc: "منح فلسطين منصة مجانية تساعد طلاب التوجيهي والخريجين في غزة وفلسطين والوطن العربي في الوصول إلى المنح الدراسية الموثوقة." },
-  privacy: { path: "/privacy", title: "سياسة الخصوصية وشروط الاستخدام", desc: "كيف يتعامل موقع منح فلسطين مع بياناتك: ما نجمعه، كيف نستخدمه، وكيف تحذف حسابك. وشروط استخدام الموقع." },
+  about: { path: "/about", title: "من نحن", desc: "منح بلس منصة مجانية تساعد طلاب التوجيهي والخريجين في غزة وفلسطين والوطن العربي في الوصول إلى المنح الدراسية الموثوقة." },
+  privacy: { path: "/privacy", title: "سياسة الخصوصية وشروط الاستخدام", desc: "كيف يتعامل موقع منح بلس مع بياناتك: ما نجمعه، كيف نستخدمه، وكيف تحذف حسابك. وشروط استخدام الموقع." },
   contact: { path: "/contact", title: "تواصل معنا", desc: "عندك سؤال أو تعرف منحة نضيفها؟ تواصل معنا عبر الموقع أو الواتساب أو التليجرام." },
   login: { path: "/login", title: "تسجيل الدخول", noindex: true },
   register: { path: "/register", title: "إنشاء حساب مجاني", noindex: true },
@@ -39,7 +39,7 @@ function getTemplate() {
 }
 
 function headTags({ title, desc, url, image, type = "website", noindex, extra }) {
-  const full = title ? `${title} | منح فلسطين` : "منح فلسطين | Palestine Scholarships — منح دراسية لطلاب غزة وفلسطين";
+  const full = title ? `${title} | منح بلس` : "منح بلس | MinahPlus — منح دراسية لطلاب غزة وفلسطين";
   return [
     `<title>${esc(full)}</title>`,
     `<meta name="description" content="${esc(desc)}">`,
@@ -48,7 +48,7 @@ function headTags({ title, desc, url, image, type = "website", noindex, extra })
     `<meta property="og:site_name" content="${esc(SITE_NAME)}">`,
     `<meta property="og:locale" content="ar_AR">`,
     `<meta property="og:url" content="${esc(url)}">`,
-    `<meta property="og:title" content="${esc(title || "منح فلسطين | Palestine Scholarships 🎓 طريقك لجامعات العالم")}">`,
+    `<meta property="og:title" content="${esc(title || "منح بلس | MinahPlus 🎓 طريقك لجامعات العالم")}">`,
     `<meta property="og:description" content="${esc(desc)}">`,
     `<meta property="og:image" content="${esc(image)}">`,
     `<meta property="og:image:secure_url" content="${esc(image)}">`,

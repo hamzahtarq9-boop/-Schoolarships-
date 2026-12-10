@@ -2,7 +2,7 @@
 // - Pages: network first, fall back to the last saved copy, then to /offline.html.
 // - Static files (css/js/images/fonts): served from cache, refreshed in the background.
 // - API: public GET lists are network first with a cached fallback; everything else is never cached.
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC = "static-" + VERSION;
 const PAGES = "pages-" + VERSION;
 const DATA = "data-" + VERSION;
@@ -66,7 +66,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  const title = d.title || "منح فلسطين | Palestine Scholarships";
+  const title = d.title || "منح بلس | MinahPlus";
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || "في منحة جديدة على الموقع 🎓",
     icon: "/icon-192.png",

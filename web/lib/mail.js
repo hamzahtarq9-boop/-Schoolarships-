@@ -5,7 +5,7 @@ const crypto = require("crypto");
 const { SITE_URL } = require("./seo");
 
 const API = process.env.RESEND_API_URL || "https://api.resend.com";
-const FROM = process.env.MAIL_FROM || "منح فلسطين <noreply@minahgaza.org>";
+const FROM = process.env.MAIL_FROM || "منح بلس <noreply@minahgaza.org>";
 const REPLY_TO = process.env.MAIL_REPLY_TO || undefined;
 
 const enabled = () => !!process.env.RESEND_API_KEY;
@@ -46,17 +46,17 @@ function layout(inner, footer = "") {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f6;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:18px;overflow:hidden;direction:rtl;text-align:right;border:1px solid #e1e6ef">
 <tr><td align="center" style="background:${NAVY};padding:26px 20px 20px;border-bottom:4px solid ${GOLD}">
-<a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/logo.png" alt="منح فلسطين" width="76" height="76" style="display:block;margin:0 auto 10px;border:0"></a>
-<div style="color:#F3E3B0;font-size:20px;font-weight:bold;letter-spacing:1px;font-family:Georgia,serif">Palestine Scholarships</div><div style="color:#F3E3B0;font-size:16px;margin-top:2px">منح فلسطين</div>
+<a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/logo.png?v=2" alt="منح بلس" width="76" height="76" style="display:block;margin:0 auto 10px;border:0"></a>
+<div style="color:#F3E3B0;font-size:20px;font-weight:bold;letter-spacing:1px;font-family:Georgia,serif">MinahPlus</div><div style="color:#F3E3B0;font-size:16px;margin-top:2px">منح بلس</div>
 <div style="color:#ffffff;font-size:14px;margin-top:2px">منح دراسية لطلاب غزة وفلسطين</div></td></tr>
 <tr><td style="padding:28px 28px 22px;color:#1b2430;font-size:15px;line-height:1.9">${inner}</td></tr>
 <tr><td align="center" style="background:#f6f8fc;border-top:1px solid #e1e6ef;padding:22px 20px 24px;color:#6b7789;font-size:12px;line-height:1.8">
-<img src="${SITE_URL}/logo.png" alt="" width="44" height="44" style="display:block;margin:0 auto 6px;border:0">
-<div style="color:${NAVY};font-weight:bold;font-size:14px">منح فلسطين | Palestine Scholarships</div>
+<img src="${SITE_URL}/logo.png?v=2" alt="" width="44" height="44" style="display:block;margin:0 auto 6px;border:0">
+<div style="color:${NAVY};font-weight:bold;font-size:14px">منح بلس | MinahPlus</div>
 <div style="margin:12px 0 10px">${pills}</div>
 <div>📱 واتساب: <a href="https://wa.me/${WHATSAPP}" style="color:${NAVY};text-decoration:none" dir="ltr">+${WHATSAPP}</a>
 &nbsp;•&nbsp; 🌐 <a href="${SITE_URL}" style="color:${NAVY};font-weight:bold;text-decoration:none">${host}</a></div>
-<div style="margin-top:12px;color:#97a1b1;font-size:11px">${footer}© ${new Date().getFullYear()} منح فلسطين. جميع الحقوق محفوظة.</div>
+<div style="margin-top:12px;color:#97a1b1;font-size:11px">${footer}© ${new Date().getFullYear()} منح بلس. جميع الحقوق محفوظة.</div>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
@@ -66,10 +66,10 @@ function codeEmail(name, code) {
   return {
     subject: `رمز التحقق: ${code}`,
     html: layout(`<p>أهلاً ${esc(name)} 👋</p>
-<p>هذا رمز التحقق لتفعيل حسابك على موقع منح فلسطين:</p>
+<p>هذا رمز التحقق لتفعيل حسابك على موقع منح بلس:</p>
 <p style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#0A1F44;text-align:center;background:#f7f1de;border-radius:12px;padding:14px 0;direction:ltr">${code}</p>
 <p style="color:#7a8698;font-size:13px">الرمز صالح لمدة 15 دقيقة. إذا لم تطلب إنشاء حساب، تجاهل هذه الرسالة.</p>`),
-    text: `رمز التحقق لتفعيل حسابك على منح فلسطين: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
+    text: `رمز التحقق لتفعيل حسابك على منح بلس: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
   };
 }
 
@@ -77,10 +77,10 @@ function resetEmail(name, code) {
   return {
     subject: `رمز إعادة تعيين كلمة المرور: ${code}`,
     html: layout(`<p>أهلاً ${esc(name)} 👋</p>
-<p>وصلنا طلب لإعادة تعيين كلمة المرور لحسابك على موقع منح فلسطين. هذا هو الرمز:</p>
+<p>وصلنا طلب لإعادة تعيين كلمة المرور لحسابك على موقع منح بلس. هذا هو الرمز:</p>
 <p style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#0A1F44;text-align:center;background:#f7f1de;border-radius:12px;padding:14px 0;direction:ltr">${code}</p>
 <p style="color:#7a8698;font-size:13px">الرمز صالح لمدة 15 دقيقة. إذا لم تطلب ذلك، تجاهل هذه الرسالة وكلمة مرورك ستبقى كما هي.</p>`),
-    text: `رمز إعادة تعيين كلمة المرور على منح فلسطين: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
+    text: `رمز إعادة تعيين كلمة المرور على منح بلس: ${code}\nالرمز صالح لمدة 15 دقيقة.`,
   };
 }
 
@@ -127,7 +127,7 @@ function receiptEmail({ name, kind, ref, service, details }) {
 ${details ? `<p style="margin:16px 0 4px;color:#6b7789;font-size:13px">تفاصيل ${isOrder ? "طلبك" : "رسالتك"}:</p><div style="background:#f6f8fc;border-radius:12px;padding:12px 16px;font-size:13px;white-space:pre-line">${esc(details)}</div>` : ""}
 <p style="margin:18px 0 0;font-size:14px">💡 بانتظار ردّنا، تابع قنواتنا ليصلك كل جديد عن المنح أول بأول.</p>
 <p style="text-align:center;margin:22px 0 4px">${btn(SITE_URL + "/scholarships", "تصفّح أحدث المنح ←")}</p>
-<p style="margin:22px 0 0">مع تحيات،<br><b style="color:#0A1F44">فريق منح فلسطين</b></p>`,
+<p style="margin:22px 0 0">مع تحيات،<br><b style="color:#0A1F44">فريق منح بلس</b></p>`,
       "هذه رسالة تلقائية، للرد تواصل معنا عبر الواتساب.<br>"),
     text: `أهلاً ${name}\n${title}\n${ref ? `رقم الطلب: #${ref}\n` : ""}${service ? `الخدمة: ${service}\n` : ""}سيتم الرد عليك خلال ساعات العمل.\n\nواتساب: +${WHATSAPP}\n${SITE_URL}`,
   };
