@@ -95,6 +95,14 @@ async function cache(lang) {
   return mem[lang];
 }
 
+// Fixes for words machine translation gets wrong on this site (applied to cached text too).
+const POLISH = {
+  en: [[/\bDetect(ing)? (signs|marks)\b/gi, "Academic transcript"], [/\b(monthly) salary\b/gi, "$1 stipend"], [/\bsalary\b/g, "stipend"],
+    [/\breserved\b/g, "saved"], [/\bAirline ticket\b/g, "Flight ticket"], [/\bGaza sector\b/g, "Gaza Strip"], [/\bFeatured Bonus\b/g, "Featured scholarship"]],
+  ru: [[/[Зз]арплат(а|ы|у)/g, "стипенди$1"], [/сектор(е|а)? Газ/g, "Сектор$1 Газ"]],
+};
+const polish = (t, lang) => (POLISH[lang] || []).reduce((a, [re, to]) => a.replace(re, to), t);
+
 // Translate a list of Arabic strings; returns { map: {ar: translated}, complete }.
 // Cached strings cost nothing; new ones are translated and saved.
 async function translate(list, lang, { html = false } = {}) {
@@ -105,7 +113,7 @@ async function translate(list, lang, { html = false } = {}) {
     if (!s || !AR.test(s)) { map[s] = s; continue; }
     if (!html && ov[s] != null) { map[s] = ov[s]; continue; }
     const k = (html ? "h:" : "") + hash(s);
-    if (c[k] != null) map[s] = c[k];
+    if (c[k] != null) map[s] = polish(c[k], lang);
     else missing.push(s);
   }
   let complete = true;
@@ -113,7 +121,7 @@ async function translate(list, lang, { html = false } = {}) {
     const fresh = {};
     try {
       const tr = await translateMany(missing, lang, html);
-      missing.forEach((s, i) => { const t = post(tr[i], lang); map[s] = t; fresh[(html ? "h:" : "") + hash(s)] = t; });
+      missing.forEach((s, i) => { const t = post(tr[i], lang); map[s] = polish(t, lang); fresh[(html ? "h:" : "") + hash(s)] = t; });
     } catch (e) {
       console.error("translate failed", lang, missing.length, e && e.message);
       complete = false;

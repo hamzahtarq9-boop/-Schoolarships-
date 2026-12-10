@@ -207,3 +207,9 @@ const ROWS = [
 ];
 const build = (i) => Object.fromEntries(ROWS.map((r) => [r[0], r[i]]));
 module.exports = { en: build(1), ru: build(2) };
+const MORE = [
+  ["لا توجد منح محفوظة بعد", "No saved scholarships yet", "Сохранённых стипендий пока нет"],
+  ["كشف علامات", "Academic transcript", "Выписка оценок"],
+  ["📲 حمّل تطبيق الموقع", "📲 Get the app", "📲 Скачать приложение"],
+];
+for (const [ar, en, ru] of MORE) { module.exports.en[ar] = en; module.exports.ru[ar] = ru; }
