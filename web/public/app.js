@@ -1762,23 +1762,52 @@
     };
     document.addEventListener("click", (e) => { const a = e.target.closest("[data-install]"); if (!a) return; e.preventDefault(); install(); });
 
-    // Small bar at the bottom, shown once a week to visitors who can install
+    // Bar at the bottom: "download now" or "remind me later"
     let bar = null;
-    const hideBar = () => { if (!bar) return; bar.classList.add("out"); setTimeout(() => bar && bar.remove(), 300); bar = null; };
+    const REMIND = "installRemindAt";
+    const hideBar = () => { if (!bar) return; const b = bar; bar = null; b.classList.add("out"); setTimeout(() => b.remove(), 450); };
+    const later = (ms, label) => {
+      localStorage.setItem(REMIND, String(Date.now() + ms));
+      if (!bar) return;
+      bar.classList.add("done");
+      bar.querySelector(".ib-done span").textContent = label;
+      setTimeout(hideBar, 1900);
+    };
     const showBar = () => {
-      if (standalone || bar || Date.now() - Number(localStorage.getItem("installAsked") || 0) < 7 * 86400000) return;
-      if (/^\/(admin|login|register)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg")) return setTimeout(showBar, 8000);
+      if (standalone || bar || localStorage.getItem("installDone")) return;
+      const at = Number(localStorage.getItem(REMIND) || 0);
+      if (Date.now() < at) return;
+      if (/^\/(admin|login|register)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg")) return setTimeout(showBar, 6000);
+      const reminded = at > 0;
       bar = document.createElement("div");
       bar.className = "ins-bar";
-      bar.innerHTML = `<img src="/icon-192.png" alt="" width="44" height="44"><div><b>حمّل تطبيق الموقع 📲</b><small>مجاني وخفيف، بيفتح من شاشتك</small></div><button class="ins-go" data-install>تثبيت</button><button class="ins-no" aria-label="لاحقاً">✕</button>`;
-      bar.querySelector(".ins-no").onclick = () => { localStorage.setItem("installAsked", String(Date.now())); hideBar(); };
-      bar.querySelector(".ins-go").addEventListener("click", () => localStorage.setItem("installAsked", String(Date.now())));
+      bar.setAttribute("role", "dialog");
+      bar.innerHTML = `
+        <div class="ib-main">
+          <span class="ib-ico"><img src="/icon-192.png" alt="" width="46" height="46"></span>
+          <div class="ib-txt"><b>${reminded ? "⏰ تذكير: حمّل التطبيق الآن" : "حمّل التطبيق الآن 📲"}</b><small>مجاني، والمنح الجديدة بتوصلك أول بأول</small></div>
+          <button class="ins-go" data-install>تحميل</button>
+        </div>
+        <button class="ib-later-btn">ذكّرني لاحقاً</button>
+        <div class="ib-later">
+          <span class="ib-q">إمتى بدك نذكّرك؟</span>
+          <div class="ib-chips">
+            <button data-ms="3600000" data-l="بعد ساعة">⏱️ بعد ساعة</button>
+            <button data-ms="86400000" data-l="بكرة">🌙 بكرة</button>
+            <button data-ms="604800000" data-l="بعد أسبوع">📅 بعد أسبوع</button>
+          </div>
+          <button class="ib-never">لا شكراً</button>
+        </div>
+        <div class="ib-done"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><div><b>تمام، رح نذكّرك <span></span></b><small>بتلاقي التطبيق كمان بأسفل الموقع 👇</small></div></div>`;
+      bar.querySelector(".ib-later-btn").onclick = () => bar.classList.add("ask");
+      bar.querySelectorAll(".ib-chips button").forEach((c) => (c.onclick = () => later(Number(c.dataset.ms), c.dataset.l)));
+      bar.querySelector(".ib-never").onclick = () => { localStorage.setItem(REMIND, String(Date.now() + 30 * 86400000)); hideBar(); };
+      bar.querySelector(".ins-go").addEventListener("click", () => localStorage.setItem(REMIND, String(Date.now() + 3 * 86400000)));
       document.body.appendChild(bar);
     };
-    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; setTimeout(showBar, 12000); });
-    window.addEventListener("appinstalled", () => { hideBar(); $$("[data-install]").forEach((a) => (a.hidden = true)); });
-    if (deferred) setTimeout(showBar, 12000);
-    else if ((ios || android) && !standalone && matchMedia("(max-width: 900px)").matches) setTimeout(showBar, 12000);
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; setTimeout(showBar, 6000); });
+    window.addEventListener("appinstalled", () => { localStorage.setItem("installDone", "1"); hideBar(); $$("[data-install]").forEach((a) => (a.hidden = true)); });
+    if (deferred || ((ios || android) && !standalone && matchMedia("(max-width: 900px)").matches)) setTimeout(showBar, 6000);
   }
 
   renderAccountSlot();
