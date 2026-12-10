@@ -917,3 +917,5 @@ section.block.h-sec.h-last { padding-bottom: 50px; }
 .more-fields summary{cursor:pointer;font-weight:700;color:#D4AF37}
 .more-fields[open]{display:grid}
 .more-fields>div{margin-top:10px}
+.ins .ins-chrome{display:block;text-align:center;text-decoration:none;margin-bottom:8px}
+.ins .ins-chrome{background:linear-gradient(135deg,#D4AF37,#f3d77a);color:#0A1F44;border-color:transparent;font-weight:800}
