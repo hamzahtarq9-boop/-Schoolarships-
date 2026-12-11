@@ -6,7 +6,7 @@ process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin12345";
 const http = require("http"), fs = require("fs"), path = require("path");
 const api = require("./api/index.js");
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".txt": "text/plain", ".xml": "application/xml" };
-const PAGES = /^\/(scholarships|services|certificate|join|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)$/;
+const PAGES = /^\/(scholarships|services|certificate|join|verify|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)$/;
 http.createServer((req, res) => {
   const [p, qs] = req.url.split("?");
   const toApi = (q) => { req.url = "/api/index?" + q + (qs ? "&" + qs : ""); return api(req, res); };
@@ -16,6 +16,7 @@ http.createServer((req, res) => {
   if (m) return toApi("__p=page&id=" + encodeURIComponent(m[1]));
   m = p.match(/^\/news\/([^/]+)$/);
   if (m) return toApi("__p=page&news=" + encodeURIComponent(m[1]));
+  if (/^\/verify\/[^/]+$/.test(p)) return toApi("__p=page&page=verify");
   m = p.match(PAGES);
   if (m) return toApi("__p=page&page=" + m[1]);
   let f = path.join(__dirname, "public", decodeURIComponent(p));

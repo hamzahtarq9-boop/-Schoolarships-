@@ -1035,6 +1035,18 @@
     await css;
     window.CERT.mount(app, { api, toast, go, user: () => user });
   }
+  // ---------- Volunteer certificate verification (/verify) — React page ----------
+  let vfLoading = null;
+  async function VerifyCert(serial) {
+    document.title = "التحقق من شهادات التطوع ✅ | منح بلس";
+    const css = document.getElementById("vfCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "vfCss"; l.rel = "stylesheet"; l.href = "/verify.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    if (!window.VERIFY) {
+      vfLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => Promise.all([loadScript("/vendor/qrcode.js?v=1"), loadScript("/verify.js?v=1")])).catch((e) => { vfLoading = null; throw e; });
+      await vfLoading;
+    }
+    await css;
+    window.VERIFY.mount(app, { api, toast, go }, serial ? decodeURIComponent(serial) : "");
+  }
   // ---------- Join our team (/join) — React page ----------
   let jnLoading = null;
   async function Join() {
@@ -1475,10 +1487,14 @@
     };
   }
 
+  const VC_ROLES = { publish: ["نشر المنح الدراسية", "Scholarship Publishing"], verify: ["التحقق من المنح ونشرها", "Scholarship Verification & Publishing"],
+    workshops: ["تنظيم وإدارة الورشات التدريبية", "Workshop Coordination"], design: ["التصميم وصناعة المحتوى", "Design & Content Creation"],
+    social: ["إدارة منصات التواصل الاجتماعي", "Social Media Management"], support: ["دعم الطلاب وإرشادهم", "Student Support & Guidance"] };
+  let vcPrefill = null;
   async function Admin(tab = "scholarships") {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
-    let sch, news, msgs = [], users = [], pushStats = null, rates = null, team = null;
+    let sch, news, msgs = [], users = [], pushStats = null, rates = null, team = null, vcs = null;
     try {
       [sch, news] = await Promise.all([loadScholarships(true), loadNews(true)]);
       if (tab === "messages") msgs = await api("/contact", { auth: true });
@@ -1486,10 +1502,11 @@
       if (tab === "push") pushStats = await api("/push/stats", { auth: true });
       if (tab === "ratings") rates = await api("/ratings", { auth: true });
       if (tab === "team") team = await api("/team", { auth: true });
+      if (tab === "volcerts") vcs = await api("/volcert", { auth: true });
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["team", "🤝 الفريق"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["team", "🤝 الفريق"], ["volcerts", "🏅 شهادات التطوع"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
     let body = "";
     if (tab === "giveaway") { go("/giveaway"); return; }
     if (tab === "scholarships") body = `
@@ -1546,7 +1563,48 @@
           <td style="font-size:.9rem">${t.roles.map((r) => `<span class="tag blue" style="margin:2px">${esc(team.roles[r] || r)}</span>`).join("")}<br>⏱️ ${esc(t.hours)}${t.experience ? `<details style="margin-top:4px"><summary class="muted" style="cursor:pointer">الخبرات</summary><div style="white-space:pre-line">${esc(t.experience)}</div></details>` : ""}</td>
           <td style="white-space:pre-line;max-width:340px;font-size:.92rem">${esc(t.motivation)}</td>
           <td><span class="tag ${ST[t.status][1]}">${ST[t.status][0]}</span></td>
-          <td style="white-space:nowrap">${t.status !== "accepted" ? `<button class="btn btn-ghost btn-sm" data-st="${t.id}:accepted">✅ قبول</button> ` : ""}${t.status !== "rejected" ? `<button class="btn btn-ghost btn-sm" data-st="${t.id}:rejected">❌ رفض</button> ` : ""}<button class="btn btn-danger btn-sm" data-del="${t.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">لا توجد طلبات بعد — شارك رابط <b>minahgaza.org/join</b> 🤝</td></tr>`}
+          <td style="white-space:nowrap">${t.status !== "accepted" ? `<button class="btn btn-ghost btn-sm" data-st="${t.id}:accepted">✅ قبول</button> ` : ""}${t.status !== "rejected" ? `<button class="btn btn-ghost btn-sm" data-st="${t.id}:rejected">❌ رفض</button> ` : ""}${t.status === "accepted" ? `<button class="btn btn-gold btn-sm" data-vc="${t.id}">🏅 شهادة</button> ` : ""}<button class="btn btn-danger btn-sm" data-del="${t.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">لا توجد طلبات بعد — شارك رابط <b>minahgaza.org/join</b> 🤝</td></tr>`}
+      </table></div>`;
+    }
+    if (tab === "volcerts") {
+      const f = vcPrefill || {}; vcPrefill = null;
+      const today = new Date().toISOString().slice(0, 10);
+      const v = (k, d = "") => esc(f[k] != null ? f[k] : d);
+      body = `
+      <div class="panel" style="max-width:860px;margin-bottom:18px">
+        <h2>🏅 إصدار شهادة تطوع جديدة</h2>
+        <p class="muted" style="font-size:.9rem">الشهادة بتاخد رقم تسلسلي فريد ورمز أمان مشفّر وQR، وأي حدا (لجان المنح) بيقدر يتحقق منها على <a href="/verify" target="_blank" style="color:var(--blue)">minahgaza.org/verify ↗</a> — ومن صفحة التحقق بتنزّلها PDF.</p>
+        <form class="form" id="vcForm" style="margin-top:12px">
+          <div class="vc-adm-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div><label>الاسم بالعربي</label><input class="field" name="nameAr" required maxlength="80" value="${v("nameAr")}" placeholder="سارة أحمد المصري"></div>
+            <div><label>الاسم بالإنجليزي (زي الجواز)</label><input class="field" name="nameEn" required maxlength="80" dir="ltr" value="${v("nameEn")}" placeholder="Sara Ahmed Al-Masri"></div>
+            <div><label>الجنس (لصياغة النص)</label><select class="field" name="gender"><option value="m">ذكر</option><option value="f" ${f.gender === "f" ? "selected" : ""}>أنثى</option></select></div>
+            <div><label>اختيار سريع للمجال</label><select class="field" id="vcPreset"><option value="">— اختر —</option>${Object.entries(VC_ROLES).map(([k, r]) => `<option value="${k}">${r[0]}</option>`).join("")}</select></div>
+            <div><label>مجال التطوع (عربي)</label><input class="field" name="roleAr" required maxlength="120" value="${v("roleAr")}"></div>
+            <div><label>مجال التطوع (English)</label><input class="field" name="roleEn" required maxlength="120" dir="ltr" value="${v("roleEn")}"></div>
+            <div><label>من تاريخ</label><input class="field" type="date" name="start" required value="${v("start")}"></div>
+            <div><label>إلى تاريخ</label><input class="field" type="date" name="end" required value="${v("end", today)}"></div>
+            <div><label>عدد ساعات التطوع</label><input class="field" type="number" name="hours" required min="1" max="5000" value="${v("hours")}"></div>
+            <div><label>اسم الموقّع (عربي / English)</label><div style="display:flex;gap:6px"><input class="field" name="signerAr" value="إدارة منح بلس"><input class="field" name="signerEn" dir="ltr" value="Minah Plus Management"></div></div>
+          </div>
+          <input type="hidden" name="teamId" value="${v("teamId")}">
+          <button class="btn btn-gold" style="margin-top:12px">🏅 إصدار الشهادة</button>
+        </form>
+      </div>
+      <p class="muted" style="margin-bottom:10px">الشهادات الصادرة: <b>${vcs.items.length}</b> · سارية: <b>${vcs.items.filter((c) => c.status === "valid").length}</b> — <a href="/verify/MPV-DEMO-2026" target="_blank" style="color:var(--blue)">شوف شهادة نموذجية ↗</a></p>
+      <div class="table-wrap"><table>
+        <tr><th>رقم الشهادة</th><th>المتطوع</th><th>المجال</th><th>الفترة</th><th>الساعات</th><th>الحالة</th><th></th></tr>
+        ${vcs.items.map((c) => `<tr>
+          <td dir="ltr" style="font-family:monospace;font-weight:800;white-space:nowrap">${esc(c.serial)}<br><small class="muted">${esc(c.code)}</small></td>
+          <td><b>${esc(c.nameAr)}</b><br><small class="muted" dir="ltr">${esc(c.nameEn)}</small></td>
+          <td style="font-size:.9rem">${esc(c.roleAr)}</td>
+          <td style="font-size:.85rem;white-space:nowrap">${esc(c.start)}<br>${esc(c.end)}</td>
+          <td>${esc(c.hours)}</td>
+          <td>${c.status === "valid" ? `<span class="tag green">✅ سارية</span>` : `<span class="tag red">⛔ ملغاة</span>`}</td>
+          <td style="white-space:nowrap"><a class="btn btn-primary btn-sm" href="/verify/${esc(c.serial)}" target="_blank">📄 عرض / PDF</a>
+            <button class="btn btn-ghost btn-sm" data-vcopy="${esc(c.serial)}" data-vname="${esc(c.nameAr)}">🔗 نسخ</button>
+            <button class="btn btn-ghost btn-sm" data-vst="${esc(c.serial)}:${c.status === "valid" ? "revoked" : "valid"}">${c.status === "valid" ? "⛔ إلغاء" : "♻️ تفعيل"}</button>
+            <button class="btn btn-danger btn-sm" data-del="${esc(c.serial)}">حذف</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">ما في شهادات صادرة لسا</td></tr>`}
       </table></div>`;
     }
     if (tab === "push") body = `
@@ -1580,7 +1638,7 @@
 
     $("#logout").onclick = () => { localStorage.removeItem("adminToken"); store.scholarships = store.news = null; AdminLogin(); };
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
-    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team" }[tab];
+    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team", volcerts: "/volcert" }[tab];
     const items = tab === "scholarships" ? sch : news;
     const add = $("#addBtn"); if (add) add.onclick = () => openEditor(tab, null);
     $$("[data-edit]").forEach((b) => (b.onclick = () => openEditor(tab, items.find((x) => String(x.id) === b.dataset.edit))));
@@ -1593,6 +1651,40 @@
       const [id, status] = b.dataset.st.split(":");
       b.disabled = true;
       try { await api(`/team/${id}`, { method: "PATCH", auth: true, body: JSON.stringify({ status }) }); toast(status === "accepted" ? "تم القبول ✅ — تواصل معه على الواتساب" : "تم الرفض"); Admin(tab); }
+      catch (err) { b.disabled = false; handleAdminErr(err); }
+    }));
+    $$("[data-vc]").forEach((b) => (b.onclick = () => {
+      const t = team.items.find((x) => String(x.id) === b.dataset.vc);
+      const rs = t.roles.filter((r) => VC_ROLES[r]);
+      vcPrefill = { nameAr: t.name, roleAr: rs.map((r) => VC_ROLES[r][0]).join(" و"), roleEn: rs.map((r) => VC_ROLES[r][1]).join(" & "), start: String(t.at).slice(0, 10), teamId: t.id };
+      Admin("volcerts");
+    }));
+    const vcf = $("#vcForm");
+    if (vcf) {
+      $("#vcPreset").onchange = (e) => { const r = VC_ROLES[e.target.value]; if (r) { vcf.roleAr.value = r[0]; vcf.roleEn.value = r[1]; } };
+      vcf.onsubmit = async (e) => {
+        e.preventDefault();
+        const d = Object.fromEntries(new FormData(vcf));
+        d.hours = Number(d.hours); d.teamId = d.teamId ? Number(d.teamId) : null;
+        const btn = vcf.querySelector("button"); btn.disabled = true;
+        try {
+          const c = await api("/volcert", { method: "POST", auth: true, body: JSON.stringify(d) });
+          toast(`🏅 انصدرت الشهادة ${c.serial}`, 5000);
+          window.open("/verify/" + c.serial, "_blank");
+          Admin("volcerts");
+        } catch (err) { btn.disabled = false; if (err.status === 400 && err.data && err.data.message) toast(err.data.message); else handleAdminErr(err); }
+      };
+    }
+    $$("[data-vcopy]").forEach((b) => (b.onclick = () => {
+      const u = "https://minahgaza.org/verify/" + b.dataset.vcopy;
+      const txt = `🏅 مبروك ${b.dataset.vname}!\nهاي شهادة التطوع تبعتك من منح بلس — بتقدر تنزّلها PDF وأي لجنة منح بتقدر تتحقق منها من هون:\n${u}`;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("تم نسخ الرسالة مع رابط الشهادة ✅"), () => prompt("انسخ:", txt));
+    }));
+    $$("[data-vst]").forEach((b) => (b.onclick = async () => {
+      const [serial, status] = b.dataset.vst.split(":");
+      if (status === "revoked" && !confirm("إلغاء الشهادة؟ صفحة التحقق رح تبين إنها ملغاة.")) return;
+      b.disabled = true;
+      try { await api(`/volcert/${serial}`, { method: "PATCH", auth: true, body: JSON.stringify({ status }) }); toast(status === "revoked" ? "تم إلغاء الشهادة" : "تم تفعيل الشهادة ✅"); Admin(tab); }
       catch (err) { b.disabled = false; handleAdminErr(err); }
     }));
     $$("[data-notify]").forEach((b) => (b.onclick = async () => {
@@ -1816,8 +1908,9 @@
     if (window.GIVEAWAY) window.GIVEAWAY.unmount();
     if (window.CERT) window.CERT.unmount();
     if (window.JOIN) window.JOIN.unmount();
+    if (window.VERIFY) window.VERIFY.unmount();
     if (parts[0] === "join" && window.VOLUNTEER) window.VOLUNTEER.close();
-    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate", "join"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
+    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate", "join", "verify"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
     try {
       if (!parts.length) await Home();
@@ -1834,6 +1927,7 @@
       else if (parts[0] === "giveaway") await Giveaway();
       else if (parts[0] === "certificate") await Certificate();
       else if (parts[0] === "join") await Join();
+      else if (parts[0] === "verify") await VerifyCert(parts[1]);
       else if (parts[0] === "login") Login();
       else if (parts[0] === "register") Register();
       else if (parts[0] === "account") await Account(params);
@@ -1872,7 +1966,7 @@
     let tries = 0;
     const show = async () => {
       if (sessionStorage.getItem("vlShown") || localStorage.getItem("joinDone")) return;
-      const busy = /^\/(admin|login|register|certificate|join)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, #splash:not(.done)") || document.hidden;
+      const busy = /^\/(admin|login|register|certificate|join|verify)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, #splash:not(.done)") || document.hidden;
       if (busy) { if (++tries < 30) setTimeout(show, 10000); return; }
       sessionStorage.setItem("vlShown", "1");
       try {
@@ -1903,7 +1997,7 @@
     let tries = 0;
     const show = async () => {
       if (sessionStorage.getItem("rtShown")) return;
-      const busy = /^\/(admin|login|register|certificate|join)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, .vl-root, #splash:not(.done)") || document.hidden;
+      const busy = /^\/(admin|login|register|certificate|join|verify)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, .vl-root, #splash:not(.done)") || document.hidden;
       if (busy) { if (++tries < 20) setTimeout(show, 15000); return; }
       sessionStorage.setItem("rtShown", "1");
       try {
@@ -1971,7 +2065,7 @@
   function welcomeGate() {
     const seen = Number(localStorage.getItem("welcomeSeen") || 0);
     if (user || Date.now() - seen < 3 * 86400000 || /bot|crawl|spider|lighthouse|preview|facebookexternalhit|whatsapp|telegram/i.test(navigator.userAgent)) return;
-    if (/^\/(login|register|account|admin|privacy)/.test(location.pathname)) return;
+    if (/^\/(login|register|account|admin|privacy|verify)/.test(location.pathname)) return;
     const bg = document.createElement("div");
     bg.className = "welcome-bg";
     bg.innerHTML = `

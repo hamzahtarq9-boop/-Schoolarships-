@@ -46,7 +46,11 @@
       "destination": "/api/index?__p=page&news=:id"
     },
     {
-      "source": "/:page(scholarships|services|certificate|join|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)",
+      "source": "/verify/:serial",
+      "destination": "/api/index?__p=page&page=verify"
+    },
+    {
+      "source": "/:page(scholarships|services|certificate|join|verify|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)",
       "destination": "/api/index?__p=page&page=:page"
     }
   ],
