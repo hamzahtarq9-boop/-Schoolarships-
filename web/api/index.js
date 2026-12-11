@@ -497,7 +497,7 @@ async function loadContent() {
     });
     for (const { a, cta, mode } of jobs) {
       try {
-        const payload = { ...push.newsPayload(a), ...(cta ? { url: cta.url + "?source=push" } : {}) };
+        const payload = { ...push.newsPayload(a), ...(cta ? { url: cta.url + (cta.url.includes("?") ? "&" : "?") + "source=push" } : {}) };
         const [email, ph] = await Promise.all([mode === "push" ? { skipped: "push only" } : emailNews(a, cta), push.broadcast(payload).catch((e) => ({ sent: 0, error: e.message }))]);
         console.log("news notify", a.id, JSON.stringify({ email, push: ph }));
       } catch (e) { console.error("news notify failed", a.id, e); }
