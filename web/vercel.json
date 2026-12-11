@@ -30,6 +30,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/volcert/:serial/pdf",
+      "destination": "/api/certpdf?serial=:serial"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index?__p=:path*"
     },
@@ -120,6 +124,10 @@
   "functions": {
     "api/index.js": {
       "includeFiles": "public/{index.html,faq-data.js,legal.js,app.js,checklist.js,giveaway.js}",
+      "maxDuration": 60
+    },
+    "api/certpdf.js": {
+      "memory": 2048,
       "maxDuration": 60
     }
   },

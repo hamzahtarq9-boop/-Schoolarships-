@@ -4,6 +4,7 @@
   const { useState, useEffect, useRef, useMemo } = React;
   const html = htm.bind(React.createElement);
   let root = null, ctx = null;
+  const PK = new URLSearchParams(location.search).get("k") || ""; // set only by the server-side PDF renderer
 
   const SITE = "https://minahgaza.org";
   const DEMO = "MPV-DEMO-2026";
@@ -47,11 +48,11 @@
     return { ros, bandH, bandV, corner };
   })();
 
-  const MICRO = "MINAHPLUS ✦ VOLUNTEER CERTIFICATE ✦ MINAHGAZA.ORG/VERIFY ✦ AUTHENTIC RECORD ✦ ";
+  const MICRO = "MINAHPLUS • VOLUNTEER CERTIFICATE • MINAHGAZA.ORG/VERIFY • AUTHENTIC RECORD • ";
   function Micro({ id, d, text, size = 3.4, fill = "#8a6b1f" }) {
     return html`<g>
       <path id=${id} d=${d} fill="none" />
-      <text font-size=${size} fill=${fill} font-family="Arial, sans-serif" letter-spacing=".35"><textPath href=${"#" + id}>${text.repeat(40)}</textPath></text>
+      <text font-size=${size} fill=${fill} font-family="Tajawal, sans-serif" letter-spacing=".35"><textPath href=${"#" + id}>${text.repeat(40)}</textPath></text>
     </g>`;
   }
 
@@ -83,7 +84,7 @@
       <circle cx="80" cy="80" r="60" fill="${"url(#" + u + "vgC)"}" stroke="#7a5a12" stroke-width="1"/>
       <circle cx="80" cy="80" r="56" fill="none" stroke="#7a5a12" stroke-width=".6" stroke-dasharray="1.2 1.6"/>
       <circle cx="80" cy="80" r="38" fill="none" stroke="#7a5a12" stroke-width=".9"/>
-      <text font-size="8.6" font-weight="700" fill="#5e440c" font-family="Cinzel, serif" letter-spacing="1.1"><textPath href=${"#" + u + "vgT"}>✦ MINAH PLUS ✦ VOLUNTEER PROGRAM ✦ VERIFIED</textPath></text>
+      <text font-size="8.6" font-weight="700" fill="#5e440c" font-family="Cinzel, serif" letter-spacing="1.1"><textPath href=${"#" + u + "vgT"}>• MINAH PLUS • VOLUNTEER PROGRAM • VERIFIED</textPath></text>
       <image href="/logo-mark.png" x="58" y="52" width="44" height="44" />
       <text x="80" y="108" text-anchor="middle" font-size="9" font-weight="800" fill="#5e440c" font-family="Cinzel, serif">${year}</text>
     </svg>`;
@@ -102,15 +103,23 @@
         <circle cx="75" cy="75" r="71" fill="none" stroke-width="3"/>
         <circle cx="75" cy="75" r="66" fill="none" stroke-width="1"/>
         <circle cx="75" cy="75" r="43" fill="none" stroke-width="1.4"/>
-        <text stroke="none" font-size="13" font-weight="700" font-family="Cairo, sans-serif" text-anchor="middle"><textPath href=${"#" + u + "vsTop"} startOffset="50%">منح بلس ✦ قناة المنح الدراسية</textPath></text>
-        <text stroke="none" font-size="9.5" font-weight="700" font-family="Arial, sans-serif" letter-spacing="1.4" text-anchor="middle"><textPath href=${"#" + u + "vsBot"} startOffset="50%">★ MINAHGAZA.ORG ★</textPath></text>
+        <text stroke="none" font-size="13" font-weight="700" font-family="Cairo, sans-serif" text-anchor="middle"><textPath href=${"#" + u + "vsTop"} startOffset="50%">منح بلس • قناة المنح الدراسية</textPath></text>
+        <text stroke="none" font-size="9.5" font-weight="700" font-family="Tajawal, sans-serif" letter-spacing="1.4" text-anchor="middle"><textPath href=${"#" + u + "vsBot"} startOffset="50%">• MINAHGAZA.ORG •</textPath></text>
         <text stroke="none" x="75" y="66" text-anchor="middle" font-size="14" font-weight="900" font-family="Cairo, sans-serif">مُعتمَد</text>
-        <text stroke="none" x="75" y="80" text-anchor="middle" font-size="8.5" font-weight="700" font-family="Arial, sans-serif" letter-spacing="1.5">APPROVED</text>
-        <text stroke="none" x="75" y="93" text-anchor="middle" font-size="7.5" font-weight="700" font-family="Arial, sans-serif">${date}</text>
+        <text stroke="none" x="75" y="80" text-anchor="middle" font-size="8.5" font-weight="700" font-family="Tajawal, sans-serif" letter-spacing="1.5">APPROVED</text>
+        <text stroke="none" x="75" y="93" text-anchor="middle" font-size="7.5" font-weight="700" font-family="Tajawal, sans-serif">${date}</text>
         <line x1="47" y1="70" x2="103" y2="70" stroke-width=".7"/>
       </g>
     </svg>`;
   }
+
+  const ic = (d) => html`<svg class="vc-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#b48a2c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICON = {
+    web: ic(html`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>`),
+    mail: ic(html`<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>`),
+    tg: ic(html`<path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/><path d="m9 13 8-6"/>`),
+    wa: ic(html`<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.5 2.5 2.5 4.5 5 5l1-1.5-2-1-1 1c-1-.5-1.5-1-2-2l1-1-1-2z"/>`),
+  };
 
   // ---------- the certificate ----------
   function Certificate({ c, u = "s" }) {
@@ -137,7 +146,7 @@
         <rect x="38" y="38" width=${W - 76} height=${H - 76} fill="none" stroke="#b48a2c" stroke-width=".8" />
         <rect x="48" y="48" width=${W - 96} height=${H - 96} fill="none" stroke="#b48a2c" stroke-width=".5" stroke-dasharray="2 3" />
         <${Micro} id=${u + "vcM1"} d=${inner} text=${MICRO} />
-        <${Micro} id=${u + "vcM2"} d=${inner2} text=${`${c.serial} ✦ ${c.code} ✦ `} size="2.8" fill="#0A1F44" />
+        <${Micro} id=${u + "vcM2"} d=${inner2} text=${`${c.serial} • ${c.code} • `} size="2.8" fill="#0A1F44" />
         ${[[38, 38, 0], [W - 38, 38, 90], [W - 38, H - 38, 180], [38, H - 38, 270]].map(([x, y, r], i) => html`<g key=${i} transform=${`translate(${x} ${y}) rotate(${r})`}>
           <path d=${ART.corner} transform="translate(30 30) scale(.55)" fill="none" stroke="#b48a2c" stroke-width="1" opacity=".9" />
           <path d="M0 0 L46 0 M0 0 L0 46" stroke=${"url(#" + u + "vcGold)"} stroke-width="4" />
@@ -157,10 +166,10 @@
       <h1 class="vc-title">شهادة تطوّع</h1>
       <svg class="vc-title-en" width=${W} height="34" viewBox=${`0 0 ${W} 34`}><defs><linearGradient id=${u + "vcTg"} x1="0" x2="1"><stop offset="0" stop-color="#8a6414"/><stop offset=".3" stop-color="#c99a2e"/><stop offset=".5" stop-color="#9c7417"/><stop offset=".7" stop-color="#d4af37"/><stop offset="1" stop-color="#8a6414"/></linearGradient></defs><text x=${W / 2} y="25" text-anchor="middle" fill="#9c7417" font-family="Cinzel, serif" font-size="21" font-weight="700" letter-spacing="5">CERTIFICATE OF VOLUNTEER SERVICE</text></svg>
 
-      <div class="vc-certify"><span>تشهد منح بلس بأنّ ${f ? "المتطوّعة" : "المتطوّع"}</span><i>✦</i><span dir="ltr">This is to certify that</span></div>
+      <div class="vc-certify"><span>تشهد منح بلس بأنّ ${f ? "المتطوّعة" : "المتطوّع"}</span><i class="dia"></i><span dir="ltr">This is to certify that</span></div>
       <div class="vc-name">${c.nameAr}</div>
-      <div class="vc-name-en" dir="ltr">${c.nameEn}</div>
-      <div class="vc-rule"><i></i><b>◆</b><i></i></div>
+      <div class=${"vc-name-en" + (c.nameEn === c.nameEn.toUpperCase() ? " caps" : "")} dir="ltr">${c.nameEn}</div>
+      <div class="vc-rule"><i></i>${c.idNumber ? html`<span class="vc-id"><bdi>${c.idType === "id" ? "رقم الهوية" : "رقم جواز السفر"}: <b dir="ltr">${c.idNumber}</b></bdi><em></em><bdi dir="ltr">${c.idType === "id" ? "ID No." : "Passport No."} <b>${c.idNumber}</b></bdi></span>` : html`<b class="dia"></b>`}<i></i></div>
 
       <div class="vc-body">
         <p class="ar">${f ? "قد تطوّعت" : "قد تطوّع"} ضمن فريق منح بلس في مجال <b>«${c.roleAr}»</b> خلال الفترة من <b>${fmtAr(c.start)}</b> إلى <b>${fmtAr(c.end)}</b>، بإجمالي <b>${c.hours} ساعة تطوعية</b>، ${f ? "وأظهرت" : "وأظهر"} التزاماً عالياً وروحاً مسؤولة في خدمة الطلاب ومساعدتهم على الوصول إلى فرص المنح الدراسية الموثوقة.</p>
@@ -185,7 +194,7 @@
       </div>
 
       <div class="vc-contact" dir="ltr">
-        <span><span>🌐 minahgaza.org</span><span>✉ info@minahgaza.org</span></span><span><span>✈ t.me/minhatawj</span><span>📢 WhatsApp: منح بلس | MinahPlus</span></span>
+        <span><span>${ICON.web} minahgaza.org</span><span>${ICON.mail} info@minahgaza.org</span></span><span><span>${ICON.tg} t.me/minhatawj</span><span>${ICON.wa} WhatsApp: <bdi>منح بلس | MinahPlus</bdi></span></span>
       </div>
       <div class="vc-legal">هذه الشهادة صادرة إلكترونياً ولا تُعدّ صالحة إلا إذا تطابقت بياناتها مع سجلات منح بلس على الرابط minahgaza.org/verify · This certificate is valid only if its details match the official record at minahgaza.org/verify</div>
 
@@ -231,6 +240,7 @@
     const [cert, setCert] = useState(null);
     const [err, setErr] = useState(null);
     const [code, setCode] = useState("");
+    const [dl, setDl] = useState(false);
     const reqId = useRef(0);
 
     async function check(serial) {
@@ -242,7 +252,7 @@
       const t0 = Date.now();
       const tick = setInterval(() => setStep((x) => Math.min(x + 1, STEPS.length)), 520);
       let data = null, e = null;
-      try { data = /^MPV-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(s) ? await ctx.api("/volcert/" + s) : null; if (!data) e = { status: 404 }; }
+      try { data = /^MPV-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(s) || s === DEMO ? await ctx.api("/volcert/" + s + (PK ? "?k=" + encodeURIComponent(PK) : "")) : null; if (!data) e = { status: 404 }; }
       catch (x) { e = x; }
       await new Promise((ok) => setTimeout(ok, Math.max(0, 1700 - (Date.now() - t0))));
       clearInterval(tick);
@@ -253,7 +263,22 @@
     }
     useEffect(() => { if (initial) check(initial); }, []);
 
-    function download() {
+    async function download() {
+      if (dl) return;
+      setDl(true);
+      try {
+        const r = await fetch(`/api/volcert/${cert.serial}/pdf`);
+        if (!r.ok || !/pdf/.test(r.headers.get("content-type") || "")) throw new Error("bad");
+        const blob = await r.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = `MinahPlus-Volunteer-Certificate-${cert.serial}.pdf`;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+        ctx.toast("✅ تم تحميل الشهادة PDF");
+      } catch { ctx.toast("تعذّر تجهيز الملف — جرّب مرة ثانية", 4000); }
+      setDl(false);
+    }
+    function printIt() {
       const t = document.title;
       document.title = `Minah Plus Volunteer Certificate - ${cert.nameEn} - ${cert.serial}`;
       window.print();
@@ -306,7 +331,7 @@
           </div>
 
           <div class="vf-details">
-            <div><small>اسم ${cert.gender === "f" ? "المتطوّعة" : "المتطوّع"} · Name</small><b>${cert.nameAr}</b><span dir="ltr">${cert.nameEn}</span></div>
+            <div><small>اسم ${cert.gender === "f" ? "المتطوّعة" : "المتطوّع"} · Name</small><b>${cert.nameAr}</b><span dir="ltr">${cert.nameEn}</span>${cert.idNumber && html`<span class="vf-id">🪪 ${cert.idType === "id" ? "رقم الهوية" : "رقم الجواز"}: <bdi dir="ltr">${cert.idNumber}</bdi>${cert.idMasked ? " (آخر 4 خانات)" : ""}</span>`}</div>
             <div><small>مجال التطوع · Role</small><b>${cert.roleAr}</b><span dir="ltr">${cert.roleEn}</span></div>
             <div><small>فترة التطوع · Period</small><b>${fmtAr(cert.start)} — ${fmtAr(cert.end)}</b><span dir="ltr">${fmtEn(cert.start)} – ${fmtEn(cert.end)}</span></div>
             <div><small>الساعات · Hours</small><b>${cert.hours} ساعة</b><span dir="ltr">${cert.hours} hours</span></div>
@@ -324,7 +349,8 @@
           </div>
 
           <div class="vf-actions">
-            ${valid && html`<button class="vf-btn gold" onClick=${download}>⬇️ تحميل الشهادة PDF</button>`}
+            ${valid && html`<button class="vf-btn gold" onClick=${download} disabled=${dl}>${dl ? html`<i class="vf-spin"></i> جارِ تجهيز الملف…` : "⬇️ تحميل الشهادة PDF"}</button>`}
+            ${valid && html`<button class="vf-btn vf-print" onClick=${printIt}>🖨️ طباعة</button>`}
             <button class="vf-btn" onClick=${copy}>🔗 نسخ رابط التحقق</button>
             <a class="vf-btn wa" target="_blank" rel="noopener" href=${"https://wa.me/?text=" + encodeURIComponent(`✅ شهادة تطوع موثّقة من منح بلس\n${cert.nameAr} — ${cert.roleAr}\nتحقق منها هون:\n${SITE}/verify/${cert.serial}`)}>💬 مشاركة</a>
           </div>

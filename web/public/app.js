@@ -1039,9 +1039,9 @@
   let vfLoading = null;
   async function VerifyCert(serial) {
     document.title = "التحقق من شهادات التطوع ✅ | منح بلس";
-    const css = document.getElementById("vfCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "vfCss"; l.rel = "stylesheet"; l.href = "/verify.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    const css = document.getElementById("vfCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "vfCss"; l.rel = "stylesheet"; l.href = "/verify.css?v=2"; l.onload = l.onerror = ok; document.head.appendChild(l); });
     if (!window.VERIFY) {
-      vfLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => Promise.all([loadScript("/vendor/qrcode.js?v=1"), loadScript("/verify.js?v=1")])).catch((e) => { vfLoading = null; throw e; });
+      vfLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => Promise.all([loadScript("/vendor/qrcode.js?v=1"), loadScript("/verify.js?v=2")])).catch((e) => { vfLoading = null; throw e; });
       await vfLoading;
     }
     await css;
@@ -1584,6 +1584,8 @@
             <div><label>مجال التطوع (English)</label><input class="field" name="roleEn" required maxlength="120" dir="ltr" value="${v("roleEn")}"></div>
             <div><label>من تاريخ</label><input class="field" type="date" name="start" required value="${v("start")}"></div>
             <div><label>إلى تاريخ</label><input class="field" type="date" name="end" required value="${v("end", today)}"></div>
+            <div><label>نوع الوثيقة</label><select class="field" name="idType"><option value="passport">جواز سفر</option><option value="id">هوية شخصية</option></select></div>
+            <div><label>رقم الجواز / الهوية (اختياري — بيظهر على الشهادة)</label><input class="field" name="idNumber" maxlength="25" dir="ltr" placeholder="P1234567" pattern="[A-Za-z0-9\- ]{4,25}"></div>
             <div><label>عدد ساعات التطوع</label><input class="field" type="number" name="hours" required min="1" max="5000" value="${v("hours")}"></div>
             <div><label>اسم الموقّع (عربي / English)</label><div style="display:flex;gap:6px"><input class="field" name="signerAr" value="إدارة منح بلس"><input class="field" name="signerEn" dir="ltr" value="Minah Plus Management"></div></div>
           </div>
@@ -1596,13 +1598,14 @@
         <tr><th>رقم الشهادة</th><th>المتطوع</th><th>المجال</th><th>الفترة</th><th>الساعات</th><th>الحالة</th><th></th></tr>
         ${vcs.items.map((c) => `<tr>
           <td dir="ltr" style="font-family:monospace;font-weight:800;white-space:nowrap">${esc(c.serial)}<br><small class="muted">${esc(c.code)}</small></td>
-          <td><b>${esc(c.nameAr)}</b><br><small class="muted" dir="ltr">${esc(c.nameEn)}</small></td>
+          <td><b>${esc(c.nameAr)}</b><br><small class="muted" dir="ltr">${esc(c.nameEn)}</small>${c.idNumber ? `<br><small dir="ltr">🪪 ${esc(c.idNumber)}</small>` : ""}</td>
           <td style="font-size:.9rem">${esc(c.roleAr)}</td>
           <td style="font-size:.85rem;white-space:nowrap">${esc(c.start)}<br>${esc(c.end)}</td>
           <td>${esc(c.hours)}</td>
           <td>${c.status === "valid" ? `<span class="tag green">✅ سارية</span>` : `<span class="tag red">⛔ ملغاة</span>`}</td>
           <td style="white-space:nowrap"><a class="btn btn-primary btn-sm" href="/verify/${esc(c.serial)}" target="_blank">📄 عرض / PDF</a>
             <button class="btn btn-ghost btn-sm" data-vcopy="${esc(c.serial)}" data-vname="${esc(c.nameAr)}">🔗 نسخ</button>
+            <button class="btn btn-ghost btn-sm" data-vid="${esc(c.serial)}" data-vidv="${esc(c.idNumber || "")}" data-vidt="${esc(c.idType || "passport")}">🪪 ${c.idNumber ? "تعديل الجواز" : "إضافة جواز/هوية"}</button>
             <button class="btn btn-ghost btn-sm" data-vst="${esc(c.serial)}:${c.status === "valid" ? "revoked" : "valid"}">${c.status === "valid" ? "⛔ إلغاء" : "♻️ تفعيل"}</button>
             <button class="btn btn-danger btn-sm" data-del="${esc(c.serial)}">حذف</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">ما في شهادات صادرة لسا</td></tr>`}
       </table></div>`;
@@ -1679,6 +1682,13 @@
       const u = "https://minahgaza.org/verify/" + b.dataset.vcopy;
       const txt = `🏅 مبروك ${b.dataset.vname}!\nهاي شهادة التطوع تبعتك من منح بلس — بتقدر تنزّلها PDF وأي لجنة منح بتقدر تتحقق منها من هون:\n${u}`;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("تم نسخ الرسالة مع رابط الشهادة ✅"), () => prompt("انسخ:", txt));
+    }));
+    $$("[data-vid]").forEach((b) => (b.onclick = async () => {
+      const v = prompt("رقم جواز السفر أو الهوية (اتركه فاضي للحذف):", b.dataset.vidv);
+      if (v === null) return;
+      const isId = v.trim() && confirm("هل هذا رقم هوية شخصية؟\n(موافق = هوية، إلغاء = جواز سفر)");
+      try { await api(`/volcert/${b.dataset.vid}`, { method: "PATCH", auth: true, body: JSON.stringify({ idNumber: v.trim(), idType: isId ? "id" : "passport" }) }); toast("تم التحديث ✅ — رمز الأمان تغيّر، نزّل الشهادة من جديد", 5000); Admin(tab); }
+      catch (err) { if (err.status === 400 && err.data && err.data.message) toast(err.data.message); else handleAdminErr(err); }
     }));
     $$("[data-vst]").forEach((b) => (b.onclick = async () => {
       const [serial, status] = b.dataset.vst.split(":");

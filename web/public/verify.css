@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=IBM+Plex+Mono:wght@600;700&display=swap");
 /* Volunteer certificate verification (/verify) — loaded only on this page */
 .vf-page { --g: #D4AF37; --g2: #F3E3B0; --n: #0A1F44; padding-bottom: 70px; overflow: hidden; }
 .vf-page h1, .vf-page h2 { font-family: Cairo, Tajawal, sans-serif; }
@@ -20,7 +20,7 @@
 .vf-search { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 26px auto 10px; padding: 7px; border-radius: 20px;
   background: rgba(255,255,255,.08); border: 1px solid rgba(212,175,55,.45); box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 0 0 6px rgba(212,175,55,.07); backdrop-filter: blur(8px); }
 .vf-lock { font-size: 1.3rem; padding: 0 8px; }
-.vf-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font: 800 1.2rem/1 "Courier New", monospace; letter-spacing: 2px; padding: 12px 4px; text-align: left; }
+.vf-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font: 800 1.2rem/1 "IBM Plex Mono", monospace; letter-spacing: 2px; padding: 12px 4px; text-align: left; }
 .vf-search input::placeholder { color: rgba(255,255,255,.35); }
 .vf-go { border: 0; cursor: pointer; padding: 14px 22px; border-radius: 14px; font: 800 1rem Tajawal, sans-serif; color: #2b1d00; white-space: nowrap;
   background: linear-gradient(135deg, #f8e49a, #D4AF37 50%, #b8901f); box-shadow: 0 8px 24px rgba(212,175,55,.35); transition: transform .2s; }
@@ -67,13 +67,13 @@
 .vf-details small { display: block; color: #8590a6; font-size: .8rem; font-weight: 700; margin-bottom: 4px; }
 .vf-details b { display: block; color: var(--n); font-size: 1.05rem; }
 .vf-details span { display: block; color: #6b7590; font-size: .85rem; }
-.vf-details .mono { font-family: "Courier New", monospace; letter-spacing: 1.5px; text-align: right; }
+.vf-details .mono { font-family: "IBM Plex Mono", monospace; letter-spacing: 1.5px; text-align: right; }
 
 .vf-codecheck { padding: 14px 16px; border-radius: 16px; background: #f6f8fc; border: 1px dashed #c9d3e6; margin-bottom: 16px; }
 .vf-codecheck label { font-weight: 800; color: var(--n); display: block; margin-bottom: 8px; }
 .vf-codecheck small { color: #8590a6; font-weight: 600; }
 .vf-cc-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.vf-cc-row input { width: 220px; max-width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid #c9d3e6; font: 800 1.05rem "Courier New", monospace; letter-spacing: 2px; text-align: left; }
+.vf-cc-row input { width: 220px; max-width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid #c9d3e6; font: 800 1.05rem "IBM Plex Mono", monospace; letter-spacing: 2px; text-align: left; }
 .vf-cc { font-weight: 800; padding: 6px 12px; border-radius: 99px; }
 .vf-cc.ok { background: #e3f8ec; color: #0f7a45; }
 .vf-cc.no { background: #fde8e8; color: #b42323; }
@@ -122,8 +122,8 @@
 .vc-art { position: absolute; inset: 0; }
 .vc-sheet > *:not(.vc-art) { position: absolute; }
 .vc-ref { top: 60px; padding: 5px 10px; border: 1px solid #c9a646; background: rgba(255,255,255,.75); border-radius: 4px; text-align: left; line-height: 1.25; }
-.vc-ref small { display: block; font: 600 8px/1.3 Arial, sans-serif; color: #8a6b1f; letter-spacing: .5px; text-transform: uppercase; }
-.vc-ref b { font: 700 13px "Courier New", monospace; letter-spacing: 1.6px; color: #0A1F44; }
+.vc-ref small { display: block; font: 600 8px/1.3 Tajawal, sans-serif; color: #8a6b1f; letter-spacing: .5px; text-transform: uppercase; }
+.vc-ref b { font: 700 13px "IBM Plex Mono", monospace; letter-spacing: 1.6px; color: #0A1F44; }
 .vc-ref-l { left: 66px; }
 .vc-ref-r { right: 66px; }
 .vc-head { top: 56px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; }
@@ -137,10 +137,10 @@
 .vc-title-en { top: 226px; left: 0; }
 .vc-certify { top: 276px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 14px; font: 600 14px Tajawal, sans-serif; color: #4b5670; }
 .vc-certify span[dir="ltr"] { font: italic 500 16px "Cormorant Garamond", serif; }
-.vc-certify i { color: #b48a2c; font-style: normal; }
+.vc-certify i.dia, .vc-rule b.dia { width: 7px; height: 7px; background: #b48a2c; transform: rotate(45deg); display: inline-block; flex: none; }
 .vc-name { top: 300px; left: 120px; right: 120px; font: 700 44px/1.35 "Aref Ruqaa", Amiri, serif; color: #0A1F44; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vc-name-en { top: 364px; left: 120px; right: 120px; font: 400 38px/1.25 "Great Vibes", cursive; color: #8a6414; white-space: nowrap; }
-.vc-rule { top: 418px; left: 50%; width: 440px; margin-left: -220px; display: flex; align-items: center; gap: 10px; color: #b48a2c; font-size: 10px; }
+.vc-rule { top: 412px; left: 50%; width: 640px; margin-left: -320px; display: flex; align-items: center; gap: 10px; color: #b48a2c; font-size: 10px; }
 .vc-rule i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #b48a2c, transparent); }
 .vc-body { top: 438px; left: 92px; right: 92px; display: flex; gap: 26px; align-items: stretch; }
 .vc-body p { flex: 1; margin: 0; font-size: 15.5px; line-height: 1.75; color: #1d2a45; }
@@ -151,11 +151,11 @@
 .vc-foot { top: 560px; left: 76px; right: 76px; height: 152px; }
 .vc-verify { position: absolute; left: 0; bottom: 6px; display: flex; gap: 10px; align-items: center; text-align: left; }
 .vc-qr { padding: 4px; background: #fff; border: 1px solid #c9a646; border-radius: 6px; line-height: 0; }
-.vc-vtxt { display: flex; flex-direction: column; gap: 2px; font-family: Arial, sans-serif; }
-.vc-vtxt b { font: 700 10.5px Tajawal, Arial, sans-serif; color: #0A1F44; }
+.vc-vtxt { display: flex; flex-direction: column; gap: 2px; font-family: Tajawal, sans-serif; }
+.vc-vtxt b { font: 700 10.5px Tajawal, sans-serif; color: #0A1F44; }
 .vc-vtxt span { font-size: 10.5px; color: #8a6414; font-weight: 700; }
-.vc-vtxt em { font: 700 12px "Courier New", monospace; font-style: normal; letter-spacing: 1.2px; color: #0A1F44; }
-.vc-vtxt small { font: 600 9px Tajawal, Arial, sans-serif; color: #6b7590; }
+.vc-vtxt em { font: 700 12px "IBM Plex Mono", monospace; font-style: normal; letter-spacing: 1.2px; color: #0A1F44; }
+.vc-vtxt small { font: 600 9px Tajawal, sans-serif; color: #6b7590; }
 .vc-vtxt small[dir="rtl"] { text-align: left; }
 .vc-medal { position: absolute; left: 50%; top: -8px; margin-left: -80px; transform: scale(.86); transform-origin: 50% 0; filter: drop-shadow(0 4px 6px rgba(90,60,0,.3)); }
 .vc-sign { position: absolute; right: 10px; bottom: 6px; width: 250px; display: flex; flex-direction: column; align-items: center; }
@@ -165,11 +165,11 @@
 .vc-sign > b { font: 800 14px Cairo, sans-serif; color: #0A1F44; line-height: 1.4; }
 .vc-sign > span { font: 600 13px "Cormorant Garamond", serif; color: #33405e; }
 .vc-sign > small { font: 600 9.5px Tajawal, sans-serif; color: #8a6b1f; margin-top: 2px; }
-.vc-contact { bottom: 64px; left: 90px; right: 90px; display: grid; grid-template-columns: 1fr 150px 1fr; font: 700 11px Tajawal, Arial, sans-serif; color: #0A1F44; }
+.vc-contact { bottom: 64px; left: 90px; right: 90px; display: grid; grid-template-columns: 1fr 150px 1fr; font: 700 11px Tajawal, sans-serif; color: #0A1F44; }
 .vc-contact > span { display: flex; gap: 20px; }
 .vc-contact > span:first-child { justify-content: flex-end; }
 .vc-contact > span:last-child { grid-column: 3; }
-.vc-legal { bottom: 52px; left: 90px; right: 90px; font: 600 8.4px Tajawal, Arial, sans-serif; color: #7a849b; white-space: nowrap; overflow: hidden; }
+.vc-legal { bottom: 52px; left: 90px; right: 90px; font: 600 8.4px Tajawal, sans-serif; color: #7a849b; white-space: nowrap; overflow: hidden; }
 .vc-stampover { top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-22deg); padding: 10px 40px; border: 8px double rgba(200,30,30,.7); color: rgba(200,30,30,.7);
   font: 900 74px Cinzel, Cairo, sans-serif; letter-spacing: 6px; white-space: nowrap; z-index: 9; border-radius: 12px; }
 .vc-stampover.demo { color: rgba(180,138,44,.28); border-color: rgba(180,138,44,.28); font-size: 90px; }
@@ -183,3 +183,15 @@
   #vcPrint { display: block !important; }
   #vcPrint .vc-sheet { width: 297mm; height: 209.5mm; page-break-after: avoid; break-after: avoid; }
 }
+
+.vc-rule i { min-width: 40px; }
+.vc-id { display: flex; align-items: center; gap: 12px; white-space: nowrap; font: 600 12.5px Tajawal, sans-serif; color: #4b5670; }
+.vc-id b { font: 700 13px "IBM Plex Mono", monospace; letter-spacing: 1.2px; color: #0A1F44; }
+.vc-id em { width: 5px; height: 5px; background: #b48a2c; transform: rotate(45deg); }
+.vc-name-en.caps { font: 700 27px/1.6 Cinzel, serif; letter-spacing: 3px; color: #8a6414; }
+.vc-ic { vertical-align: -2px; margin-inline-end: 2px; }
+.vc-contact bdi { unicode-bidi: isolate; }
+.vf-id { margin-top: 4px; color: #0A1F44 !important; font-weight: 700; }
+.vf-btn:disabled { opacity: .8; cursor: wait; transform: none; }
+.vf-spin { width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(43,29,0,.25); border-top-color: #2b1d00; animation: vfspin .8s linear infinite; display: inline-block; }
+@media (max-width: 760px) { .vf-print { display: none; } }

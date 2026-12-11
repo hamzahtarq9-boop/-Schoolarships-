@@ -10,6 +10,8 @@ const PAGES = /^\/(scholarships|services|certificate|join|verify|checklist|givea
 http.createServer((req, res) => {
   const [p, qs] = req.url.split("?");
   const toApi = (q) => { req.url = "/api/index?" + q + (qs ? "&" + qs : ""); return api(req, res); };
+  const pm = p.match(/^\/api\/volcert\/([^/]+)\/pdf$/);
+  if (pm) { req.url = "/api/certpdf?serial=" + encodeURIComponent(pm[1]); return require("./api/certpdf.js")(req, res); }
   if (p.startsWith("/api/")) return api(req, res);
   if (p === "/sitemap.xml") return toApi("__p=sitemap");
   let m = p.match(/^\/scholarship\/([^/]+)$/);

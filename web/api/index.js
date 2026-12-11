@@ -851,12 +851,14 @@ async function teamRoute(req, res, parts) {
 const B32 = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
 const rand32 = (n) => Array.from(crypto.randomBytes(n), (b) => B32[b % B32.length]).join("");
 const certCode = (c) => crypto.createHmac("sha256", (JWT_SECRET || "dev") + ":volcert")
-  .update([c.serial, c.nameAr, c.nameEn, c.start, c.end, c.hours].join("|")).digest("hex").slice(0, 10).toUpperCase().replace(/(.{5})/, "$1-");
+  .update([c.serial, c.nameAr, c.nameEn, c.start, c.end, c.hours].concat(c.idNumber ? [c.idType, c.idNumber] : []).join("|")).digest("hex").slice(0, 10).toUpperCase().replace(/(.{5})/, "$1-");
 const initVolcerts = () => ({ items: [] });
 const DEMO_CERT = { serial: "MPV-DEMO-2026", demo: true, nameAr: "سارة أحمد المصري", nameEn: "Sara Ahmed Al-Masri", gender: "f",
   roleAr: "التحقق من المنح ونشرها", roleEn: "Scholarship Verification & Publishing", start: "2026-11-01", end: "2026-12-01", hours: 48,
-  signerAr: "إدارة منح بلس", signerEn: "Minah Plus Management", issuedAt: "2026-12-11T10:00:00.000Z", status: "valid" };
-const certPublic = (c) => ({ serial: c.serial, demo: !!c.demo, nameAr: c.nameAr, nameEn: c.nameEn, gender: c.gender, roleAr: c.roleAr, roleEn: c.roleEn,
+  signerAr: "إدارة منح بلس", signerEn: "Minah Plus Management", issuedAt: "2026-12-11T10:00:00.000Z", status: "valid", idType: "passport", idNumber: "P1234567" };
+const ID_TYPES = ["passport", "id"];
+const maskId = (v) => (v ? "•".repeat(Math.max(0, v.length - 4)) + v.slice(-4) : null);
+const certPublic = (c, full) => ({ serial: c.serial, idType: c.idNumber ? c.idType : null, idNumber: c.idNumber ? (full ? c.idNumber : maskId(c.idNumber)) : null, idMasked: !!c.idNumber && !full, demo: !!c.demo, nameAr: c.nameAr, nameEn: c.nameEn, gender: c.gender, roleAr: c.roleAr, roleEn: c.roleEn,
   start: c.start, end: c.end, hours: c.hours, signerAr: c.signerAr, signerEn: c.signerEn, issuedAt: c.issuedAt, status: c.status,
   revokedAt: c.revokedAt || null, code: certCode(c) });
 const SERIAL_RE = /^MPV-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -865,16 +867,17 @@ async function volcertRoute(req, res, parts) {
   const key = String(parts[1] || "").toUpperCase().replace(/\s+/g, "");
   if (req.method === "GET" && key && key !== "ALL") {
     if (!SERIAL_RE.test(key) && key !== DEMO_CERT.serial) throw fail(404, "رقم الشهادة غير موجود");
-    if (key === DEMO_CERT.serial) return send(res, 200, certPublic(DEMO_CERT), NO_STORE);
+    const full = req.query.k === require("../lib/volcert-key")(key);
+    if (key === DEMO_CERT.serial) return send(res, 200, certPublic(DEMO_CERT, full), NO_STORE);
     const d = await load("volcerts", initVolcerts, { fresh: true });
     const c = d.items.find((x) => x.serial === key);
     if (!c) { console.log("volcert lookup miss"); throw fail(404, "رقم الشهادة غير موجود"); }
-    return send(res, 200, certPublic(c), NO_STORE);
+    return send(res, 200, certPublic(c, full), NO_STORE);
   }
   if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
   if (req.method === "GET") {
     const d = await load("volcerts", initVolcerts, { fresh: true });
-    return send(res, 200, { items: d.items.slice().sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)).map(certPublic) }, NO_STORE);
+    return send(res, 200, { items: d.items.slice().sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)).map((c) => certPublic(c, true)) }, NO_STORE);
   }
   if (req.method === "POST" && !key) {
     const b = await readBody(req, 10_000);
@@ -883,7 +886,9 @@ async function volcertRoute(req, res, parts) {
       roleAr: str(b.roleAr, 120), roleEn: str(b.roleEn, 120), start: date(b.start), end: date(b.end),
       hours: Number(b.hours), signerAr: str(b.signerAr, 80) || "إدارة منح بلس", signerEn: str(b.signerEn, 80) || "Minah Plus Management",
       teamId: Number.isInteger(b.teamId) ? b.teamId : null,
+      idType: ID_TYPES.includes(b.idType) ? b.idType : "passport", idNumber: (str(b.idNumber, 30) || "").toUpperCase().replace(/\s+/g, "") || null,
     };
+    if (c.idNumber && !/^[A-Z0-9-]{4,25}$/.test(c.idNumber)) throw fail(400, "رقم الجواز/الهوية غير صحيح (أحرف إنجليزية وأرقام فقط)");
     if (!c.nameAr || !c.nameEn) throw fail(400, "اكتب الاسم بالعربي والإنجليزي");
     if (!c.roleAr || !c.roleEn) throw fail(400, "اكتب مجال التطوع بالعربي والإنجليزي");
     if (!c.start || !c.end || c.end < c.start) throw fail(400, "تواريخ فترة التطوع غير صحيحة");
@@ -894,10 +899,17 @@ async function volcertRoute(req, res, parts) {
       d.items.push(c);
     });
     console.log("volcert issued");
-    return send(res, 201, certPublic(c), NO_STORE);
+    return send(res, 201, certPublic(c, true), NO_STORE);
   }
   if (req.method === "PATCH" && SERIAL_RE.test(key)) {
     const b = await readBody(req, 2000);
+    if (b.idNumber !== undefined) {
+      const idNumber = (str(b.idNumber, 30) || "").toUpperCase().replace(/\s+/g, "") || null;
+      if (idNumber && !/^[A-Z0-9-]{4,25}$/.test(idNumber)) throw fail(400, "رقم الجواز/الهوية غير صحيح (أحرف إنجليزية وأرقام فقط)");
+      await update("volcerts", initVolcerts, (d) => { const c = d.items.find((x) => x.serial === key); if (!c) throw fail(404, "Not found");
+        c.idNumber = idNumber; c.idType = ID_TYPES.includes(b.idType) ? b.idType : "passport"; });
+      return send(res, 200, { ok: true }, NO_STORE);
+    }
     if (!["valid", "revoked"].includes(b.status)) throw fail(400, "Invalid status");
     await update("volcerts", initVolcerts, (d) => { const c = d.items.find((x) => x.serial === key); if (!c) throw fail(404, "Not found");
       c.status = b.status; c.revokedAt = b.status === "revoked" ? new Date().toISOString() : null; });
