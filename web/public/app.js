@@ -1041,7 +1041,7 @@
     document.title = "انضم لفريق منح بلس 🤝 — تطوّع معنا | منح بلس";
     const css = document.getElementById("jnCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "jnCss"; l.rel = "stylesheet"; l.href = "/join.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
     if (!window.JOIN) {
-      jnLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/join.js?v=1")).catch((e) => { jnLoading = null; throw e; });
+      jnLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/join.js?v=2")).catch((e) => { jnLoading = null; throw e; });
       await jnLoading;
     }
     await css;
@@ -1816,6 +1816,7 @@
     if (window.GIVEAWAY) window.GIVEAWAY.unmount();
     if (window.CERT) window.CERT.unmount();
     if (window.JOIN) window.JOIN.unmount();
+    if (parts[0] === "join" && window.VOLUNTEER) window.VOLUNTEER.close();
     app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate", "join"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
     try {
@@ -1857,6 +1858,35 @@
   // ---- Rating popup (rate.js): on a return visit, after some time on the site ----
   // Visits are counted once per browser session. Not shown again after rating; after
   // "later" it waits 5 days, and stops after 3 dismissals.
+  // Volunteer invitation: once per visit, never over another popup, never after applying.
+  // After a few "not now"s it only shows as a small pill so it never nags.
+  function volunteerGate() {
+    const K = { visits: "vlVisits", later: "vlLater" };
+    let visits = 0;
+    try {
+      if (localStorage.getItem("joinDone")) return;
+      visits = Number(localStorage.getItem(K.visits) || 0);
+      if (!sessionStorage.getItem("vlCounted")) { sessionStorage.setItem("vlCounted", "1"); localStorage.setItem(K.visits, String(++visits)); }
+      if (sessionStorage.getItem("vlShown")) return;
+    } catch { return; }
+    let tries = 0;
+    const show = async () => {
+      if (sessionStorage.getItem("vlShown") || localStorage.getItem("joinDone")) return;
+      const busy = /^\/(admin|login|register|certificate|join)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, #splash:not(.done)") || document.hidden;
+      if (busy) { if (++tries < 30) setTimeout(show, 10000); return; }
+      sessionStorage.setItem("vlShown", "1");
+      try {
+        if (!document.getElementById("vlCss")) await new Promise((ok) => { const l = document.createElement("link"); l.id = "vlCss"; l.rel = "stylesheet"; l.href = "/volunteer.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+        if (!window.VOLUNTEER) await (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/volunteer.js?v=1"));
+      } catch { return; }
+      const later = Number(localStorage.getItem(K.later) || 0);
+      window.VOLUNTEER.open({
+        variant: visits, compact: later >= 3, go,
+        onClose(how) { if (how !== "join") localStorage.setItem(K.later, String(later + 1)); },
+      });
+    };
+    setTimeout(show, 12000);
+  }
   function rateGate() {
     const K = { visits: "rtVisits", done: "rtDone", next: "rtNextAt", skips: "rtSkips" };
     try {
@@ -1873,7 +1903,7 @@
     let tries = 0;
     const show = async () => {
       if (sessionStorage.getItem("rtShown")) return;
-      const busy = /^\/(admin|login|register|certificate|join)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, #splash:not(.done)") || document.hidden;
+      const busy = /^\/(admin|login|register|certificate|join)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, .vl-root, #splash:not(.done)") || document.hidden;
       if (busy) { if (++tries < 20) setTimeout(show, 15000); return; }
       sessionStorage.setItem("rtShown", "1");
       try {
@@ -2236,5 +2266,6 @@
   Promise.race([I18N.ready, new Promise((ok) => setTimeout(ok, 6000))]).then(route).finally(() => window.hideSplash && window.hideSplash());
   welcomeGate();
   rateGate();
+  volunteerGate();
   if (!/^\/(login|register|admin)/.test(location.pathname)) salawatGate(sessionStorage.getItem("splashSeen") ? 800 : 2000);
 })();
