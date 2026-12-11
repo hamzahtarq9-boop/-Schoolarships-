@@ -80,6 +80,8 @@ function cleanScholarship(b) {
     notes: str(b.notes),
     infoUrl: url(b.infoUrl),
     status: str(b.status, 60), // short highlight such as "قربت تفتح" (shown as a badge)
+    seoTitle: str(b.seoTitle, 120), // optional search-engine title (falls back to the title)
+    seoDesc: str(b.seoDesc, 300), // optional search-engine description
     contactEmail: (() => { const e = str(b.contactEmail, 200); return e && EMAIL_RE.test(e) ? e : null; })(),
   };
 }
@@ -439,7 +441,9 @@ async function loadContent() {
   const done = new Set(data.imported || []);
   const doneNews = new Set(data.importedNews || []);
   if (!IMPORTS.every((x) => done.has(x.key)) || !NEWS_IMPORTS.every((x) => doneNews.has(x.key))) {
+    let fresh = [];
     data = await update(CONTENT, seed, (d) => {
+      fresh = [];
       d.imported = d.imported || [];
       d.importIds = d.importIds || {};
       for (const { key, notify, cta, replaces, ...raw } of IMPORTS) {
@@ -449,6 +453,7 @@ async function loadContent() {
         if (old) { Object.assign(old, cleanScholarship(raw), { updatedAt: new Date().toISOString() }); d.importIds[key] = old.id; }
         else { const id = d.nextId++; d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() }); d.importIds[key] = id; }
         d.imported.push(key);
+        fresh.push("/scholarship/" + d.importIds[key]);
       }
       d.importedNews = d.importedNews || [];
       d.newsIds = d.newsIds || {};
@@ -458,10 +463,13 @@ async function loadContent() {
         d.announcements.push({ id, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() });
         d.importedNews.push(key);
         d.newsIds[key] = id;
+        fresh.push("/news/" + id);
       }
       return d;
     });
     await purgeContent().catch(() => {});
+    // Tell search engines (IndexNow) about the new pages right away.
+    if (fresh.length) await indexnow.ping([...new Set(fresh), "/scholarships", "/news", "/"]).catch(() => {});
   }
   const sent = new Set(data.notifiedKeys || []);
   if (NOTIFY_IMPORTS.some((x) => !sent.has(x.key))) {

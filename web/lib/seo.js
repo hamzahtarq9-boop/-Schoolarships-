@@ -73,6 +73,27 @@ function scholarshipDesc(s) {
   return clip(parts.join(" "), 230);
 }
 
+// Structured data so search engines understand the page: breadcrumbs + an article about the scholarship.
+function scholarshipJsonLd(s, pageUrl, image) {
+  const ld = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "BreadcrumbList", itemListElement: [
+        { "@type": "ListItem", position: 1, name: "منح بلس", item: SITE_URL + "/" },
+        { "@type": "ListItem", position: 2, name: "المنح الدراسية", item: SITE_URL + "/scholarships" },
+        { "@type": "ListItem", position: 3, name: s.title, item: pageUrl },
+      ] },
+      { "@type": "Article", "@id": pageUrl + "#article", headline: clip(s.seoTitle || s.title, 110), description: s.seoDesc || scholarshipDesc(s),
+        image: [image], inLanguage: "ar", mainEntityOfPage: pageUrl,
+        datePublished: s.createdAt || undefined, dateModified: s.updatedAt || s.createdAt || undefined,
+        author: { "@id": SITE_URL + "/#org" }, publisher: { "@type": "Organization", "@id": SITE_URL + "/#org", name: "منح بلس", url: SITE_URL + "/", logo: { "@type": "ImageObject", url: SITE_URL + "/icon-512.png" } },
+        about: { "@type": "MonetaryGrant", name: s.title, ...(s.university ? { funder: { "@type": "Organization", name: s.university } } : {}), ...(s.applyUrl ? { url: s.applyUrl } : {}) },
+        ...(s.deadline ? { expires: s.deadline } : {}) },
+    ],
+  };
+  return `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+}
+
 // Plain HTML that crawlers can read before the app script runs (the app replaces it).
 function scholarshipBody(s) {
   const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
@@ -110,13 +131,16 @@ function renderPage({ page, scholarship, id, news }) {
     }
   } else if (id != null) {
     if (scholarship) {
-      const t = `${scholarship.title}${scholarship.country ? " — " + scholarship.country : ""}`;
+      const t = scholarship.seoTitle || `${scholarship.title}${scholarship.country ? " — " + scholarship.country : ""}`;
+      const pageUrl = `${SITE_URL}/scholarship/${scholarship.id}`;
+      const image = /^https:\/\//i.test(scholarship.imageUrl || "") ? scholarship.imageUrl : DEFAULT_IMAGE;
       meta = {
         title: `🎓 ${t}`,
-        desc: scholarshipDesc(scholarship),
-        url: `${SITE_URL}/scholarship/${scholarship.id}`,
-        image: /^https:\/\//i.test(scholarship.imageUrl || "") ? scholarship.imageUrl : DEFAULT_IMAGE,
+        desc: scholarship.seoDesc || scholarshipDesc(scholarship),
+        url: pageUrl,
+        image,
         type: "article",
+        extra: scholarshipJsonLd(scholarship, pageUrl, image),
       };
       body = scholarshipBody(scholarship);
     } else {
