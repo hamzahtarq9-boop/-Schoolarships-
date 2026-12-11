@@ -442,12 +442,13 @@ async function loadContent() {
     data = await update(CONTENT, seed, (d) => {
       d.imported = d.imported || [];
       d.importIds = d.importIds || {};
-      for (const { key, notify, cta, ...raw } of IMPORTS) {
+      for (const { key, notify, cta, replaces, ...raw } of IMPORTS) {
         if (d.imported.includes(key)) continue;
-        const id = d.nextId++;
-        d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() });
+        // `replaces: <id>` refreshes an existing scholarship in place (same id and link).
+        const old = replaces != null ? d.scholarships.find((it) => it.id === replaces) : null;
+        if (old) { Object.assign(old, cleanScholarship(raw), { updatedAt: new Date().toISOString() }); d.importIds[key] = old.id; }
+        else { const id = d.nextId++; d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() }); d.importIds[key] = id; }
         d.imported.push(key);
-        d.importIds[key] = id;
       }
       d.importedNews = d.importedNews || [];
       d.newsIds = d.newsIds || {};
