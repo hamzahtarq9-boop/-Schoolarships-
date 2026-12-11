@@ -18,6 +18,7 @@ const PAGES = {
   news: { path: "/news", title: "أخبار المنح الدراسية ومواعيد التقديم", desc: "آخر الإعلانات والتحديثات حول المنح الدراسية ومواعيد التقديم لطلاب فلسطين والتوجيهي." },
   certificate: { path: "/certificate", title: "شهادة التوجيهي وكشف الدرجات من وزارة التربية والتعليم مجاناً", desc: "اطلب نسخة إلكترونية مصدقة من كشف درجات الثانوية العامة (التوجيهي) وشهادة الكرتون بالاسم الإنجليزي مطابق لجواز سفرك — مجاناً لأعضاء منح بلس، والطلب يصل للوزارة باسمك." },
   giveaway: { path: "/giveaway", title: "سحب منح بلس الكبير 🎁 — CV احترافي ورسالة دافع وتعهد لغة", desc: "ادخل السحب مجاناً على موقع منح بلس: الفائز الأول سيرة ذاتية احترافية ورسالة دافع وتعهد لغة، والثاني سيرة ذاتية ورسالة دافع، والثالث سيرة ذاتية." },
+  join: { path: "/join", title: "انضم لفريق منح بلس 🤝 — تطوّع معنا", desc: "بندوّر على متطوعين يساعدونا ننشر المنح ونتحقق منها قبل النشر وندير الورشات. إذا عندك نت أغلب الوقت وبتحب تساعد الطلاب — قدّم طلبك وخلّينا نكون إيد وحدة.", image: "/share-team.jpg" },
   checklist: { path: "/checklist", title: "جهّز ملفك: قائمة التحقق لتجهيز أوراق المنح الدراسية", desc: "أداة تفاعلية مجانية: علّم الأوراق اللي جهزتها للمنحة (جواز، كشف علامات، CV، رسالة دافع، توصيات، شهادة لغة) وشوف نسبة جاهزية ملفك — للتوجيهي والماجستير." },
   faq: { path: "/faq", title: "الأسئلة الشائعة عن المنح الدراسية", desc: "إجابات مبسطة: شو يعني منحة ممولة بالكامل؟ الفرق بين Motivation Letter و Cover Letter، الأوراق المطلوبة، تعهد اللغة، وكيف تستعد للآيلتس والمقابلة." },
   about: { path: "/about", title: "من نحن", desc: "منح بلس منصة مجانية تساعد طلاب التوجيهي والخريجين في غزة وفلسطين والوطن العربي في الوصول إلى المنح الدراسية الموثوقة." },
@@ -123,7 +124,7 @@ function renderPage({ page, scholarship, id, news }) {
     }
   } else {
     const p = PAGES[page];
-    meta = { title: p.title, desc: p.desc || PAGES.scholarships.desc, url: SITE_URL + p.path, image: DEFAULT_IMAGE, noindex: p.noindex };
+    meta = { title: p.title, desc: p.desc || PAGES.scholarships.desc, url: SITE_URL + p.path, image: p.image ? SITE_URL + p.image : DEFAULT_IMAGE, noindex: p.noindex };
     if (page === "faq") { meta.extra = faqJsonLd(); body = faqBody(); }
     if (page === "privacy") body = `<article class="container" style="padding:40px 0"><h1>${esc(p.title)}</h1>${require("../public/legal.js").html}</article>`;
   }

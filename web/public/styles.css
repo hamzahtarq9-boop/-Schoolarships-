@@ -1148,3 +1148,25 @@ html[dir="ltr"] .hs-go svg { transform: scaleX(-1); }
 .news-img { width: 100%; border-radius: 16px; margin: 6px 0 14px; display: block; box-shadow: var(--shadow); }
 .news-btn { margin: 4px 0 14px; white-space: normal; text-align: center; }
 @media (max-width: 600px) { .st-go { display: none; } .st-txt b { font-size: .95rem; } }
+
+/* ---------- Join our team: nav link + home band ---------- */
+.links .nav-join { color: #0d7a40; font-weight: 900; background: rgba(20,153,84,.12); border: 1px solid rgba(20,153,84,.28); }
+[data-theme="dark"] .links .nav-join { color: #5ee39a; background: rgba(34,197,94,.12); }
+.jn-band { position: relative; display: flex; align-items: center; gap: 18px; padding: 26px clamp(18px, 4vw, 34px); border-radius: 26px; overflow: hidden; color: #fff; text-decoration: none;
+  background: radial-gradient(500px 220px at 90% 0%, rgba(212,175,55,.35), transparent 70%), radial-gradient(500px 260px at 0% 100%, rgba(20,153,84,.35), transparent 70%), linear-gradient(135deg, #061331, #0A1F44 55%, #0f3a5e);
+  box-shadow: 0 20px 50px rgba(10,31,68,.28); transition: transform .3s, box-shadow .3s; }
+.jn-band::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.1) 1px, transparent 1.5px); background-size: 22px 22px; mask-image: linear-gradient(90deg, transparent, #000); pointer-events: none; }
+.jn-band:hover { transform: translateY(-4px); box-shadow: 0 28px 60px rgba(10,31,68,.38); }
+.jn-band-ic { flex: none; width: 74px; height: 74px; display: grid; place-items: center; font-size: 2.3rem; border-radius: 22px; background: rgba(255,255,255,.08); border: 1px solid rgba(212,175,55,.45); box-shadow: 0 0 30px rgba(212,175,55,.25); }
+.jn-band > div { flex: 1; min-width: 0; position: relative; z-index: 1; }
+.jn-band small { color: #5ee39a; font-weight: 800; }
+.jn-band h2 { font: 900 clamp(1.35rem, 4vw, 1.9rem) Cairo, sans-serif; margin: 2px 0; color: #fff; }
+.jn-band p { color: #c7d3e8; margin: 0; }
+.jn-band-go { flex: none; position: relative; z-index: 1; padding: 13px 22px; border-radius: 15px; font-weight: 900; color: #2b1d00; background: linear-gradient(135deg, #f8e49a, #D4AF37 50%, #b8901f); box-shadow: 0 10px 26px rgba(212,175,55,.35); }
+@media (max-width: 640px) { .jn-band { flex-wrap: wrap; text-align: center; justify-content: center; } .jn-band-go { width: 100%; text-align: center; } }
+/* Keep nav items on one line now that it has more links. */
+.links a { white-space: nowrap; }
+@media (max-width: 1440px) and (min-width: 1001px) { .links a { padding: 8px 9px; font-size: .93rem; } .links { gap: 0; } }
+@media (max-width: 1240px) and (min-width: 1001px) { .links a { padding: 7px 7px; font-size: .88rem; } .logo-text small .url, .logo-text small .dot { display: none; } }
+@media (max-width: 1180px) and (min-width: 1001px) { .logo-text { display: none; } }
+@media (max-width: 1060px) and (min-width: 1001px) { .links a { padding: 6px 5px; font-size: .86rem; } }

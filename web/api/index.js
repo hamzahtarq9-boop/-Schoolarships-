@@ -775,6 +775,78 @@ async function ratingsRoute(req, res, parts) {
   throw fail(405, "Method not allowed");
 }
 
+// ---------- Join our team (/join): volunteer applications ----------
+const TEAM_ROLES = { publish: "نشر المنح", verify: "التحقق من المنح", workshops: "إدارة الورشات", design: "التصميم والمحتوى", social: "إدارة السوشال ميديا", support: "الرد على استفسارات الطلاب" };
+const TEAM_HOURS = ["أقل من 5 ساعات", "5 — 10 ساعات", "10 — 20 ساعة", "أكتر من 20 ساعة"];
+const TEAM_LEVELS = ["طالب ثانوية (توجيهي)", "طالب جامعي", "خريج بكالوريوس", "ماجستير أو أعلى", "غير ذلك"];
+const initTeam = () => ({ nextId: 1, items: [] });
+async function teamRoute(req, res, parts) {
+  if (req.method === "POST" && !parts[1]) {
+    const b = await readBody(req, 20_000);
+    if (b.website) return send(res, 201, { ok: true }, NO_STORE); // honeypot
+    const name = str(b.name, 80);
+    const whatsapp = (str(b.whatsapp, 25) || "").replace(/[^\d+]/g, "");
+    const emailRaw = str(b.email, 200);
+    const country = str(b.country, 80);
+    const age = Number(b.age);
+    const level = str(b.level, 60);
+    const field = str(b.field, 120);
+    const roles = (Array.isArray(b.roles) ? b.roles : []).filter((r) => TEAM_ROLES[r]).slice(0, 6);
+    const hours = str(b.hours, 40);
+    const experience = str(b.experience, 1500);
+    const motivation = str(b.motivation, 2000);
+    const agree = b.agree || {};
+    if (!name || name.length < 3) throw fail(400, "اكتب اسمك الكامل");
+    if (!/^\+?\d{8,16}$/.test(whatsapp)) throw fail(400, "رقم الواتساب غير صحيح");
+    if (emailRaw && !EMAIL_RE.test(emailRaw)) throw fail(400, "الإيميل غير صحيح");
+    if (!country) throw fail(400, "اكتب مكان سكنك");
+    if (!Number.isInteger(age) || age < 15 || age > 70) throw fail(400, "العمر غير صحيح");
+    if (!TEAM_LEVELS.includes(level)) throw fail(400, "اختار مستواك الدراسي");
+    if (!roles.length) throw fail(400, "اختار مجال واحد على الأقل بدك تساعد فيه");
+    if (!TEAM_HOURS.includes(hours)) throw fail(400, "اختار وقتك المتاح");
+    if (!motivation || motivation.length < 20) throw fail(400, "احكيلنا ليش بدك تنضم (20 حرف على الأقل)");
+    if (!["internet", "verify", "team", "respect"].every((k) => agree[k] === true)) throw fail(400, "لازم توافق على كل شروط الانضمام");
+    const who = userIdFrom(req);
+    const now = new Date().toISOString();
+    const app = { name, whatsapp, email: emailRaw || null, country, age, level, field, roles, hours, experience, motivation, userId: who ? who.id : null, status: "new", at: now };
+    let isNew = true;
+    await update("team", initTeam, (d) => {
+      if (d.items.filter((x) => Date.now() - Date.parse(x.at) < 86400000).length >= 300) throw fail(429, "استقبلنا طلبات كتير اليوم، جرّب بكرة");
+      const old = d.items.find((x) => x.whatsapp === whatsapp);
+      if (old) { isNew = false; Object.assign(old, app, { id: old.id, status: old.status }); }
+      else d.items.push({ id: d.nextId++, ...app });
+    });
+    await update("messages", initMessages, (d) => {
+      d.items.push({ id: d.nextId++, kind: "team", name, email: app.email, phone: whatsapp,
+        message: `🤝 طلب انضمام للفريق${isNew ? "" : " (تحديث طلب سابق)"}\n📍 ${country} · ${age} سنة · ${level}${field ? " — " + field : ""}\n🧩 ${roles.map((r) => TEAM_ROLES[r]).join("، ")}\n⏱️ ${hours} أسبوعياً\n💬 ${motivation}`, submittedAt: now });
+      if (d.items.length > 1000) d.items = d.items.slice(-1000);
+    }).catch((e) => console.error("team log failed", e));
+    console.log("team application", isNew ? "new" : "updated");
+    return send(res, 201, { ok: true, updated: !isNew }, NO_STORE);
+  }
+  if (req.method === "GET" && parts[1] === "count") {
+    const d = await load("team", initTeam);
+    return send(res, 200, { count: d.items.length, accepted: d.items.filter((x) => x.status === "accepted").length }, { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" });
+  }
+  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  if (req.method === "GET" && !parts[1]) {
+    const d = await load("team", initTeam, { fresh: true });
+    return send(res, 200, { roles: TEAM_ROLES, items: d.items.slice().sort(newest) }, NO_STORE);
+  }
+  const id = /^\d+$/.test(parts[1] || "") ? Number(parts[1]) : null;
+  if (id && req.method === "PATCH") {
+    const b = await readBody(req, 2000);
+    if (!["new", "accepted", "rejected"].includes(b.status)) throw fail(400, "Invalid status");
+    await update("team", initTeam, (d) => { const x = d.items.find((r) => r.id === id); if (!x) throw fail(404, "Not found"); x.status = b.status; });
+    return send(res, 200, { ok: true }, NO_STORE);
+  }
+  if (id && req.method === "DELETE") {
+    await update("team", initTeam, (d) => { d.items = d.items.filter((r) => r.id !== id); });
+    return send(res, 204, undefined, NO_STORE);
+  }
+  throw fail(405, "Method not allowed");
+}
+
 const newest = (a, b) => b.id - a.id;
 const initMessages = () => ({ nextId: 1, items: [] });
 
@@ -830,6 +902,9 @@ module.exports = async (req, res) => {
 
       case "moe":
         return await moeRoute(req, res, parts);
+
+      case "team":
+        return await teamRoute(req, res, parts);
 
       case "giveaway":
         return await giveawayRoute(req, res, parts);

@@ -551,6 +551,7 @@
           </a>`).join("")}</div>
       </div></section>` : ""}
 
+      ${joinBand()}
       ${appSection()}
 
       ${SOCIALS.length ? `<section class="block h-sec h-last"><div class="container">
@@ -1034,6 +1035,26 @@
     await css;
     window.CERT.mount(app, { api, toast, go, user: () => user });
   }
+  // ---------- Join our team (/join) — React page ----------
+  let jnLoading = null;
+  async function Join() {
+    document.title = "انضم لفريق منح بلس 🤝 — تطوّع معنا | منح بلس";
+    const css = document.getElementById("jnCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "jnCss"; l.rel = "stylesheet"; l.href = "/join.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    if (!window.JOIN) {
+      jnLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/join.js?v=1")).catch((e) => { jnLoading = null; throw e; });
+      await jnLoading;
+    }
+    await css;
+    window.JOIN.mount(app, { api, toast, go, user: () => user });
+  }
+  const joinBand = () => `
+    <section class="block"><div class="container">
+      <a class="jn-band reveal" href="/join">
+        <span class="jn-band-ic">🤝</span>
+        <div><small>باب التطوع مفتوح</small><h2>انضم لفريق منح بلس</h2><p>ساعدنا ننشر المنح ونتحقق منها وندير الورشات — خلّينا نكون إيد وحدة.</p></div>
+        <span class="jn-band-go">قدّم الآن ←</span>
+      </a>
+    </div></section>`;
   const certCard = () => `
     <a class="ce-svc reveal" href="/certificate">
       <span class="ce-svc-ic">📜</span>
@@ -1457,17 +1478,18 @@
   async function Admin(tab = "scholarships") {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
-    let sch, news, msgs = [], users = [], pushStats = null, rates = null;
+    let sch, news, msgs = [], users = [], pushStats = null, rates = null, team = null;
     try {
       [sch, news] = await Promise.all([loadScholarships(true), loadNews(true)]);
       if (tab === "messages") msgs = await api("/contact", { auth: true });
       if (tab === "users") users = await api("/users", { auth: true });
       if (tab === "push") pushStats = await api("/push/stats", { auth: true });
       if (tab === "ratings") rates = await api("/ratings", { auth: true });
+      if (tab === "team") team = await api("/team", { auth: true });
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["team", "🤝 الفريق"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
     let body = "";
     if (tab === "giveaway") { go("/giveaway"); return; }
     if (tab === "scholarships") body = `
@@ -1494,7 +1516,7 @@
     if (tab === "messages") body = `
       <div class="table-wrap"><table>
         <tr><th>النوع</th><th>الاسم</th><th>التواصل</th><th>الرسالة</th><th>التاريخ</th><th></th></tr>
-        ${msgs.map((m) => `<tr><td>${m.kind === "rating" ? `<span class="tag amber">⭐ تقييم</span>` : m.kind === "moe" ? `<span class="tag green">📜 شهادة الوزارة</span>` : m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
+        ${msgs.map((m) => `<tr><td>${m.kind === "rating" ? `<span class="tag amber">⭐ تقييم</span>` : m.kind === "moe" ? `<span class="tag green">📜 شهادة الوزارة</span>` : m.kind === "team" ? `<span class="tag blue">🤝 انضمام للفريق</span>` : m.kind === "service" ? `<span class="tag amber">🧾 طلب خدمة</span>` : `<span class="tag blue">✉️ رسالة</span>`}</td><td>${esc(m.name)}</td><td style="white-space:nowrap">${m.phone ? `<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener" style="color:#128c7e;display:block" dir="ltr">📱 ${esc(m.phone)}</a>` : ""}${m.email ? `<a href="mailto:${esc(m.email)}" style="color:var(--blue)">${esc(m.email)}</a>` : ""}</td><td style="white-space:pre-line;max-width:420px">${esc(m.message)}</td><td>${fmtDate(m.submittedAt)}</td>
           <td><button class="btn btn-danger btn-sm" data-del="${m.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد رسائل</td></tr>`}
       </table></div>`;
     if (tab === "ratings") {
@@ -1508,6 +1530,23 @@
         <tr><th>التقييم</th><th>الاسم</th><th>التعليق</th><th>التاريخ</th><th></th></tr>
         ${rates.items.map((r) => `<tr><td style="white-space:nowrap;color:#d99a06;font-size:1.1rem">${"★".repeat(r.stars)}<span style="color:var(--line)">${"★".repeat(5 - r.stars)}</span></td><td>${esc(r.name || "زائر")}${r.userId ? ` <span class="tag blue">عضو</span>` : ""}</td><td style="white-space:pre-line;max-width:460px">${r.comment ? esc(r.comment) : `<span class="muted">بدون تعليق</span>`}</td><td>${fmtDate(r.at)}</td>
           <td><button class="btn btn-danger btn-sm" data-del="${r.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">لا توجد تقييمات بعد</td></tr>`}
+      </table></div>`;
+    }
+    if (tab === "team") {
+      const ST = { new: ["🆕 جديد", "amber"], accepted: ["✅ مقبول", "green"], rejected: ["❌ مرفوض", "red"] };
+      const n = (k) => team.items.filter((x) => x.status === k).length;
+      body = `
+      <p class="muted" style="margin-bottom:12px">طلبات الانضمام: <b>${team.items.length}</b> · جديد: <b>${n("new")}</b> · مقبول: <b>${n("accepted")}</b> · مرفوض: <b>${n("rejected")}</b> — <a href="/join" target="_blank" style="color:var(--blue)">صفحة الانضمام ↗</a></p>
+      <div class="table-wrap"><table>
+        <tr><th>الاسم</th><th>الواتساب</th><th>معلومات</th><th>المجالات والوقت</th><th>ليش بده ينضم</th><th>الحالة</th><th></th></tr>
+        ${team.items.map((t) => `<tr>
+          <td><b>${esc(t.name)}</b>${t.email ? `<br><a href="mailto:${esc(t.email)}" style="color:var(--blue);font-size:.85rem">${esc(t.email)}</a>` : ""}<br><small class="muted">${fmtDate(t.at)}</small></td>
+          <td style="white-space:nowrap"><a href="https://wa.me/${esc(String(t.whatsapp).replace(/[^0-9]/g, ""))}?text=${encodeURIComponent(`أهلاً ${t.name} 👋 معك فريق منح بلس، بخصوص طلب انضمامك للفريق 🤝`)}" target="_blank" rel="noopener" style="color:#128c7e;font-weight:800" dir="ltr">🟢 ${esc(t.whatsapp)}</a></td>
+          <td style="font-size:.9rem">📍 ${esc(t.country)}<br>🎂 ${esc(t.age)} سنة<br>🎓 ${esc(t.level)}${t.field ? `<br>📚 ${esc(t.field)}` : ""}</td>
+          <td style="font-size:.9rem">${t.roles.map((r) => `<span class="tag blue" style="margin:2px">${esc(team.roles[r] || r)}</span>`).join("")}<br>⏱️ ${esc(t.hours)}${t.experience ? `<details style="margin-top:4px"><summary class="muted" style="cursor:pointer">الخبرات</summary><div style="white-space:pre-line">${esc(t.experience)}</div></details>` : ""}</td>
+          <td style="white-space:pre-line;max-width:340px;font-size:.92rem">${esc(t.motivation)}</td>
+          <td><span class="tag ${ST[t.status][1]}">${ST[t.status][0]}</span></td>
+          <td style="white-space:nowrap">${t.status !== "accepted" ? `<button class="btn btn-ghost btn-sm" data-st="${t.id}:accepted">✅ قبول</button> ` : ""}${t.status !== "rejected" ? `<button class="btn btn-ghost btn-sm" data-st="${t.id}:rejected">❌ رفض</button> ` : ""}<button class="btn btn-danger btn-sm" data-del="${t.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">لا توجد طلبات بعد — شارك رابط <b>minahgaza.org/join</b> 🤝</td></tr>`}
       </table></div>`;
     }
     if (tab === "push") body = `
@@ -1541,7 +1580,7 @@
 
     $("#logout").onclick = () => { localStorage.removeItem("adminToken"); store.scholarships = store.news = null; AdminLogin(); };
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
-    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings" }[tab];
+    const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team" }[tab];
     const items = tab === "scholarships" ? sch : news;
     const add = $("#addBtn"); if (add) add.onclick = () => openEditor(tab, null);
     $$("[data-edit]").forEach((b) => (b.onclick = () => openEditor(tab, items.find((x) => String(x.id) === b.dataset.edit))));
@@ -1549,6 +1588,12 @@
       if (!confirm(tab === "users" ? "حذف هذا المستخدم نهائياً؟" : "هل أنت متأكد من الحذف؟")) return;
       try { await api(`${path}/${b.dataset.del}`, { method: "DELETE", auth: true }); store.scholarships = store.news = null; toast("تم الحذف"); Admin(tab); }
       catch (err) { handleAdminErr(err); }
+    }));
+    $$("[data-st]").forEach((b) => (b.onclick = async () => {
+      const [id, status] = b.dataset.st.split(":");
+      b.disabled = true;
+      try { await api(`/team/${id}`, { method: "PATCH", auth: true, body: JSON.stringify({ status }) }); toast(status === "accepted" ? "تم القبول ✅ — تواصل معه على الواتساب" : "تم الرفض"); Admin(tab); }
+      catch (err) { b.disabled = false; handleAdminErr(err); }
     }));
     $$("[data-notify]").forEach((b) => (b.onclick = async () => {
       const s = sch.find((x) => String(x.id) === b.dataset.notify);
@@ -1770,7 +1815,8 @@
     const parts = path.split("/").filter(Boolean);
     if (window.GIVEAWAY) window.GIVEAWAY.unmount();
     if (window.CERT) window.CERT.unmount();
-    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
+    if (window.JOIN) window.JOIN.unmount();
+    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate", "join"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
     try {
       if (!parts.length) await Home();
@@ -1786,6 +1832,7 @@
       else if (parts[0] === "checklist") await Checklist();
       else if (parts[0] === "giveaway") await Giveaway();
       else if (parts[0] === "certificate") await Certificate();
+      else if (parts[0] === "join") await Join();
       else if (parts[0] === "login") Login();
       else if (parts[0] === "register") Register();
       else if (parts[0] === "account") await Account(params);
@@ -1826,7 +1873,7 @@
     let tries = 0;
     const show = async () => {
       if (sessionStorage.getItem("rtShown")) return;
-      const busy = /^\/(admin|login|register|certificate)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, #splash:not(.done)") || document.hidden;
+      const busy = /^\/(admin|login|register|certificate|join)/.test(location.pathname) || document.querySelector(".welcome-bg, .slw-bg, .modal-bg, .rt-bg, #splash:not(.done)") || document.hidden;
       if (busy) { if (++tries < 20) setTimeout(show, 15000); return; }
       sessionStorage.setItem("rtShown", "1");
       try {
