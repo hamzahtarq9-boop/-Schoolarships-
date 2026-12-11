@@ -127,7 +127,6 @@
       "maxDuration": 60
     },
     "api/certpdf.js": {
-      "memory": 2048,
       "maxDuration": 60
     }
   },

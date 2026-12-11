@@ -1,7 +1,8 @@
 // Renders a volunteer certificate to an exact A4-landscape PDF with headless Chromium,
 // so the download looks identical on every phone and computer.
-const chromium = require("@sparticuz/chromium");
-const puppeteer = require("puppeteer-core");
+// Both packages are ES modules: load them with dynamic import().
+let mods = null;
+const loadMods = async () => (mods ||= Promise.all([import("@sparticuz/chromium"), import("puppeteer-core")]).then(([c, p]) => ({ chromium: c.default || c, puppeteer: p.default || p })));
 const pdfKey = require("../lib/volcert-key");
 
 const SERIAL_RE = /^MPV-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -14,6 +15,7 @@ module.exports = async (req, res) => {
   const origin = process.env.PDF_ORIGIN || "https://" + (req.headers["x-forwarded-host"] || req.headers.host);
   let browser;
   try {
+    const { chromium, puppeteer } = await loadMods();
     browser = await puppeteer.launch({
       args: chromium.args, executablePath: process.env.CHROME_PATH || (await chromium.executablePath()),
       headless: true, defaultViewport: { width: 1280, height: 900 },
