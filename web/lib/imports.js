@@ -1590,6 +1590,7 @@ module.exports.NEWS = [
   },
   {
     key: "news-2026-12-11-open-doors-stage2",
+    notify: "push",
     title: "🚨 ظهور نتيجة أوبن دورز المرحلة التانية!",
     body: L(
       "النتيجة ظهرت في حساباتكم دلوقتي.",
