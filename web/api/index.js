@@ -79,13 +79,19 @@ function cleanScholarship(b) {
     steps: str(b.steps),
     notes: str(b.notes),
     infoUrl: url(b.infoUrl),
+    status: str(b.status, 60), // short highlight such as "قربت تفتح" (shown as a badge)
     contactEmail: (() => { const e = str(b.contactEmail, 200); return e && EMAIL_RE.test(e) ? e : null; })(),
   };
 }
 function cleanAnnouncement(b) {
   const title = str(b.title, 300);
   if (!title) throw fail(400, "Title is required");
-  return { title, body: str(b.body, 6000), urgent: !!b.urgent };
+  const img = str(b.image, 500);
+  return {
+    title, body: str(b.body, 6000), urgent: !!b.urgent,
+    image: img && (/^\/[\w./-]+$/.test(img) || /^https:\/\//i.test(img)) ? img : null, // share/preview image
+    buttonUrl: url(b.buttonUrl), buttonLabel: str(b.buttonLabel, 80),
+  };
 }
 
 // ---------- tokens ----------
@@ -485,14 +491,14 @@ async function loadContent() {
         if (d.notifiedNewsKeys.includes(x.key)) continue;
         d.notifiedNewsKeys.push(x.key);
         const a = d.announcements.find((it) => it.id === (d.newsIds || {})[x.key]);
-        if (a) todo.push({ a, cta: x.cta });
+        if (a) todo.push({ a, cta: x.cta, mode: x.notify });
       }
       return todo;
     });
-    for (const { a, cta } of jobs) {
+    for (const { a, cta, mode } of jobs) {
       try {
         const payload = { ...push.newsPayload(a), ...(cta ? { url: cta.url + "?source=push" } : {}) };
-        const [email, ph] = await Promise.all([emailNews(a, cta), push.broadcast(payload).catch((e) => ({ sent: 0, error: e.message }))]);
+        const [email, ph] = await Promise.all([mode === "push" ? { skipped: "push only" } : emailNews(a, cta), push.broadcast(payload).catch((e) => ({ sent: 0, error: e.message }))]);
         console.log("news notify", a.id, JSON.stringify({ email, push: ph }));
       } catch (e) { console.error("news notify failed", a.id, e); }
     }

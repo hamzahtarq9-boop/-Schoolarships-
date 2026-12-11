@@ -55,7 +55,7 @@ function headTags({ title, desc, url, image, type = "website", noindex, extra })
     `<meta property="og:image" content="${esc(image)}">`,
     `<meta property="og:image:secure_url" content="${esc(image)}">`,
     `<meta property="og:image:alt" content="${esc(title || SITE_NAME)}">`,
-    image === DEFAULT_IMAGE ? `<meta property="og:image:type" content="image/jpeg">\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
+    image === DEFAULT_IMAGE || /\/share-[\w-]+\.jpg$/.test(image) ? `<meta property="og:image:type" content="image/jpeg">\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
     `<meta name="twitter:card" content="summary_large_image">`,
     extra,
   ].filter(Boolean).join("\n  ");
@@ -97,7 +97,8 @@ function renderPage({ page, scholarship, id, news }) {
         title: `${news.urgent ? "🔴 " : "📰 "}${news.title}`,
         desc: clip(news.body, 230) || PAGES.news.desc,
         url: `${SITE_URL}/news/${news.id}`,
-        image: DEFAULT_IMAGE,
+        // Our own 1200x630 news images are /share-<name>.jpg files.
+        image: news.image ? (news.image.startsWith("/") ? SITE_URL + news.image : news.image) : DEFAULT_IMAGE,
         type: "article",
       };
       body = `<article class="container" style="padding:40px 0"><h1>${esc(news.title)}</h1><p style="white-space:pre-line">${esc(news.body)}</p></article>`;

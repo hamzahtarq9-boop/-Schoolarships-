@@ -168,6 +168,7 @@
             ${s.country ? `<span class="tag">${flagOf(s.country)} ${esc(s.country)}</span>` : ""}
             ${s.degreeLevel ? `<span class="tag blue">${esc(DEGREES[s.degreeLevel] || s.degreeLevel)}</span>` : ""}
             ${s.coverageType ? `<span class="tag ${s.coverageType === "Fully Funded" ? "green" : "amber"}">${esc(COVERAGE[s.coverageType] || s.coverageType)}</span>` : ""}
+          ${s.status ? `<span class="st-badge inline">${esc(s.status)}</span>` : ""}
           </div>
           <h3>${esc(s.title)}</h3>
           ${s.university ? `<div class="muted">🏛️ ${esc(s.university)}</div>` : ""}
@@ -719,6 +720,16 @@
     syncPh();
   }
 
+  // Highlight strip for scholarships marked with a status (e.g. "قربت تفتح").
+  const statusBanners = (list) => {
+    const hot = list.filter((s) => s.status);
+    return hot.length ? `<div class="container st-strip">${hot.map((s) => `
+      <a class="st-banner reveal" href="/scholarship/${encodeURIComponent(s.id)}">
+        <span class="st-flag">${flagOf(s.country)}</span>
+        <span class="st-txt"><b>${esc(s.shortTitle || s.title)}</b><span class="st-badge inline">${esc(s.status)}</span></span>
+        <span class="st-go">التفاصيل ←</span>
+      </a>`).join("")}</div>` : "";
+  };
   async function Listing(params) {
     const list = await loadScholarships();
     const countries = uniq(list.map((s) => s.country));
@@ -728,6 +739,7 @@
 
     app.innerHTML = `
       <div class="page-head"><div class="container"><div class="breadcrumb"><a href="/">الرئيسية</a> / المنح</div><h1>${esc(title)}</h1><p>ابحث وفلتر لتجد المنحة المناسبة لك — مع عدّاد مباشر لكل منحة</p></div></div>
+      ${statusBanners(list)}
       <div class="container layout">
         <aside class="filters" id="filters">
           <h3>🎯 فلترة النتائج</h3>
@@ -812,6 +824,7 @@
           ${s.country ? `<span class="tag">${esc(s.country)}</span>` : ""}
           ${s.degreeLevel ? `<span class="tag">${esc(DEGREES[s.degreeLevel] || s.degreeLevel)}</span>` : ""}
           ${s.coverageType ? `<span class="tag ${s.coverageType === "Fully Funded" ? "green" : "amber"}">${esc(COVERAGE[s.coverageType] || s.coverageType)}</span>` : ""}
+          ${s.status ? `<span class="st-badge inline">${esc(s.status)}</span>` : ""}
           ${deadlineTag(s.deadline)}
         </div>
       </div></div>
@@ -877,7 +890,9 @@
     <article class="news-item reveal ${a.urgent ? "urgent" : ""}" id="news-${a.id}">
       <div class="meta">${a.urgent ? `<span class="tag red">🔴 عاجل</span>` : ""}<span class="tag">${fmtDate(a.publishedAt)}</span></div>
       ${full ? `<h1 class="news-title">${esc(a.title)}</h1>` : `<h3><a href="/news/${a.id}">${esc(a.title)}</a></h3>`}
+      ${full && a.image ? `<img class="news-img" src="${esc(/^\/[\w./-]+$/.test(a.image) ? a.image : safeUrl(a.image))}" alt="${esc(a.title)}" loading="lazy">` : ""}
       <p class="muted news-body">${linkify(a.body)}</p>
+      ${a.buttonUrl ? `<a class="btn btn-gold news-btn" href="${esc(safeUrl(a.buttonUrl))}" target="_blank" rel="noopener">${esc(a.buttonLabel || "افتح الرابط")} ↗</a>` : ""}
       ${shareRow(newsUrl(a), a.title)}
     </article>`;
   async function NewsPost(id) {
@@ -1601,10 +1616,16 @@
             <div><label>إيميل الاستفسار</label><input class="field" type="email" name="contactEmail" value="${esc(v.contactEmail)}" dir="ltr"></div>
           </div>
         </details>
+        <div><label>شارة تنبيه (اختياري) — مثال: 🔥 قربت تفتح، يلا ابدأ</label><input class="field" name="status" maxlength="60" value="${esc(v.status)}" placeholder="تظهر على المنحة وبأعلى صفحة المنح"></div>
         <label class="check"><input type="checkbox" name="featured" ${v.featured ? "checked" : ""}> ⭐ منحة مميزة (تظهر في الصفحة الرئيسية)</label>
         ${item ? "" : `<label class="check"><input type="checkbox" name="notify" checked> 🔔 أرسل إشعار جوال + إيميل للمشتركين عن هاي المنحة</label>`}
       ` : `
         <div><label>النص</label><textarea class="field" name="body">${esc(v.body)}</textarea></div>
+        <div class="form-row">
+          <div><label>نص الزر (اختياري)</label><input class="field" name="buttonLabel" maxlength="80" value="${esc(v.buttonLabel)}" placeholder="مثال: قدّم الآن"></div>
+          <div><label>رابط الزر</label><input class="field" type="url" name="buttonUrl" value="${esc(v.buttonUrl)}" placeholder="https://" dir="ltr"></div>
+        </div>
+        <div><label>صورة المشاركة (اختياري)</label><input class="field" name="image" value="${esc(v.image)}" placeholder="/news/image.jpg أو https://" dir="ltr"></div>
         <label class="check"><input type="checkbox" name="urgent" ${v.urgent ? "checked" : ""}> 🔴 خبر عاجل</label>
         ${item ? "" : `<label class="check"><input type="checkbox" name="notify"> 🔔 أرسل إشعار جوال للمشتركين عن هاد الخبر (للأخبار المهمة)</label>`}
       `}
