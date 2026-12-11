@@ -472,10 +472,13 @@ async function loadContent() {
       }
       d.importedNews = d.importedNews || [];
       d.newsIds = d.newsIds || {};
-      for (const { key, notify, cta, ...raw } of NEWS_IMPORTS) {
+      for (const { key, notify, cta, replacesKey, ...raw } of NEWS_IMPORTS) {
         if (d.importedNews.includes(key)) continue;
-        const id = d.nextId++;
-        d.announcements.push({ id, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() });
+        // `replacesKey: <older news key>` updates that news item in place (same id and link).
+        const old = replacesKey ? d.announcements.find((it) => it.id === d.newsIds[replacesKey]) : null;
+        let id;
+        if (old) { Object.assign(old, cleanAnnouncement(raw), { updatedAt: new Date().toISOString() }); id = old.id; }
+        else { id = d.nextId++; d.announcements.push({ id, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() }); }
         d.importedNews.push(key);
         d.newsIds[key] = id;
         fresh.push("/news/" + id);
