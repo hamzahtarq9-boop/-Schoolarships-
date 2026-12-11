@@ -1514,7 +1514,7 @@
       <div class="table-wrap"><table>
         <tr><th>العنوان</th><th>الدولة</th><th>المرحلة</th><th>آخر موعد</th><th>العدّاد</th><th></th></tr>
         ${sch.slice().sort((a, b) => b.id - a.id).map((s) => `<tr><td><b>${esc(s.title)}</b>${s.featured ? " ⭐" : ""}</td><td>${flagOf(s.country)} ${esc(s.country || "")}</td><td>${esc(DEGREES[s.degreeLevel] || s.degreeLevel || "")}</td><td>${esc(s.deadline || "—")}</td><td>${deadlineTag(s.deadline)}</td>
-          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="/scholarship/${s.id}" target="_blank">عرض</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-ghost btn-sm" data-notify="${s.id}" title="${s.notifiedAt ? "آخر إشعار: " + fmtDate(s.notifiedAt) : "إرسال إيميل للمشتركين"}">📧${s.notifiedAt ? " ✓" : ""}</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
+          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="/scholarship/${s.id}" target="_blank">عرض</a> <a class="btn btn-ghost btn-sm" href="/og/scholarship/${s.id}.jpg?t=${Date.now()}" target="_blank" title="صورة الغلاف اللي بتطلع لما تشارك الرابط (تلقائية)">🖼️ غلاف</a> <a class="btn btn-ghost btn-sm" href="/og/scholarship/${s.id}-post.jpg?t=${Date.now()}" target="_blank" title="بوستر طولي جاهز للنشر كصورة ع الوتساب والستوري">📱 بوستر</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-ghost btn-sm" data-notify="${s.id}" title="${s.notifiedAt ? "آخر إشعار: " + fmtDate(s.notifiedAt) : "إرسال إيميل للمشتركين"}">📧${s.notifiedAt ? " ✓" : ""}</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
       </table></div>`;
     if (tab === "news") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة خبر</button>
@@ -1765,7 +1765,7 @@
         </details>
         <div><label>شارة تنبيه (اختياري) — مثال: 🔥 قربت تفتح، يلا ابدأ</label><input class="field" name="status" maxlength="60" value="${esc(v.status)}" placeholder="تظهر على المنحة وبأعلى صفحة المنح"></div>
         <label class="check"><input type="checkbox" name="featured" ${v.featured ? "checked" : ""}> ⭐ منحة مميزة (تظهر في الصفحة الرئيسية)</label>
-        ${item ? "" : `<label class="check"><input type="checkbox" name="notify" checked> 🔔 أرسل إشعار جوال + إيميل للمشتركين عن هاي المنحة</label>`}
+        ${item ? "" : `<label class="check"><input type="checkbox" name="notify"> 🔔 أرسل إشعار جوال + إيميل للمشتركين عن هاي المنحة</label>`}
       ` : `
         <div><label>النص</label><textarea class="field" name="body">${esc(v.body)}</textarea></div>
         <div class="form-row">

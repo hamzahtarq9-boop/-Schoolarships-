@@ -34,6 +34,10 @@
       "destination": "/api/certpdf?serial=:serial"
     },
     {
+      "source": "/og/:kind(scholarship|news)/:file",
+      "destination": "/api/og?kind=:kind&file=:file"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index?__p=:path*"
     },
@@ -127,6 +131,9 @@
       "maxDuration": 60
     },
     "api/certpdf.js": {
+      "maxDuration": 60
+    },
+    "api/og.js": {
       "maxDuration": 60
     }
   },

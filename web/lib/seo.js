@@ -1,6 +1,7 @@
 // Server-rendered <head> tags for each page, so Google and link previews
 // (WhatsApp, Telegram, Facebook…) see the right title, description and image.
 const fs = require("fs");
+const card = require("./cardmeta");
 const path = require("path");
 
 const SITE_URL = (process.env.SITE_URL || "https://minahgaza.org").replace(/\/$/, "");
@@ -57,7 +58,7 @@ function headTags({ title, desc, url, image, type = "website", noindex, extra })
     `<meta property="og:image" content="${esc(image)}">`,
     `<meta property="og:image:secure_url" content="${esc(image)}">`,
     `<meta property="og:image:alt" content="${esc(title || SITE_NAME)}">`,
-    image === DEFAULT_IMAGE || /\/share-[\w-]+\.jpg$/.test(image) ? `<meta property="og:image:type" content="image/jpeg">\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
+    image === DEFAULT_IMAGE || /\/share-[\w-]+\.jpg$/.test(image) || image.includes("/og/") ? `<meta property="og:image:type" content="image/jpeg">\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">` : "",
     `<meta name="twitter:card" content="summary_large_image">`,
     extra,
   ].filter(Boolean).join("\n  ");
@@ -83,7 +84,7 @@ function scholarshipJsonLd(s, pageUrl, image) {
         { "@type": "ListItem", position: 2, name: "المنح الدراسية", item: SITE_URL + "/scholarships" },
         { "@type": "ListItem", position: 3, name: s.title, item: pageUrl },
       ] },
-      { "@type": "Article", "@id": pageUrl + "#article", headline: clip(s.seoTitle || s.title, 110), description: s.seoDesc || scholarshipDesc(s),
+      { "@type": "Article", "@id": pageUrl + "#article", headline: clip(s.seoTitle || card.autoSeoTitle(s), 110), description: s.seoDesc || card.autoSeoDesc(s, fmtDate),
         image: [image], inLanguage: "ar", mainEntityOfPage: pageUrl,
         datePublished: s.createdAt || undefined, dateModified: s.updatedAt || s.createdAt || undefined,
         author: { "@id": SITE_URL + "/#org" }, publisher: { "@type": "Organization", "@id": SITE_URL + "/#org", name: "منح بلس", url: SITE_URL + "/", logo: { "@type": "ImageObject", url: SITE_URL + "/icon-512.png" } },
@@ -121,7 +122,7 @@ function renderPage({ page, scholarship, id, news }) {
         desc: clip(news.body, 230) || PAGES.news.desc,
         url: `${SITE_URL}/news/${news.id}`,
         // Our own 1200x630 news images are /share-<name>.jpg files.
-        image: news.image ? (news.image.startsWith("/") ? SITE_URL + news.image : news.image) : DEFAULT_IMAGE,
+        image: news.image ? (news.image.startsWith("/") ? SITE_URL + news.image : news.image) : card.cardUrl(SITE_URL, "news", news),
         type: "article",
       };
       body = `<article class="container" style="padding:40px 0"><h1>${esc(news.title)}</h1><p style="white-space:pre-line">${esc(news.body)}</p></article>`;
@@ -131,12 +132,14 @@ function renderPage({ page, scholarship, id, news }) {
     }
   } else if (id != null) {
     if (scholarship) {
-      const t = scholarship.seoTitle || `${scholarship.title}${scholarship.country ? " — " + scholarship.country : ""}`;
+      // Hand-written SEO text wins; otherwise it is built automatically from the scholarship.
+      const t = scholarship.seoTitle || card.autoSeoTitle(scholarship);
       const pageUrl = `${SITE_URL}/scholarship/${scholarship.id}`;
-      const image = /^https:\/\//i.test(scholarship.imageUrl || "") ? scholarship.imageUrl : DEFAULT_IMAGE;
+      // Hand-designed /share-*.jpg wins; otherwise an automatic branded cover (/og/scholarship/ID.jpg).
+      const image = card.isDesignedImage(scholarship.imageUrl) && /^https:\/\//i.test(scholarship.imageUrl) ? scholarship.imageUrl : card.cardUrl(SITE_URL, "scholarship", scholarship);
       meta = {
         title: `🎓 ${t}`,
-        desc: scholarship.seoDesc || scholarshipDesc(scholarship),
+        desc: scholarship.seoDesc || card.autoSeoDesc(scholarship, fmtDate),
         url: pageUrl,
         image,
         type: "article",

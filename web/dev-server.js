@@ -12,6 +12,8 @@ http.createServer((req, res) => {
   const toApi = (q) => { req.url = "/api/index?" + q + (qs ? "&" + qs : ""); return api(req, res); };
   const pm = p.match(/^\/api\/volcert\/([^/]+)\/pdf$/);
   if (pm) { req.url = "/api/certpdf?serial=" + encodeURIComponent(pm[1]); return require("./api/certpdf.js")(req, res); }
+  const om = p.match(/^\/og\/(scholarship|news)\/([^/]+)$/);
+  if (om) { req.url = "/api/og?kind=" + om[1] + "&file=" + encodeURIComponent(om[2]) + (qs ? "&" + qs : ""); return require("./api/og.js")(req, res); }
   if (p.startsWith("/api/")) return api(req, res);
   if (p === "/sitemap.xml") return toApi("__p=sitemap");
   let m = p.match(/^\/scholarship\/([^/]+)$/);

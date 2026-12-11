@@ -1,7 +1,8 @@
 // Single API function for the whole site (all routes under /api/*).
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { invalidateByTag } = require("@vercel/functions");
+const { invalidateByTag, waitUntil } = require("@vercel/functions");
+const cardmeta = require("../lib/cardmeta");
 const { load, update } = require("../lib/store");
 const seed = require("../lib/seed");
 const seo = require("../lib/seo");
@@ -428,6 +429,20 @@ async function usersRoute(req, res, parts) {
 
 // ---------- content (scholarships & news) ----------
 const CONTENT = "content";
+// Draw the automatic share cover right away, so the first WhatsApp preview is instant.
+function warmCards(paths, data) {
+  if (process.env.VERCEL_ENV !== "production") return;
+  const urls = [];
+  for (const p of paths) {
+    const m = p.match(/^\/(scholarship|news)\/(\d+)$/);
+    if (!m) continue;
+    const list = m[1] === "news" ? data.announcements : data.scholarships;
+    const it = list && list.find((x) => x.id === Number(m[2]));
+    if (it && !(m[1] === "news" && it.image) && !(m[1] === "scholarship" && cardmeta.isDesignedImage(it.imageUrl))) urls.push(cardmeta.cardUrl(seo.SITE_URL, m[1], it));
+  }
+  if (urls.length) waitUntil(Promise.all(urls.map((u) => fetch(u).then((r) => console.log("og warm", r.status, u)).catch(() => {}))));
+}
+
 const IMPORTS = require("../lib/imports");
 const NEWS_IMPORTS = IMPORTS.NEWS || [];
 const NOTIFY_NEWS = NEWS_IMPORTS.filter((x) => x.notify);
@@ -470,6 +485,7 @@ async function loadContent() {
     await purgeContent().catch(() => {});
     // Tell search engines (IndexNow) about the new pages right away.
     if (fresh.length) await indexnow.ping([...new Set(fresh), "/scholarships", "/news", "/"]).catch(() => {});
+    if (fresh.length) warmCards(fresh, data);
   }
   const sent = new Set(data.notifiedKeys || []);
   if (NOTIFY_IMPORTS.some((x) => !sent.has(x.key))) {
@@ -572,6 +588,7 @@ async function crud(req, res, key, id, clean, sortFn) {
   if (status !== 204 && result && result.id != null) {
     const page = key === "scholarships" ? `/scholarship/${result.id}` : `/news/${result.id}`;
     await indexnow.ping([page, key === "scholarships" ? "/scholarships" : "/news", "/"]);
+    warmCards([page], { [key === "scholarships" ? "scholarships" : "announcements"]: [result] });
   }
   if (notify && key === "scholarships") result = { ...result, notified: await notifyScholarship(result).catch((e) => ({ sent: 0, error: e.message })) };
   if (notify && key === "announcements") result = { ...result, notified: { total: 0, push: await push.broadcast(push.newsPayload(result)).catch((e) => ({ sent: 0, error: e.message })) } };
