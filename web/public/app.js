@@ -1059,14 +1059,26 @@
     await css;
     window.JOIN.mount(app, { api, toast, go, user: () => user, paused: !JOIN_OPEN });
   }
+  // ---------- Our team (/team) — React page ----------
+  let tmLoading = null;
+  async function Team() {
+    document.title = "فريق منح بلس 💚 — الإدارة والمتطوعين | منح بلس";
+    const css = document.getElementById("tmCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "tmCss"; l.rel = "stylesheet"; l.href = "/team.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    if (!window.TEAMPAGE) {
+      tmLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/team.js?v=1")).catch((e) => { tmLoading = null; throw e; });
+      await tmLoading;
+    }
+    await css;
+    window.TEAMPAGE.mount(app);
+  }
   // Volunteer applications are paused for now: keep in step with TEAM_OPEN in api/index.js.
   const JOIN_OPEN = false;
   const joinBand = () => !JOIN_OPEN ? `
     <section class="block"><div class="container">
-      <a class="jn-band reveal" href="/join">
-        <span class="jn-band-ic">⏸️</span>
-        <div><small>التطوع متوقف مؤقتاً</small><h2>فريق منح بلس اكتمل حالياً 💚</h2><p>تم الاكتفاء بعدد المتطوعين. أي فرصة تطوع جديدة رح ننشرها على قنواتنا المعتمدة، تابعونا.</p></div>
-        <span class="jn-band-go">التفاصيل ←</span>
+      <a class="jn-band reveal" href="/team">
+        <span class="jn-band-ic">💚</span>
+        <div><small>فريق منح بلس</small><h2>تعرّف على الفريق اللي بيصنع الفرق</h2><p>الإدارة والمتطوعين من تخصصات الطب والهندسة والصيدلة والترجمة، إيد وحدة عشان كل طالب يوصل لمنحته.</p></div>
+        <span class="jn-band-go">شوف الفريق ←</span>
       </a>
     </div></section>` : `
     <section class="block"><div class="container">
@@ -1927,9 +1939,10 @@
     if (window.GIVEAWAY) window.GIVEAWAY.unmount();
     if (window.CERT) window.CERT.unmount();
     if (window.JOIN) window.JOIN.unmount();
+    if (window.TEAMPAGE) window.TEAMPAGE.unmount();
     if (window.VERIFY) window.VERIFY.unmount();
     if (parts[0] === "join" && window.VOLUNTEER) window.VOLUNTEER.close();
-    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate", "join", "verify"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
+    app.innerHTML = ["login", "register", "about", "contact", "checklist", "giveaway", "certificate", "join", "team", "verify"].includes(parts[0]) ? "" : skeleton(parts[0] === "scholarship" ? 3 : 6);
     window.scrollTo(0, 0);
     try {
       if (!parts.length) await Home();
@@ -1946,6 +1959,7 @@
       else if (parts[0] === "giveaway") await Giveaway();
       else if (parts[0] === "certificate") await Certificate();
       else if (parts[0] === "join") await Join();
+      else if (parts[0] === "team") await Team();
       else if (parts[0] === "verify") await VerifyCert(parts[1]);
       else if (parts[0] === "login") Login();
       else if (parts[0] === "register") Register();

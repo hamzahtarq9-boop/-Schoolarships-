@@ -58,7 +58,7 @@
       "destination": "/api/index?__p=page&page=verify"
     },
     {
-      "source": "/:page(scholarships|services|certificate|join|verify|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)",
+      "source": "/:page(scholarships|services|certificate|join|team|verify|checklist|giveaway|news|faq|about|contact|privacy|login|register|account|admin)",
       "destination": "/api/index?__p=page&page=:page"
     }
   ],
