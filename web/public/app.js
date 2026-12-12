@@ -1063,9 +1063,9 @@
   let tmLoading = null;
   async function Team() {
     document.title = "فريق منح بلس 💚 — الإدارة والمتطوعين | منح بلس";
-    const css = document.getElementById("tmCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "tmCss"; l.rel = "stylesheet"; l.href = "/team.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    const css = document.getElementById("tmCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "tmCss"; l.rel = "stylesheet"; l.href = "/team.css?v=2"; l.onload = l.onerror = ok; document.head.appendChild(l); });
     if (!window.TEAMPAGE) {
-      tmLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/team.js?v=1")).catch((e) => { tmLoading = null; throw e; });
+      tmLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/team.js?v=2")).catch((e) => { tmLoading = null; throw e; });
       await tmLoading;
     }
     await css;

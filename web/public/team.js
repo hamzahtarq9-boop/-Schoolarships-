@@ -10,10 +10,13 @@
     med: { t: "الطب والصحة", ic: "🩺", c1: "#ff5d7a", c2: "#ffb3c1" },
     eng: { t: "الهندسة والتقنية", ic: "⚙️", c1: "#3aa0ff", c2: "#9fe3ff" },
     lang: { t: "اللغات والآداب", ic: "📚", c1: "#b98cff", c2: "#f3d7ff" },
+    gold: { t: "فريق منح بلس", ic: "✨", c1: "#D4AF37", c2: "#fff3c4", nochip: true },
   };
 
-  const LEAD = { name: "ندى جمعة", major: "آداب وترجمة إنجليزي", ic: "🌐", f: "lang", role: "الإدارة العامة" };
+  const LEAD = { name: "ندى", ic: "👑", f: "gold", role: "مديرة المنصة" };
   const TEAM = [
+    { name: "ندى جمعة", major: "الآداب والترجمة الإنجليزية", ic: "🌐", f: "lang" },
+    { name: "صهيب", major: "متطوع في فريق منح بلس", ic: "🌟", f: "gold" },
     { name: "أيمن أبو دقة", major: "هندسة أنظمة الحاسوب", ic: "💻", f: "eng" },
     { name: "آية قمر", major: "هندسة الميكاترونكس", ic: "🤖", f: "eng" },
     { name: "فرح جلمبو", major: "التغذية والصحة العامة", ic: "🥗", f: "med" },
@@ -24,7 +27,6 @@
     { name: "حمزة النباهين", major: "أنظمة الحاسوب", ic: "🖥️", f: "eng" },
   ];
   const ALL = [LEAD, ...TEAM];
-  const initials = (n) => n.replace(/^(ال)/, "").trim().split(/\s+/).slice(0, 2).map((w) => w.replace(/^ال/, "")[0]).join(" ");
 
   function useReveal() {
     useEffect(() => {
@@ -61,7 +63,7 @@
     const f = FIELDS[m.f];
     return html`<div class=${"tm-av" + (big ? " big" : "")} style=${{ "--c1": f.c1, "--c2": f.c2 }}>
       <span class="tm-av-ring"></span>
-      <span class="tm-av-in"><b>${initials(m.name)}</b></span>
+      <span class="tm-av-in"><img src="/logo-mark.png" alt="منح بلس" loading="lazy" /></span>
       <span class="tm-av-ic">${m.ic}</span>
     </div>`;
   }
@@ -84,7 +86,7 @@
     const ref = useTilt();
     const f = FIELDS[LEAD.f];
     return html`<section class="container tm-lead-wrap">
-      <div class="tm-head tm-rv"><span>👑 الإدارة العامة</span><h2>القيادة</h2></div>
+      <div class="tm-head tm-rv"><span>👑 إدارة المنصة</span><h2>مديرة المنصة</h2></div>
       <article ref=${ref} class="tm-lead tm-rv" style=${{ "--c1": f.c1, "--c2": f.c2 }}>
         <span class="tm-glow"></span>
         <span class="tm-crown">👑</span>
@@ -92,8 +94,7 @@
         <div class="tm-lead-txt">
           <span class="tm-role">${LEAD.role}</span>
           <h3>${LEAD.name}</h3>
-          <p class="tm-major">${LEAD.ic} ${LEAD.major}</p>
-          <p class="tm-quote">قيادة فريق منح بلس وتنسيق شغل المتطوعين، عشان توصل كل منحة موثوقة لطلاب غزة وفلسطين 💚</p>
+          <p class="tm-quote">بتقود منصة منح بلس وبتنسّق شغل الفريق والمتطوعين، عشان توصل كل منحة موثوقة لطلاب غزة وفلسطين 💚</p>
         </div>
       </article>
     </section>`;
@@ -116,7 +117,7 @@
             <p class="tm-lead-p">شباب وصبايا من غزة وفلسطين، من تخصصات مختلفة، اجتمعوا على هدف واحد: <em>نوصّل كل طالب لمنحته</em> 🎓🇵🇸</p>
             <div class="tm-stats">
               <div><b>${ALL.length}</b><span>أعضاء الفريق</span></div>
-              <div><b>${new Set(ALL.map((m) => m.major)).size}</b><span>تخصصات مختلفة</span></div>
+              <div><b>${new Set(ALL.filter((m) => m.f !== "gold").map((m) => m.major)).size}</b><span>تخصصات مختلفة</span></div>
               <div><b>💚</b><span>تطوع لأجل الطلاب</span></div>
             </div>
           </div>
@@ -128,7 +129,7 @@
           <div class="tm-head tm-rv"><span>🤝 المتطوعين</span><h2>فريق المتطوعين</h2><p>كل واحد فيهم بيعطي من وقته وخبرته عشان يوصل المنح الموثوقة للطلاب.</p></div>
           <div class="tm-filters tm-rv">
             <button class=${filter === "all" ? "on" : ""} onClick=${() => setFilter("all")}>✨ الكل <small>${TEAM.length}</small></button>
-            ${Object.entries(FIELDS).filter(([k]) => count(k)).map(([k, f]) => html`<button key=${k} class=${filter === k ? "on" : ""} style=${{ "--c1": f.c1 }} onClick=${() => setFilter(k)}>${f.ic} ${f.t} <small>${count(k)}</small></button>`)}
+            ${Object.entries(FIELDS).filter(([k, f]) => !f.nochip && count(k)).map(([k, f]) => html`<button key=${k} class=${filter === k ? "on" : ""} style=${{ "--c1": f.c1 }} onClick=${() => setFilter(k)}>${f.ic} ${f.t} <small>${count(k)}</small></button>`)}
           </div>
           <div class="tm-grid" key=${filter}>
             ${list.map((m, i) => html`<${Card} key=${m.name} m=${m} i=${i} />`)}
