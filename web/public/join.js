@@ -244,7 +244,35 @@
       <div class="jn-faq">${q.map(([a, b], i) => html`<details key=${i} class="jn-rv"><summary>${a}</summary><p>${b}</p></details>`)}</div></section>`;
   }
 
+  function Paused() {
+    useReveal();
+    const links = [
+      ["🌐", "الموقع", "https://minahgaza.org"],
+      ["💬", "قناة الواتساب", "https://whatsapp.com/channel/0029Vb0UGaxDuMRoJfUmzx3A"],
+      ["✈️", "التيليجرام", "https://t.me/minhatawj"],
+      ["📸", "الإنستغرام", "https://www.instagram.com/minhatawjhe"],
+    ];
+    return html`
+      <div class="jn-page">
+        <section class="jn-hero">
+          <div class="jn-aurora"></div>
+          <div class="container jn-hero-in">
+            <span class="jn-pill paused"><i></i> التطوع متوقف مؤقتاً</span>
+            <h1>فريق <b>منح بلس</b> اكتمل حالياً 💚</h1>
+            <p class="jn-lead">شكراً لكل اللي قدّم طلب انضمام! <em>تم الاكتفاء بعدد المتطوعين حالياً</em>، وبنرحّب بكل الأعضاء الجدد اللي انضموا للفريق 🌟</p>
+            <p class="jn-lead">🔔 أي فرصة تطوع جديدة رح ننشرها أول بأول على قنواتنا المعتمدة بس، تابعونا عشان ما تفوتكم:</p>
+            <div class="jn-cta">
+              ${links.map(([ic, t, u]) => html`<a key=${t} class="jn-btn glass" href=${u} target=${u.includes("minahgaza.org") ? undefined : "_blank"} rel="noopener">${ic} ${t}</a>`)}
+            </div>
+            <p class="jn-lead" style=${{ fontSize: ".95rem", opacity: 0.85 }}>⚠️ أي إعلان تطوع باسم منح بلس من غير هالقنوات ما بيمثّلنا.</p>
+          </div>
+        </section>
+        <${Roles} />
+      </div>`;
+  }
+
   function App() {
+    if (ctx.paused) return html`<${Paused} />`;
     const [done, setDone] = useState(null);
     const [count, setCount] = useState(0);
     useReveal();

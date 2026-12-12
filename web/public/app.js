@@ -1051,15 +1051,24 @@
   let jnLoading = null;
   async function Join() {
     document.title = "انضم لفريق منح بلس 🤝 — تطوّع معنا | منح بلس";
-    const css = document.getElementById("jnCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "jnCss"; l.rel = "stylesheet"; l.href = "/join.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
+    const css = document.getElementById("jnCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "jnCss"; l.rel = "stylesheet"; l.href = "/join.css?v=2"; l.onload = l.onerror = ok; document.head.appendChild(l); });
     if (!window.JOIN) {
-      jnLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/join.js?v=2")).catch((e) => { jnLoading = null; throw e; });
+      jnLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/join.js?v=3")).catch((e) => { jnLoading = null; throw e; });
       await jnLoading;
     }
     await css;
-    window.JOIN.mount(app, { api, toast, go, user: () => user });
+    window.JOIN.mount(app, { api, toast, go, user: () => user, paused: !JOIN_OPEN });
   }
-  const joinBand = () => `
+  // Volunteer applications are paused for now: keep in step with TEAM_OPEN in api/index.js.
+  const JOIN_OPEN = false;
+  const joinBand = () => !JOIN_OPEN ? `
+    <section class="block"><div class="container">
+      <a class="jn-band reveal" href="/join">
+        <span class="jn-band-ic">⏸️</span>
+        <div><small>التطوع متوقف مؤقتاً</small><h2>فريق منح بلس اكتمل حالياً 💚</h2><p>تم الاكتفاء بعدد المتطوعين. أي فرصة تطوع جديدة رح ننشرها على قنواتنا المعتمدة، تابعونا.</p></div>
+        <span class="jn-band-go">التفاصيل ←</span>
+      </a>
+    </div></section>` : `
     <section class="block"><div class="container">
       <a class="jn-band reveal" href="/join">
         <span class="jn-band-ic">🤝</span>
@@ -1965,6 +1974,7 @@
   // Volunteer invitation: once per visit, never over another popup, never after applying.
   // After a few "not now"s it only shows as a small pill so it never nags.
   function volunteerGate() {
+    if (!JOIN_OPEN) return;
     const K = { visits: "vlVisits", later: "vlLater" };
     let visits = 0;
     try {

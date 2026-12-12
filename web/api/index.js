@@ -809,10 +809,13 @@ const TEAM_ROLES = { publish: "نشر المنح", verify: "التحقق من ا
 const TEAM_HOURS = ["أقل من 5 ساعات", "5 — 10 ساعات", "10 — 20 ساعة", "أكتر من 20 ساعة"];
 const TEAM_LEVELS = ["طالب ثانوية (توجيهي)", "طالب جامعي", "خريج بكالوريوس", "ماجستير أو أعلى", "غير ذلك"];
 const initTeam = () => ({ nextId: 1, items: [] });
+// Volunteer applications are paused (enough volunteers for now). Set to true to reopen.
+const TEAM_OPEN = false;
 async function teamRoute(req, res, parts) {
   if (req.method === "POST" && !parts[1]) {
     const b = await readBody(req, 20_000);
     if (b.website) return send(res, 201, { ok: true }, NO_STORE); // honeypot
+    if (!TEAM_OPEN) throw fail(403, "التطوع متوقف مؤقتاً: تم الاكتفاء بعدد المتطوعين حالياً");
     const name = str(b.name, 80);
     const whatsapp = (str(b.whatsapp, 25) || "").replace(/[^\d+]/g, "");
     const emailRaw = str(b.email, 200);
@@ -855,7 +858,7 @@ async function teamRoute(req, res, parts) {
   }
   if (req.method === "GET" && parts[1] === "count") {
     const d = await load("team", initTeam);
-    return send(res, 200, { count: d.items.length, accepted: d.items.filter((x) => x.status === "accepted").length }, { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" });
+    return send(res, 200, { open: TEAM_OPEN, count: d.items.length, accepted: d.items.filter((x) => x.status === "accepted").length }, { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" });
   }
   if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
   if (req.method === "GET" && !parts[1]) {

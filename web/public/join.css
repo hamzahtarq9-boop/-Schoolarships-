@@ -175,3 +175,5 @@ textarea.jn-in { resize: vertical; line-height: 1.7; }
   .jn-prog-s span { font-size: .76rem; }
   .jn-nav .jn-btn { flex: 1; }
 }
+
+.jn-pill.paused i { background: #f5b942; box-shadow: none; animation: none; }
