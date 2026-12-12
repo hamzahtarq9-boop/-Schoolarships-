@@ -127,13 +127,60 @@ async function loadAdmin() {
     return a;
   });
 }
+// ---------- extra admins (added by the owner by email) ----------
+// The owner (ADMIN_PASSWORD login) has every permission and manages the other admins.
+// Each added admin gets only the sections the owner ticked. Every admin action is written
+// to the activity log ("auditlog"), which only the owner can read.
+const PERMS = {
+  scholarships: "المنح", news: "الأخبار", notify: "إرسال الإشعارات والإيميلات", users: "المستخدمين",
+  messages: "الرسائل والطلبات", ratings: "التقييمات", team: "طلبات التطوع", volcerts: "شهادات التطوع", giveaway: "السحب",
+};
+const initAdmins = () => ({ nextId: 1, items: [] });
+const cleanPerms = (v) => (Array.isArray(v) ? [...new Set(v.filter((k) => PERMS[k]))] : []);
+const genPassword = () => `${rand32(4)}-${rand32(4)}-${rand32(4)}`;
+const publicAdmin = (a) => ({ id: a.id, name: a.name, email: a.email, perms: a.perms || [], disabled: !!a.disabled, mustChange: !!a.mustChange,
+  createdAt: a.createdAt, lastLoginAt: a.lastLoginAt || null, passwordChangedAt: a.passwordChangedAt || null });
+const subToken = (a) => sign({ sub: "a:" + a.id, role: "subadmin", aid: a.id, pwv: a.pwv });
+const adminToken = (a) => sign({ sub: a.username, role: "admin", pwv: a.pwv });
+const ownerWho = (admin) => ({ owner: true, id: 0, name: "المدير العام", email: null, perms: Object.keys(PERMS), rec: admin });
+const subWho = (a) => ({ owner: false, id: a.id, name: a.name, email: a.email, perms: a.perms || [], rec: a });
+
+// Who is calling: the owner, an added admin, or null.
 async function requireAdmin(req) {
   const p = bearer(req);
   if (!p || p.role === "user") return null;
+  if (p.role === "subadmin") {
+    const d = await load("admins", initAdmins, { fresh: true });
+    const a = d.items.find((x) => x.id === p.aid);
+    return a && !a.disabled && a.pwv === p.pwv ? subWho(a) : null;
+  }
   const admin = await loadAdmin();
-  return p.sub === admin.username && p.pwv === admin.pwv ? admin : null;
+  return p.sub === admin.username && p.pwv === admin.pwv ? ownerWho(admin) : null;
 }
-const adminToken = (a) => sign({ sub: a.username, role: "admin", pwv: a.pwv });
+// Like requireAdmin, but throws: 403 when not logged in, 403 + noPerm when the section isn't allowed.
+async function needAdmin(req, perm) {
+  const who = await requireAdmin(req);
+  if (!who) throw fail(403, "Forbidden");
+  if (perm === "owner" ? !who.owner : perm && !who.perms.includes(perm)) throw fail(403, "ما عندك صلاحية لهاد القسم", { noPerm: true });
+  return who;
+}
+
+// ---------- activity log ----------
+const initAudit = () => ({ nextId: 1, items: [] });
+const shortVal = (v) => (v == null || v === "" ? null : (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 400));
+const diffOf = (a, b) => Object.keys(b).filter((k) => !["id", "updatedAt", "createdAt", "publishedAt"].includes(k) && JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null))
+  .map((k) => ({ f: k, from: shortVal(a[k]), to: shortVal(b[k]) }));
+async function audit(who, req, action, target, details) {
+  try {
+    const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || null;
+    const ua = String(req.headers["user-agent"] || "").slice(0, 160) || null;
+    await update("auditlog", initAudit, (d) => {
+      d.items.push({ id: d.nextId++, at: new Date().toISOString(), by: who ? { id: who.id, name: who.name, email: who.email, owner: !!who.owner } : null,
+        action, target: target || null, details: details || null, ip, ua });
+      if (d.items.length > 5000) d.items = d.items.slice(-5000);
+    });
+  } catch (e) { console.error("audit failed", e); }
+}
 
 // ---------- users (students) ----------
 const USERS = "users";
@@ -415,13 +462,15 @@ async function usersRoute(req, res, parts) {
   }
 
   // Admin: list / delete users
-  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  const who = await needAdmin(req, "users");
   if (m === "GET" && !action) {
     const d = await load(USERS, initUsers, { fresh: true });
     return send(res, 200, d.items.map(publicUser).sort((a, b) => b.id - a.id), NO_STORE);
   }
   if (m === "DELETE" && /^\d+$/.test(action || "")) {
-    await update(USERS, initUsers, (d) => { d.items = d.items.filter((x) => x.id !== Number(action)); });
+    let gone = null;
+    await update(USERS, initUsers, (d) => { gone = d.items.find((x) => x.id === Number(action)) || null; d.items = d.items.filter((x) => x.id !== Number(action)); });
+    await audit(who, req, "user_delete", gone ? { id: gone.id, title: `${gone.name} <${gone.email}>` } : { id: Number(action) });
     return send(res, 204, undefined, NO_STORE);
   }
   throw fail(405, "Method not allowed");
@@ -559,13 +608,16 @@ async function crud(req, res, key, id, clean, sortFn) {
     return send(res, 200, id != null ? items[0] : items, headers);
   }
 
-  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  const who = await needAdmin(req, key === "scholarships" ? "scholarships" : "news");
+  const kind = key === "scholarships" ? "scholarship" : "news";
 
   let result, status = 200;
   let notify = false;
+  let before = null;
   if (m === "POST" && id == null) {
     const raw = await readBody(req);
     notify = raw.notify === true;
+    if (notify && !who.perms.includes("notify")) throw fail(403, "ما عندك صلاحية إرسال الإشعارات", { noPerm: true });
     const item = clean(raw);
     result = await update(CONTENT, seed, (d) => {
       const it = { id: d.nextId++, ...item, [key === "scholarships" ? "createdAt" : "publishedAt"]: new Date().toISOString() };
@@ -578,11 +630,12 @@ async function crud(req, res, key, id, clean, sortFn) {
     result = await update(CONTENT, seed, (d) => {
       const i = d[key].findIndex((x) => x.id === id);
       if (i < 0) throw fail(404, "Not found");
+      before = d[key][i];
       d[key][i] = { ...d[key][i], ...item, id, updatedAt: new Date().toISOString() };
       return d[key][i];
     });
   } else if (m === "DELETE" && id != null) {
-    await update(CONTENT, seed, (d) => { d[key] = d[key].filter((x) => x.id !== id); return true; });
+    await update(CONTENT, seed, (d) => { before = d[key].find((x) => x.id === id) || null; d[key] = d[key].filter((x) => x.id !== id); return true; });
     status = 204;
   } else {
     throw fail(405, "Method not allowed");
@@ -595,6 +648,9 @@ async function crud(req, res, key, id, clean, sortFn) {
   }
   if (notify && key === "scholarships") result = { ...result, notified: await notifyScholarship(result).catch((e) => ({ sent: 0, error: e.message })) };
   if (notify && key === "announcements") result = { ...result, notified: { total: 0, push: await push.broadcast(push.newsPayload(result)).catch((e) => ({ sent: 0, error: e.message })) } };
+  if (status === 201) await audit(who, req, kind + "_create", { id: result.id, title: result.title }, notify ? { notify: true, notified: result.notified || null } : null);
+  else if (status === 204) await audit(who, req, kind + "_delete", { id, title: before ? before.title : null });
+  else await audit(who, req, kind + "_update", { id, title: result.title }, { changes: before ? diffOf(before, result) : [] });
   return send(res, status, status === 204 ? undefined : result, NO_STORE);
 }
 
@@ -656,7 +712,7 @@ async function giveawayRoute(req, res, parts) {
   }
 
   // ----- admin -----
-  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  const who = await needAdmin(req, "giveaway");
   if (m === "GET" && action === "admin") {
     const [list, r] = await Promise.all([giveaway.entries(), giveaway.result()]);
     return send(res, 200, { entries: list, winners: r.winners || [], disqualified: r.disqualified || [], status: giveaway.status() }, NO_STORE);
@@ -679,6 +735,7 @@ async function giveawayRoute(req, res, parts) {
     }
     await invalidateByTag(CONTENT_TAG).catch(() => {});
     const r = await giveaway.result();
+    await audit(who, req, "giveaway_draw", null, { place, force: b.force === true, winners: out.fresh.map((w) => ({ place: w.place, name: w.name })) });
     return send(res, 200, { winners: r.winners, fresh: out.fresh, disqualified: r.disqualified }, NO_STORE);
   }
   throw fail(404, "Not found");
@@ -794,11 +851,13 @@ async function ratingsRoute(req, res, parts) {
     }
     return send(res, 201, { ok: true }, NO_STORE);
   }
-  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  const who = await needAdmin(req, "ratings");
   const d = await load("ratings", initRatings, { fresh: true });
   if (req.method === "GET" && !parts[1]) return send(res, 200, { ...ratingSummary(d.items), items: d.items.slice().sort(newest) }, NO_STORE);
   if (req.method === "DELETE" && /^\d+$/.test(parts[1] || "")) {
+    const gone = d.items.find((r) => r.id === Number(parts[1]));
     await update("ratings", initRatings, (x) => { x.items = x.items.filter((r) => r.id !== Number(parts[1])); });
+    await audit(who, req, "rating_delete", { id: Number(parts[1]), title: gone ? `${gone.name || "زائر"} — ${gone.stars}★` : null }, gone && gone.comment ? { comment: shortVal(gone.comment) } : null);
     return send(res, 204, undefined, NO_STORE);
   }
   throw fail(405, "Method not allowed");
@@ -860,7 +919,7 @@ async function teamRoute(req, res, parts) {
     const d = await load("team", initTeam);
     return send(res, 200, { open: TEAM_OPEN, count: d.items.length, accepted: d.items.filter((x) => x.status === "accepted").length }, { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" });
   }
-  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  const who = await needAdmin(req, "team");
   if (req.method === "GET" && !parts[1]) {
     const d = await load("team", initTeam, { fresh: true });
     return send(res, 200, { roles: TEAM_ROLES, items: d.items.slice().sort(newest) }, NO_STORE);
@@ -869,11 +928,15 @@ async function teamRoute(req, res, parts) {
   if (id && req.method === "PATCH") {
     const b = await readBody(req, 2000);
     if (!["new", "accepted", "rejected"].includes(b.status)) throw fail(400, "Invalid status");
-    await update("team", initTeam, (d) => { const x = d.items.find((r) => r.id === id); if (!x) throw fail(404, "Not found"); x.status = b.status; });
+    let name = null, from = null;
+    await update("team", initTeam, (d) => { const x = d.items.find((r) => r.id === id); if (!x) throw fail(404, "Not found"); name = x.name; from = x.status || "new"; x.status = b.status; });
+    await audit(who, req, "team_status", { id, title: name }, { from, to: b.status });
     return send(res, 200, { ok: true }, NO_STORE);
   }
   if (id && req.method === "DELETE") {
-    await update("team", initTeam, (d) => { d.items = d.items.filter((r) => r.id !== id); });
+    let name = null;
+    await update("team", initTeam, (d) => { name = (d.items.find((r) => r.id === id) || {}).name || null; d.items = d.items.filter((r) => r.id !== id); });
+    await audit(who, req, "team_delete", { id, title: name });
     return send(res, 204, undefined, NO_STORE);
   }
   throw fail(405, "Method not allowed");
@@ -906,7 +969,7 @@ async function volcertRoute(req, res, parts) {
     if (!c) { console.log("volcert lookup miss"); throw fail(404, "رقم الشهادة غير موجود"); }
     return send(res, 200, certPublic(c, full), NO_STORE);
   }
-  if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+  const who = await needAdmin(req, "volcerts");
   if (req.method === "GET") {
     const d = await load("volcerts", initVolcerts, { fresh: true });
     return send(res, 200, { items: d.items.slice().sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)).map((c) => certPublic(c, true)) }, NO_STORE);
@@ -931,6 +994,7 @@ async function volcertRoute(req, res, parts) {
       d.items.push(c);
     });
     console.log("volcert issued");
+    await audit(who, req, "volcert_create", { id: c.serial, title: c.nameAr }, { roleAr: c.roleAr, start: c.start, end: c.end, hours: c.hours });
     return send(res, 201, certPublic(c, true), NO_STORE);
   }
   if (req.method === "PATCH" && SERIAL_RE.test(key)) {
@@ -940,15 +1004,78 @@ async function volcertRoute(req, res, parts) {
       if (idNumber && !/^[A-Z0-9-]{4,25}$/.test(idNumber)) throw fail(400, "رقم الجواز/الهوية غير صحيح (أحرف إنجليزية وأرقام فقط)");
       await update("volcerts", initVolcerts, (d) => { const c = d.items.find((x) => x.serial === key); if (!c) throw fail(404, "Not found");
         c.idNumber = idNumber; c.idType = ID_TYPES.includes(b.idType) ? b.idType : "passport"; });
+      await audit(who, req, "volcert_id", { id: key }, { idNumber: idNumber ? maskId(idNumber) : null });
       return send(res, 200, { ok: true }, NO_STORE);
     }
     if (!["valid", "revoked"].includes(b.status)) throw fail(400, "Invalid status");
     await update("volcerts", initVolcerts, (d) => { const c = d.items.find((x) => x.serial === key); if (!c) throw fail(404, "Not found");
       c.status = b.status; c.revokedAt = b.status === "revoked" ? new Date().toISOString() : null; });
+    await audit(who, req, "volcert_status", { id: key }, { to: b.status });
     return send(res, 200, { ok: true }, NO_STORE);
   }
   if (req.method === "DELETE" && SERIAL_RE.test(key)) {
-    await update("volcerts", initVolcerts, (d) => { d.items = d.items.filter((x) => x.serial !== key); });
+    let name = null;
+    await update("volcerts", initVolcerts, (d) => { name = (d.items.find((x) => x.serial === key) || {}).nameAr || null; d.items = d.items.filter((x) => x.serial !== key); });
+    await audit(who, req, "volcert_delete", { id: key, title: name });
+    return send(res, 204, undefined, NO_STORE);
+  }
+  throw fail(405, "Method not allowed");
+}
+
+// ---------- managing the added admins (owner only) ----------
+async function adminsRoute(req, res, parts) {
+  const who = await needAdmin(req, "owner");
+  const id = /^\d+$/.test(parts[1] || "") ? Number(parts[1]) : null;
+  const m = req.method;
+  if (m === "GET" && id == null) {
+    const d = await load("admins", initAdmins, { fresh: true });
+    return send(res, 200, { perms: PERMS, items: d.items.map(publicAdmin).sort(newest) }, NO_STORE);
+  }
+  if (m === "POST" && id == null) {
+    const b = await readBody(req, 5000);
+    const name = str(b.name, 80), email = (str(b.email, 200) || "").toLowerCase(), perms = cleanPerms(b.perms);
+    if (!name) throw fail(400, "اكتب اسم المشرف");
+    if (!EMAIL_RE.test(email)) throw fail(400, "الإيميل مش صحيح");
+    if (!perms.length) throw fail(400, "اختار صلاحية وحدة على الأقل");
+    const password = genPassword(), hash = await bcrypt.hash(password, 10);
+    const a = await update("admins", initAdmins, (d) => {
+      if (d.items.some((x) => x.email === email)) throw fail(409, "في مشرف بنفس الإيميل");
+      const r = { id: d.nextId++, name, email, perms, hash, pwv: 1, mustChange: true, disabled: false, createdAt: new Date().toISOString() };
+      d.items.push(r); return r;
+    });
+    await audit(who, req, "admin_create", { id: a.id, title: `${a.name} <${a.email}>` }, { perms });
+    return send(res, 201, { admin: publicAdmin(a), password }, NO_STORE);
+  }
+  if (id == null) throw fail(404, "Not found");
+  if (m === "PATCH") {
+    const b = await readBody(req, 5000);
+    let before = null;
+    const a = await update("admins", initAdmins, (d) => {
+      const r = d.items.find((x) => x.id === id); if (!r) throw fail(404, "Not found");
+      before = { name: r.name, perms: r.perms, disabled: !!r.disabled };
+      if (b.name !== undefined) { const n = str(b.name, 80); if (!n) throw fail(400, "اكتب اسم المشرف"); r.name = n; }
+      if (b.perms !== undefined) { const p = cleanPerms(b.perms); if (!p.length) throw fail(400, "اختار صلاحية وحدة على الأقل"); r.perms = p; }
+      if (b.disabled !== undefined) { r.disabled = !!b.disabled; if (r.disabled) r.pwv = (r.pwv || 1) + 1; } // disabling ends their sessions
+      return r;
+    });
+    const action = b.disabled !== undefined && b.perms === undefined && b.name === undefined ? (a.disabled ? "admin_disable" : "admin_enable") : "admin_update";
+    await audit(who, req, action, { id: a.id, title: `${a.name} <${a.email}>` }, action === "admin_update" ? { changes: diffOf(before, { name: a.name, perms: a.perms, disabled: !!a.disabled }) } : null);
+    return send(res, 200, publicAdmin(a), NO_STORE);
+  }
+  if (m === "POST" && parts[2] === "reset") {
+    const password = genPassword(), hash = await bcrypt.hash(password, 10);
+    const a = await update("admins", initAdmins, (d) => {
+      const r = d.items.find((x) => x.id === id); if (!r) throw fail(404, "Not found");
+      r.hash = hash; r.pwv = (r.pwv || 1) + 1; r.mustChange = true; return r;
+    });
+    await audit(who, req, "admin_reset", { id: a.id, title: `${a.name} <${a.email}>` });
+    return send(res, 200, { admin: publicAdmin(a), password }, NO_STORE);
+  }
+  if (m === "DELETE") {
+    let gone = null;
+    await update("admins", initAdmins, (d) => { gone = d.items.find((x) => x.id === id) || null; d.items = d.items.filter((x) => x.id !== id); });
+    if (!gone) throw fail(404, "Not found");
+    await audit(who, req, "admin_delete", { id, title: `${gone.name} <${gone.email}>` });
     return send(res, 204, undefined, NO_STORE);
   }
   throw fail(405, "Method not allowed");
@@ -1024,10 +1151,12 @@ module.exports = async (req, res) => {
 
       case "scholarships":
         if (parts[2] === "notify" && req.method === "POST") {
-          if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+          const who = await needAdmin(req, "notify");
           const s = (await loadContent()).scholarships.find((x) => x.id === numId());
           if (!s) throw fail(404, "Not found");
-          return send(res, 200, await notifyScholarship(s), NO_STORE);
+          const r = await notifyScholarship(s);
+          await audit(who, req, "scholarship_notify", { id: s.id, title: s.title }, { result: r });
+          return send(res, 200, r, NO_STORE);
         }
         return await crud(req, res, "scholarships", numId(), cleanScholarship, newest);
 
@@ -1052,16 +1181,19 @@ module.exports = async (req, res) => {
           return send(res, 200, { ok: true }, NO_STORE);
         }
         if (m === "GET" && parts[1] === "stats") {
-          if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+          await needAdmin(req, "notify");
           return send(res, 200, { enabled: push.enabled(), subscribers: await push.count() }, NO_STORE);
         }
         if (m === "POST" && parts[1] === "test") {
-          if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+          const who = await needAdmin(req, "notify");
           const b = await readBody(req);
           const title = String(b.title || "").trim().slice(0, 100), body = String(b.body || "").trim().slice(0, 240);
           const u = String(b.url || "/").trim();
           if (!title) throw fail(400, "Title is required");
-          return send(res, 200, await push.broadcast({ title, body, url: /^\/[^/]/.test(u) || u === "/" ? u : "/", tag: "msg-" + Date.now() }), NO_STORE);
+          const url = /^\/[^/]/.test(u) || u === "/" ? u : "/";
+          const r = await push.broadcast({ title, body, url, tag: "msg-" + Date.now() });
+          await audit(who, req, "push_send", { title }, { body, url, result: r });
+          return send(res, 200, r, NO_STORE);
         }
         throw fail(404, "Not found");
       }
@@ -1094,36 +1226,77 @@ module.exports = async (req, res) => {
           }
           return send(res, 201, { id: ref, emailed }, NO_STORE);
         }
-        if (!(await requireAdmin(req))) throw fail(403, "Forbidden");
+        const who = await needAdmin(req, "messages");
         if (req.method === "GET" && id == null) {
           const d = await load("messages", initMessages, { fresh: true });
           return send(res, 200, d.items.slice().sort(newest), NO_STORE);
         }
         if (req.method === "DELETE" && id != null) {
-          await update("messages", initMessages, (d) => { d.items = d.items.filter((x) => x.id !== id); });
+          let gone = null;
+          await update("messages", initMessages, (d) => { gone = d.items.find((x) => x.id === id) || null; d.items = d.items.filter((x) => x.id !== id); });
+          await audit(who, req, "message_delete", { id, title: gone ? gone.name : null }, gone ? { kind: gone.kind, message: shortVal(gone.message) } : null);
           return send(res, 204, undefined, NO_STORE);
         }
         throw fail(405, "Method not allowed");
       }
 
+      case "admins":
+        return await adminsRoute(req, res, parts);
+
+      case "audit": {
+        await needAdmin(req, "owner");
+        const d = await load("auditlog", initAudit, { fresh: true });
+        const limit = Math.min(5000, Math.max(1, Number(req.query.limit) || 1500));
+        return send(res, 200, { items: d.items.slice(-limit).reverse() }, NO_STORE);
+      }
+
       case "auth": {
+        if (req.method === "GET" && parts[1] === "me") {
+          const who = await needAdmin(req);
+          return send(res, 200, { owner: who.owner, id: who.id, name: who.name, email: who.email, perms: who.perms, mustChange: !!(who.rec && who.rec.mustChange), allPerms: PERMS }, NO_STORE);
+        }
         if (req.method !== "POST") throw fail(405, "Method not allowed");
         if (!JWT_SECRET) throw fail(500, "JWT_SECRET is not configured");
         if (parts[1] === "login") {
           const b = await readBody(req);
+          const ident = String(b.username || "").trim();
+          // Added admins sign in with their email; the owner with the admin username.
+          if (ident.includes("@")) {
+            const email = ident.toLowerCase();
+            const d = await load("admins", initAdmins, { fresh: true });
+            const a = d.items.find((x) => x.email === email);
+            const ok = !!a && !a.disabled && typeof b.password === "string" && (await bcrypt.compare(b.password, a.hash));
+            if (!ok) {
+              if (a) await audit(subWho(a), req, "login_failed", null, { reason: a.disabled ? "disabled" : "password" });
+              throw fail(401, "Invalid username or password");
+            }
+            await update("admins", initAdmins, (x) => { const r = x.items.find((i) => i.id === a.id); if (r) r.lastLoginAt = new Date().toISOString(); });
+            await audit(subWho(a), req, "login");
+            return send(res, 200, { token: subToken(a), username: a.name, mustChange: !!a.mustChange }, NO_STORE);
+          }
           const admin = await loadAdmin();
-          const ok = b.username === admin.username && typeof b.password === "string" && (await bcrypt.compare(b.password, admin.hash));
-          if (!ok) throw fail(401, "Invalid username or password");
+          const ok = ident === admin.username && typeof b.password === "string" && (await bcrypt.compare(b.password, admin.hash));
+          if (!ok) {
+            if (ident === admin.username) await audit(ownerWho(admin), req, "login_failed", null, { reason: "password" });
+            throw fail(401, "Invalid username or password");
+          }
+          await audit(ownerWho(admin), req, "login");
           return send(res, 200, { token: adminToken(admin), username: admin.username }, NO_STORE);
         }
         if (parts[1] === "change-password") {
-          const admin = await requireAdmin(req);
-          if (!admin) throw fail(403, "Forbidden");
+          const who = await needAdmin(req);
           const b = await readBody(req);
           if (typeof b.newPassword !== "string" || b.newPassword.length < 8) throw fail(400, "Password must be at least 8 characters");
-          if (!(await bcrypt.compare(String(b.currentPassword || ""), admin.hash))) throw fail(400, "Current password is wrong");
+          if (!(await bcrypt.compare(String(b.currentPassword || ""), who.rec.hash))) throw fail(400, "Current password is wrong");
           const hash = await bcrypt.hash(b.newPassword, 10);
+          if (!who.owner) {
+            const a = await update("admins", initAdmins, (d) => { const r = d.items.find((x) => x.id === who.id); if (!r) throw fail(403, "Forbidden");
+              r.hash = hash; r.pwv = (r.pwv || 1) + 1; r.mustChange = false; r.passwordChangedAt = new Date().toISOString(); return r; });
+            await audit(who, req, "password_change");
+            return send(res, 200, { token: subToken(a), username: a.name }, NO_STORE);
+          }
           const updated = await update("admin", initAdmin, (d) => { d.hash = hash; d.pwv = (d.pwv || 1) + 1; return d; });
+          await audit(who, req, "password_change");
           return send(res, 200, { token: adminToken(updated), username: updated.username }, NO_STORE);
         }
         throw fail(404, "Not found");

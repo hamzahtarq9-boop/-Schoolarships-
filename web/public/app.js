@@ -37,7 +37,11 @@
     if (tok) headers.Authorization = "Bearer " + tok;
     const res = await fetch(API + path, { ...opts, headers });
     if (!res.ok) {
-      if (opts.auth && (res.status === 401 || res.status === 403)) { localStorage.removeItem("adminToken"); throw Object.assign(new Error("unauthorized"), { status: res.status }); }
+      if (opts.auth && (res.status === 401 || res.status === 403)) {
+        const data = await res.json().catch(() => ({}));
+        if (data.noPerm) throw Object.assign(new Error("noperm"), { status: 403, data });
+        localStorage.removeItem("adminToken"); throw Object.assign(new Error("unauthorized"), { status: res.status });
+      }
       if (opts.user && res.status === 401) { setUser(null); throw Object.assign(new Error("unauthorized"), { status: 401 }); }
       const data = await res.json().catch(() => ({}));
       throw Object.assign(new Error("HTTP " + res.status), { status: res.status, data });
@@ -1494,7 +1498,7 @@
       <div class="container auth-wrap">
         <form class="auth-card form" id="loginForm">
           <div class="head"><img src="/logo.png?v=2" alt=""><h2>🔐 دخول لوحة التحكم</h2></div>
-          <div><label>اسم المستخدم</label><input class="field" name="username" required autocomplete="username"></div>
+          <div><label>اسم المستخدم أو الإيميل</label><input class="field" name="username" required autocomplete="username" dir="auto"></div>
           ${pwField("password", "كلمة المرور", "current-password")}
           <button class="btn btn-primary">دخول</button>
         </form>
@@ -1503,7 +1507,9 @@
       e.preventDefault();
       try {
         const r = await api("/auth/login", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
-        localStorage.setItem("adminToken", r.token); toast("أهلاً " + r.username + " 👋"); Admin();
+        localStorage.setItem("adminToken", r.token); adminMe = null;
+        if (r.mustChange) { toast("أهلاً " + r.username + " 👋 — غيّر كلمة السر المؤقتة لكلمة خاصة فيك", 6000); Admin("password"); }
+        else { toast("أهلاً " + r.username + " 👋"); Admin(); }
       } catch (err) { toast(err.status === 401 ? "بيانات الدخول غير صحيحة" : "تعذّر الاتصال بالخادم"); }
     };
   }
@@ -1512,12 +1518,22 @@
     workshops: ["تنظيم وإدارة الورشات التدريبية", "Workshop Coordination"], design: ["التصميم وصناعة المحتوى", "Design & Content Creation"],
     social: ["إدارة منصات التواصل الاجتماعي", "Social Media Management"], support: ["دعم الطلاب وإرشادهم", "Student Support & Guidance"] };
   let vcPrefill = null;
-  async function Admin(tab = "scholarships") {
+  let adminMe = null, logFilter = { who: "", act: "", q: "" };
+  // Which permission each dashboard tab needs ("owner" = only the main admin).
+  const TAB_PERM = { scholarships: "scholarships", news: "news", users: "users", messages: "messages", ratings: "ratings", team: "team", volcerts: "volcerts",
+    push: "notify", giveaway: "giveaway", admins: "owner", log: "owner", password: null };
+  const canTab = (k) => { const p = TAB_PERM[k]; return !p || (p === "owner" ? adminMe.owner : adminMe.perms.includes(p)); };
+  const canDo = (p) => !!adminMe && adminMe.perms.includes(p);
+  async function Admin(tab) {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
-    let sch, news, msgs = [], users = [], pushStats = null, rates = null, team = null, vcs = null;
+    let sch, news, msgs = [], users = [], pushStats = null, rates = null, team = null, vcs = null, admins = null, logs = null;
     try {
+      adminMe = await api("/auth/me", { auth: true });
+      if (!tab || !canTab(tab)) tab = Object.keys(TAB_PERM).find(canTab);
       [sch, news] = await Promise.all([loadScholarships(true), loadNews(true)]);
+      if (tab === "admins") admins = await api("/admins", { auth: true });
+      if (tab === "log") [logs, admins] = await Promise.all([api("/audit", { auth: true }), api("/admins", { auth: true })]);
       if (tab === "messages") msgs = await api("/contact", { auth: true });
       if (tab === "users") users = await api("/users", { auth: true });
       if (tab === "push") pushStats = await api("/push/stats", { auth: true });
@@ -1527,7 +1543,7 @@
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["team", "🤝 الفريق"], ["volcerts", "🏅 شهادات التطوع"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["password", "🔑 كلمة المرور"]];
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["team", "🤝 الفريق"], ["volcerts", "🏅 شهادات التطوع"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["admins", "👮 المشرفين"], ["log", "📜 سجل النشاط"], ["password", "🔑 كلمة المرور"]].filter(([k]) => canTab(k));
     let body = "";
     if (tab === "giveaway") { go("/giveaway"); return; }
     if (tab === "scholarships") body = `
@@ -1535,7 +1551,7 @@
       <div class="table-wrap"><table>
         <tr><th>العنوان</th><th>الدولة</th><th>المرحلة</th><th>آخر موعد</th><th>العدّاد</th><th></th></tr>
         ${sch.slice().sort((a, b) => b.id - a.id).map((s) => `<tr><td><b>${esc(s.title)}</b>${s.featured ? " ⭐" : ""}</td><td>${flagOf(s.country)} ${esc(s.country || "")}</td><td>${esc(DEGREES[s.degreeLevel] || s.degreeLevel || "")}</td><td>${esc(s.deadline || "—")}</td><td>${deadlineTag(s.deadline)}</td>
-          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="/scholarship/${s.id}" target="_blank">عرض</a> <a class="btn btn-ghost btn-sm" href="/og/scholarship/${s.id}.jpg?t=${Date.now()}" target="_blank" title="صورة الغلاف اللي بتطلع لما تشارك الرابط (تلقائية)">🖼️ غلاف</a> <a class="btn btn-ghost btn-sm" href="/og/scholarship/${s.id}-post.jpg?t=${Date.now()}" target="_blank" title="بوستر طولي جاهز للنشر كصورة ع الوتساب والستوري">📱 بوستر</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> <button class="btn btn-ghost btn-sm" data-notify="${s.id}" title="${s.notifiedAt ? "آخر إشعار: " + fmtDate(s.notifiedAt) : "إرسال إيميل للمشتركين"}">📧${s.notifiedAt ? " ✓" : ""}</button> <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
+          <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="/scholarship/${s.id}" target="_blank">عرض</a> <a class="btn btn-ghost btn-sm" href="/og/scholarship/${s.id}.jpg?t=${Date.now()}" target="_blank" title="صورة الغلاف اللي بتطلع لما تشارك الرابط (تلقائية)">🖼️ غلاف</a> <a class="btn btn-ghost btn-sm" href="/og/scholarship/${s.id}-post.jpg?t=${Date.now()}" target="_blank" title="بوستر طولي جاهز للنشر كصورة ع الوتساب والستوري">📱 بوستر</a> <button class="btn btn-ghost btn-sm" data-edit="${s.id}">تعديل</button> ${canDo("notify") ? `<button class="btn btn-ghost btn-sm" data-notify="${s.id}" title="${s.notifiedAt ? "آخر إشعار: " + fmtDate(s.notifiedAt) : "إرسال إيميل للمشتركين"}">📧${s.notifiedAt ? " ✓" : ""}</button>` : ""} <button class="btn btn-danger btn-sm" data-del="${s.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا توجد منح بعد — أضف أول منحة!</td></tr>`}
       </table></div>`;
     if (tab === "news") body = `
       <button class="btn btn-gold" id="addBtn" style="margin-bottom:14px">+ إضافة خبر</button>
@@ -1645,22 +1661,28 @@
       </div>`;
     if (tab === "password") body = `
       <form class="panel form" id="pwForm" style="max-width:480px">
-        <h2>${user.hasPassword === false ? "تعيين كلمة مرور" : "تغيير كلمة المرور"}</h2>
-        ${user.hasPassword === false ? `<p class="muted">دخلت عن طريق Google. إذا بدك، عيّن كلمة مرور عشان تقدر تدخل بالإيميل كمان.</p>` : pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
+        <h2>تغيير كلمة المرور</h2>
+        ${adminMe.mustChange ? `<p class="adm-note">🔐 إنت داخل بكلمة سر مؤقتة. اكتبها بخانة «كلمة المرور الحالية» واختار كلمة سر جديدة خاصة فيك.</p>` : ""}
+        ${pwField("currentPassword", "كلمة المرور الحالية", "current-password")}
         ${pwField("newPassword", "كلمة المرور الجديدة (8 أحرف على الأقل)", "new-password")}
         ${pwField("confirm", "تأكيد كلمة المرور الجديدة", "new-password")}
         <button class="btn btn-primary">حفظ</button>
       </form>`;
 
+    if (tab === "admins") body = adminsView(admins);
+    if (tab === "log") body = logView(logs.items, admins.items);
+
     app.innerHTML = `
       <div class="container admin-wrap page-enter">
-        <div class="admin-top"><h1 style="font-size:1.8rem">⚙️ لوحة التحكم</h1>
+        <div class="admin-top"><h1 style="font-size:1.8rem">⚙️ لوحة التحكم <small class="adm-me">${adminMe.owner ? "👑 المدير العام" : "👤 " + esc(adminMe.name)}</small></h1>
           <div style="display:flex;gap:8px"><a class="btn btn-ghost btn-sm" href="/" target="_blank">عرض الموقع ↗</a><button class="btn btn-danger btn-sm" id="logout">تسجيل الخروج</button></div></div>
         <div class="tabs">${tabs.map(([k, l]) => `<button class="btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}" data-tab="${k}">${l}</button>`).join("")}</div>
         ${body}
       </div>`;
 
-    $("#logout").onclick = () => { localStorage.removeItem("adminToken"); store.scholarships = store.news = null; AdminLogin(); };
+    $("#logout").onclick = () => { localStorage.removeItem("adminToken"); adminMe = null; store.scholarships = store.news = null; AdminLogin(); };
+    if (tab === "admins") bindAdmins(admins);
+    if (tab === "log") bindLog(logs.items, admins.items);
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
     const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team", volcerts: "/volcert" }[tab];
     const items = tab === "scholarships" ? sch : news;
@@ -1730,7 +1752,7 @@
       e.preventDefault();
       const d = Object.fromEntries(new FormData(pw));
       if (d.newPassword !== d.confirm) return toast("كلمتا المرور غير متطابقتين");
-      try { const r = await api("/auth/change-password", { method: "POST", auth: true, body: JSON.stringify({ currentPassword: d.currentPassword, newPassword: d.newPassword }) }); if (r && r.token) localStorage.setItem("adminToken", r.token); toast("تم تغيير كلمة المرور ✓"); pw.reset(); }
+      try { const r = await api("/auth/change-password", { method: "POST", auth: true, body: JSON.stringify({ currentPassword: d.currentPassword, newPassword: d.newPassword }) }); if (r && r.token) localStorage.setItem("adminToken", r.token); toast("تم تغيير كلمة المرور ✓"); pw.reset(); if (adminMe.mustChange) Admin(); }
       catch (err) { if (err.status === 400) toast("كلمة المرور الحالية غير صحيحة"); else handleAdminErr(err); }
     };
   }
@@ -1744,8 +1766,187 @@
     toast((n.failed ? `📧 انبعت لـ ${n.sent} من ${n.total} — الباقي ما انبعت (غالباً وصلنا الحد اليومي)` : `📧 انبعت الإيميل لـ ${n.sent} مشترك ✓`) + p, 5000);
   }
 
+  // ---------- Admins (owner only): add by email, permissions, temporary passwords ----------
+  const permTags = (perms, all) => perms.map((k) => `<span class="tag blue">${esc(all[k] || k)}</span>`).join(" ");
+  const permBoxes = (all, sel) => `<div class="adm-perms">${Object.entries(all).map(([k, l]) => `<label class="check"><input type="checkbox" name="perm" value="${k}" ${sel.includes(k) ? "checked" : ""}> ${esc(l)}</label>`).join("")}</div>`;
+  function adminsView(d) {
+    return `
+      <div class="panel" style="max-width:760px;margin-bottom:18px">
+        <h2>➕ إضافة مشرف جديد</h2>
+        <p class="muted" style="font-size:.9rem">بتضيفه بإيميله، والموقع بيعمل كلمة سر مؤقتة بتبعتها إله. أول ما يدخل بيطلب منه يغيّرها. وكل شي بيعمله بيظهرلك بـ «📜 سجل النشاط».</p>
+        <form class="form" id="admForm">
+          <div class="grid-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+            <div><label>الاسم</label><input class="field" name="name" required maxlength="80" placeholder="مثلاً: ندى"></div>
+            <div><label>الإيميل</label><input class="field" name="email" type="email" required dir="ltr" placeholder="name@gmail.com"></div>
+          </div>
+          <label style="margin-top:6px">الصلاحيات (شو بيقدر يشوف ويعدّل)</label>
+          ${permBoxes(d.perms, ["scholarships", "news"])}
+          <button class="btn btn-gold">🔐 إضافة وإنشاء كلمة سر</button>
+        </form>
+      </div>
+      <div class="table-wrap"><table>
+        <tr><th>المشرف</th><th>الصلاحيات</th><th>الحالة</th><th>آخر دخول</th><th></th></tr>
+        ${d.items.map((a) => `<tr>
+          <td><b>${esc(a.name)}</b><br><small class="muted" dir="ltr">${esc(a.email)}</small><br><small class="muted">أضيف ${fmtDate(a.createdAt)}</small></td>
+          <td style="max-width:320px">${permTags(a.perms, d.perms)}</td>
+          <td>${a.disabled ? `<span class="tag red">⏸️ موقوف</span>` : `<span class="tag green">✅ فعّال</span>`}${a.mustChange ? `<br><small class="muted">لسا ما غيّر كلمة السر المؤقتة</small>` : ""}</td>
+          <td style="font-size:.85rem">${a.lastLoginAt ? fmtDate(a.lastLoginAt) + "<br><small class='muted'>" + new Date(a.lastLoginAt).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }) + "</small>" : "—"}</td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-ghost btn-sm" data-aedit="${a.id}">✏️ الصلاحيات</button>
+            <button class="btn btn-ghost btn-sm" data-alog="${a.id}">📜 نشاطه</button>
+            <button class="btn btn-ghost btn-sm" data-areset="${a.id}">🔑 كلمة سر جديدة</button>
+            <button class="btn btn-ghost btn-sm" data-atog="${a.id}">${a.disabled ? "▶️ تفعيل" : "⏸️ إيقاف"}</button>
+            <button class="btn btn-danger btn-sm" data-adel="${a.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">ما في مشرفين مضافين لسا — ضيف أول واحد من فوق</td></tr>`}
+      </table></div>`;
+  }
+  function showCreds(a, password, fresh) {
+    const msg = `السلام عليكم ${a.name} 👋\n${fresh ? "تمت إضافتك كمشرف/ة على منصة منح بلس 💚" : "هاي كلمة سر جديدة لحسابك بلوحة تحكم منح بلس 🔐"}\n\n🔗 رابط الدخول: https://minahgaza.org/admin\n📧 الإيميل: ${a.email}\n🔑 كلمة السر المؤقتة: ${password}\n\n⚠️ أول ما تدخل غيّر كلمة السر من تبويب «🔑 كلمة المرور»، وما تشاركها مع حدا.`;
+    const bg = document.createElement("div");
+    bg.className = "modal-bg";
+    bg.innerHTML = `<div class="modal form" style="max-width:520px">
+      <h2>${fresh ? "✅ انضاف المشرف" : "🔑 كلمة سر جديدة"}</h2>
+      <p class="muted">انسخ البيانات وابعتها للمشرف على الخاص. <b>كلمة السر بتظهر هون مرة وحدة بس</b>، ولما يدخل بيطلب منه يغيّرها.</p>
+      <div class="adm-cred"><span>الإيميل</span><b dir="ltr">${esc(a.email)}</b><span>كلمة السر</span><b dir="ltr" class="adm-pw">${esc(password)}</b></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn btn-gold" id="credCopy" type="button">📋 نسخ رسالة الدخول</button>
+        <button class="btn btn-ghost" id="credClose" type="button">تم</button>
+      </div></div>`;
+    document.body.appendChild(bg);
+    $("#credCopy").onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(msg) : Promise.reject()).then(() => toast("تم نسخ الرسالة ✅ — ابعتها ع الواتساب"), () => prompt("انسخ:", msg));
+    $("#credClose").onclick = () => { bg.remove(); Admin("admins"); };
+  }
+  function editPerms(a, all) {
+    const bg = document.createElement("div");
+    bg.className = "modal-bg";
+    bg.innerHTML = `<form class="modal form" style="max-width:560px">
+      <h2>✏️ صلاحيات ${esc(a.name)}</h2>
+      <div><label>الاسم</label><input class="field" name="name" required maxlength="80" value="${esc(a.name)}"></div>
+      ${permBoxes(all, a.perms)}
+      <div style="display:flex;gap:8px"><button class="btn btn-primary">حفظ</button><button class="btn btn-ghost" type="button" data-x>إلغاء</button></div></form>`;
+    document.body.appendChild(bg);
+    const f = bg.querySelector("form");
+    bg.querySelector("[data-x]").onclick = () => bg.remove();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const perms = [...f.querySelectorAll("[name=perm]:checked")].map((x) => x.value);
+      if (!perms.length) return toast("اختار صلاحية وحدة على الأقل");
+      try { await api(`/admins/${a.id}`, { method: "PATCH", auth: true, body: JSON.stringify({ name: f.name.value, perms }) }); bg.remove(); toast("تم الحفظ ✓"); Admin("admins"); }
+      catch (err) { if (err.data && err.data.message) toast(err.data.message); else handleAdminErr(err); }
+    };
+  }
+  function bindAdmins(d) {
+    const f = $("#admForm");
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const perms = [...f.querySelectorAll("[name=perm]:checked")].map((x) => x.value);
+      if (!perms.length) return toast("اختار صلاحية وحدة على الأقل");
+      const btn = f.querySelector("button"); btn.disabled = true;
+      try { const r = await api("/admins", { method: "POST", auth: true, body: JSON.stringify({ name: f.name.value, email: f.email.value, perms }) }); showCreds(r.admin, r.password, true); }
+      catch (err) { btn.disabled = false; if (err.data && err.data.message) toast(err.data.message); else handleAdminErr(err); }
+    };
+    const find = (id) => d.items.find((x) => String(x.id) === id);
+    $$("[data-aedit]").forEach((b) => (b.onclick = () => editPerms(find(b.dataset.aedit), d.perms)));
+    $$("[data-alog]").forEach((b) => (b.onclick = () => { logFilter = { who: b.dataset.alog, act: "", q: "" }; Admin("log"); }));
+    $$("[data-areset]").forEach((b) => (b.onclick = async () => {
+      const a = find(b.dataset.areset);
+      if (!confirm(`عمل كلمة سر جديدة لـ ${a.name}؟ القديمة رح توقف وبيطلع من حسابه.`)) return;
+      try { const r = await api(`/admins/${a.id}/reset`, { method: "POST", auth: true }); showCreds(r.admin, r.password, false); }
+      catch (err) { handleAdminErr(err); }
+    }));
+    $$("[data-atog]").forEach((b) => (b.onclick = async () => {
+      const a = find(b.dataset.atog);
+      if (!a.disabled && !confirm(`إيقاف ${a.name}؟ ما رح يقدر يدخل للوحة التحكم لحد ما ترجع تفعّله.`)) return;
+      try { await api(`/admins/${a.id}`, { method: "PATCH", auth: true, body: JSON.stringify({ disabled: !a.disabled }) }); toast(a.disabled ? "تم التفعيل ✅" : "تم الإيقاف ⏸️"); Admin("admins"); }
+      catch (err) { handleAdminErr(err); }
+    }));
+    $$("[data-adel]").forEach((b) => (b.onclick = async () => {
+      const a = find(b.dataset.adel);
+      if (!confirm(`حذف المشرف ${a.name} نهائياً؟ (سجل نشاطه بضل محفوظ)`)) return;
+      try { await api(`/admins/${a.id}`, { method: "DELETE", auth: true }); toast("تم الحذف"); Admin("admins"); }
+      catch (err) { handleAdminErr(err); }
+    }));
+  }
+
+  // ---------- Activity log (owner only) ----------
+  const ACTS = {
+    login: ["🔓", "دخل للوحة التحكم", "auth"], login_failed: ["⚠️", "محاولة دخول فاشلة", "auth"], password_change: ["🔑", "غيّر كلمة السر", "auth"],
+    scholarship_create: ["🎓", "أضاف منحة", "content"], scholarship_update: ["✏️", "عدّل منحة", "content"], scholarship_delete: ["🗑️", "حذف منحة", "content"],
+    news_create: ["📰", "نشر خبر", "content"], news_update: ["✏️", "عدّل خبر", "content"], news_delete: ["🗑️", "حذف خبر", "content"],
+    scholarship_notify: ["📧", "بعت إيميل وإشعار عن منحة", "notify"], push_send: ["🔔", "بعت إشعار جوال", "notify"],
+    user_delete: ["👤", "حذف مستخدم", "other"], message_delete: ["✉️", "حذف رسالة", "other"], rating_delete: ["⭐", "حذف تقييم", "other"],
+    team_status: ["🤝", "غيّر حالة طلب تطوع", "other"], team_delete: ["🤝", "حذف طلب تطوع", "other"],
+    volcert_create: ["🏅", "أصدر شهادة تطوع", "other"], volcert_id: ["🪪", "عدّل جواز/هوية بشهادة", "other"], volcert_status: ["🏅", "غيّر حالة شهادة", "other"], volcert_delete: ["🗑️", "حذف شهادة تطوع", "other"],
+    giveaway_draw: ["🎁", "عمل سحب على الجوائز", "other"],
+    admin_create: ["👮", "أضاف مشرف", "admins"], admin_update: ["👮", "عدّل صلاحيات مشرف", "admins"], admin_reset: ["🔑", "عمل كلمة سر جديدة لمشرف", "admins"],
+    admin_disable: ["⏸️", "أوقف مشرف", "admins"], admin_enable: ["▶️", "فعّل مشرف", "admins"], admin_delete: ["🗑️", "حذف مشرف", "admins"],
+  };
+  const ACT_GROUPS = { "": "كل الأنواع", content: "المنح والأخبار", notify: "الإشعارات", other: "باقي الأقسام", admins: "إدارة المشرفين", auth: "الدخول وكلمات السر" };
+  const FIELD_AR = { title: "العنوان", university: "الجامعة", country: "الدولة", degreeLevel: "المرحلة", coverageType: "نوع التمويل", deadline: "آخر موعد", imageUrl: "الصورة",
+    applyUrl: "رابط التقديم", featured: "مميزة", criteria: "الشروط", benefits: "المزايا", majors: "التخصصات", language: "اللغة", documents: "الأوراق المطلوبة", steps: "خطوات التقديم",
+    notes: "ملاحظات", infoUrl: "رابط المعلومات", status: "الحالة", seoTitle: "عنوان SEO", seoDesc: "وصف SEO", contactEmail: "إيميل التواصل", description: "الوصف",
+    body: "النص", urgent: "عاجل", image: "الصورة", buttonUrl: "رابط الزر", buttonLabel: "نص الزر", name: "الاسم", perms: "الصلاحيات", disabled: "موقوف" };
+  const STATUS_AR = { new: "جديد", accepted: "مقبول", rejected: "مرفوض", valid: "سارية", revoked: "ملغاة" };
+  const whoKey = (by) => (by ? (by.owner ? "owner" : String(by.id)) : "");
+  const fmtFull = (iso) => new Date(iso).toLocaleString("ar", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  function logDetails(x) {
+    const d = x.details || {};
+    const out = [];
+    if (d.changes) out.push(d.changes.length ? `<table class="adm-diff"><tr><th>الحقل</th><th>قبل</th><th>بعد</th></tr>${d.changes.map((c) => `<tr><td>${esc(FIELD_AR[c.f] || c.f)}</td><td class="old">${esc(c.from ?? "—")}</td><td class="new">${esc(c.to ?? "—")}</td></tr>`).join("")}</table>` : `<small class="muted">حفظ بدون تغيير</small>`);
+    if (d.from || d.to) out.push(`${d.from ? esc(STATUS_AR[d.from] || d.from) + " ← " : ""}<b>${esc(STATUS_AR[d.to] || d.to || "")}</b>`);
+    if (d.perms) out.push("الصلاحيات: " + d.perms.map((k) => esc((adminMe.allPerms || {})[k] || k)).join("، "));
+    if (d.notify) out.push("🔔 مع إشعار للمشتركين");
+    if (d.result) { const r = d.result; out.push(`النتيجة: ${r.push && r.push.sent != null ? "🔔 " + r.push.sent + " جهاز " : ""}${r.sent != null ? "· 📧 " + r.sent + " " : ""}${r.error ? "⚠️ " + esc(r.error) : ""}`); }
+    if (d.body) out.push("النص: " + esc(d.body));
+    if (d.url) out.push(`الرابط: <span dir="ltr">${esc(d.url)}</span>`);
+    if (d.message) out.push(`<span style="white-space:pre-line">${esc(d.message)}</span>`);
+    if (d.comment) out.push("التعليق: " + esc(d.comment));
+    if (d.roleAr) out.push(`${esc(d.roleAr)} · ${esc(d.start)} → ${esc(d.end)} · ${esc(d.hours)} ساعة`);
+    if (d.idNumber !== undefined) out.push("الجواز/الهوية: " + (d.idNumber ? `<span dir="ltr">${esc(d.idNumber)}</span>` : "انحذف"));
+    if (d.winners) out.push("الفائزين: " + (d.winners.map((w) => `${w.place}. ${esc(w.name)}`).join("، ") || "—"));
+    if (d.reason) out.push(d.reason === "disabled" ? "الحساب موقوف" : "كلمة سر غلط");
+    return out.map((h) => `<div>${h}</div>`).join("");
+  }
+  function logView(items, admins) {
+    return `
+      <div class="panel adm-log-head">
+        <p class="muted" style="margin:0 0 10px">هون بيظهر كل شي بيصير بلوحة التحكم: مين عمل، شو عمل، وإيمتى — بالتفصيل (حتى شو تغيّر بالضبط بأي تعديل).</p>
+        <div class="adm-filters">
+          <select class="field" id="lgWho"><option value="">كل المشرفين</option><option value="owner">👑 المدير العام</option>${admins.map((a) => `<option value="${a.id}">👤 ${esc(a.name)}</option>`).join("")}</select>
+          <select class="field" id="lgAct">${Object.entries(ACT_GROUPS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+          <input class="field" id="lgQ" placeholder="🔍 بحث (اسم منحة، خبر...)">
+        </div>
+      </div>
+      <div id="lgList" class="adm-log"></div>`;
+  }
+  function bindLog(items) {
+    const w = $("#lgWho"), a = $("#lgAct"), q = $("#lgQ");
+    w.value = logFilter.who; a.value = logFilter.act; q.value = logFilter.q;
+    const draw = () => {
+      logFilter = { who: w.value, act: a.value, q: q.value.trim() };
+      const list = items.filter((x) => (!logFilter.who || whoKey(x.by) === logFilter.who) && (!logFilter.act || (ACTS[x.action] || [])[2] === logFilter.act)
+        && (!logFilter.q || JSON.stringify([x.target, x.details, x.by]).includes(logFilter.q)));
+      let day = "";
+      $("#lgList").innerHTML = list.slice(0, 400).map((x) => {
+        const [ic, label] = ACTS[x.action] || ["•", x.action];
+        const dd = new Date(x.at).toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        const head = dd !== day ? `<h3 class="adm-day">${(day = dd)}</h3>` : "";
+        const t = x.target || {};
+        return `${head}<div class="adm-ev ${x.action === "login_failed" ? "warn" : ""}">
+          <span class="adm-ev-ic">${ic}</span>
+          <div class="adm-ev-b">
+            <div><b>${x.by ? (x.by.owner ? "👑 المدير العام" : esc(x.by.name)) : "—"}</b> ${label}${t.title ? ` <q>${esc(t.title)}</q>` : t.id ? ` <span dir="ltr">#${esc(t.id)}</span>` : ""}</div>
+            <div class="adm-ev-d">${logDetails(x)}</div>
+            <small class="muted" title="${esc(x.ua || "")}">🕒 ${fmtFull(x.at)}${x.by && x.by.email ? ` · <span dir="ltr">${esc(x.by.email)}</span>` : ""}${x.ip ? ` · IP <span dir="ltr">${esc(x.ip)}</span>` : ""}</small>
+          </div></div>`;
+      }).join("") || `<p class="muted" style="padding:20px">ما في نشاط مسجّل${logFilter.who || logFilter.act || logFilter.q ? " بهاد الفلتر" : " لسا"}</p>`;
+    };
+    w.onchange = a.onchange = draw; q.oninput = draw;
+    draw();
+  }
+
   function handleAdminErr(err) {
-    if (err.message === "unauthorized") { toast("انتهت الجلسة، سجّل الدخول مجدداً"); AdminLogin(); }
+    if (err.message === "noperm") toast("⛔ ما عندك صلاحية لهاد الإجراء");
+    else if (err.message === "unauthorized") { toast("انتهت الجلسة، سجّل الدخول مجدداً"); AdminLogin(); }
     else toast("حدث خطأ، تأكد من البيانات وحاول مجدداً");
   }
 
@@ -1786,7 +1987,7 @@
         </details>
         <div><label>شارة تنبيه (اختياري) — مثال: 🔥 قربت تفتح، يلا ابدأ</label><input class="field" name="status" maxlength="60" value="${esc(v.status)}" placeholder="تظهر على المنحة وبأعلى صفحة المنح"></div>
         <label class="check"><input type="checkbox" name="featured" ${v.featured ? "checked" : ""}> ⭐ منحة مميزة (تظهر في الصفحة الرئيسية)</label>
-        ${item ? "" : `<label class="check"><input type="checkbox" name="notify"> 🔔 أرسل إشعار جوال + إيميل للمشتركين عن هاي المنحة</label>`}
+        ${item || !canDo("notify") ? "" : `<label class="check"><input type="checkbox" name="notify"> 🔔 أرسل إشعار جوال + إيميل للمشتركين عن هاي المنحة</label>`}
       ` : `
         <div><label>النص</label><textarea class="field" name="body">${esc(v.body)}</textarea></div>
         <div class="form-row">
@@ -1795,7 +1996,7 @@
         </div>
         <div><label>صورة المشاركة (اختياري)</label><input class="field" name="image" value="${esc(v.image)}" placeholder="/news/image.jpg أو https://" dir="ltr"></div>
         <label class="check"><input type="checkbox" name="urgent" ${v.urgent ? "checked" : ""}> 🔴 خبر عاجل</label>
-        ${item ? "" : `<label class="check"><input type="checkbox" name="notify"> 🔔 أرسل إشعار جوال للمشتركين عن هاد الخبر (للأخبار المهمة)</label>`}
+        ${item || !canDo("notify") ? "" : `<label class="check"><input type="checkbox" name="notify"> 🔔 أرسل إشعار جوال للمشتركين عن هاد الخبر (للأخبار المهمة)</label>`}
       `}
       <div style="display:flex;gap:10px"><button class="btn btn-primary">💾 حفظ</button><button type="button" class="btn btn-ghost" id="cancel">إلغاء</button></div>
     </form>`;

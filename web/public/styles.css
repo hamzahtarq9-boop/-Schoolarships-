@@ -1170,3 +1170,24 @@ html[dir="ltr"] .hs-go svg { transform: scaleX(-1); }
 @media (max-width: 1240px) and (min-width: 1001px) { .links a { padding: 7px 7px; font-size: .88rem; } .logo-text small .url, .logo-text small .dot { display: none; } }
 @media (max-width: 1180px) and (min-width: 1001px) { .logo-text { display: none; } }
 @media (max-width: 1060px) and (min-width: 1001px) { .links a { padding: 6px 5px; font-size: .86rem; } }
+
+/* ---------- Admins & activity log ---------- */
+.adm-me { display: inline-block; font-size: .85rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; background: rgba(212,175,55,.15); color: #a8862a; vertical-align: middle; margin-inline-start: 8px; }
+.adm-note { background: rgba(212,175,55,.12); border: 1px solid rgba(212,175,55,.4); border-radius: 12px; padding: 10px 12px; font-size: .92rem; }
+.adm-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin: 6px 0 14px; }
+.adm-cred { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; background: var(--bg-2, rgba(10,31,68,.06)); border-radius: 12px; padding: 14px; margin-top: 10px; }
+.adm-cred span { color: var(--muted, #667); font-size: .9rem; }
+.adm-pw { font-family: monospace; font-size: 1.25rem; letter-spacing: 1px; color: #0A1F44; background: #fff3c4; padding: 4px 10px; border-radius: 8px; justify-self: start; }
+.adm-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.adm-log-head { margin-bottom: 14px; }
+.adm-day { font-size: 1rem; margin: 20px 0 8px; color: var(--muted, #667); }
+.adm-ev { display: flex; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--card, #fff); border: 1px solid var(--line, rgba(0,0,0,.08)); margin-bottom: 8px; }
+.adm-ev.warn { border-color: rgba(220,60,60,.45); background: rgba(220,60,60,.06); }
+.adm-ev-ic { font-size: 1.4rem; line-height: 1.2; }
+.adm-ev-b { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.adm-ev-b q { font-weight: 700; }
+.adm-ev-d { font-size: .9rem; display: grid; gap: 4px; }
+.adm-diff { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 4px; }
+.adm-diff th, .adm-diff td { padding: 5px 8px; border: 1px solid var(--line, rgba(0,0,0,.08)); text-align: start; vertical-align: top; max-width: 320px; overflow-wrap: anywhere; white-space: pre-line; }
+.adm-diff .old { background: rgba(220,60,60,.07); text-decoration: line-through; text-decoration-color: rgba(220,60,60,.4); }
+.adm-diff .new { background: rgba(40,170,90,.08); }
