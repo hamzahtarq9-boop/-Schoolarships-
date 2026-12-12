@@ -1388,6 +1388,31 @@ module.exports = [
   },
 ];
 
+// Hungary (id 2) refresh: correct medical-certificate wording and link the MinahPlus application guide.
+{
+  const base = module.exports.find((s) => s.key === "stipendium-hungaricum-2027");
+  module.exports.push({
+    ...base,
+    key: "stipendium-hungaricum-2027-guide",
+    documents: L(
+      "جواز سفر ساري المفعول (أو الهوية مؤقتاً والجواز إجباري بعدين)",
+      "الشهادة الدراسية + كشف العلامات مع ترجمة رسمية للإنجليزي (كشف العلامات ما بينقبل بعد الموعد أبداً)",
+      "إثبات مستوى اللغة الإنجليزية (شهادة لغة أو ما تقبله الجامعة)",
+      "رسالة دافع (Motivation Letter)",
+      "الشهادة الطبية: ما بترفعها مع الطلب، إذا انقبلت بتعبّيها على النموذج الرسمي وبتاخدها معك لهنغاريا",
+      "رسائل توصية: مطلوبة للدكتوراه وكثير من برامج الماجستير",
+      "للدكتوراه: خطة بحث (Research Proposal) وموافقة المشرف",
+      "بعض البرامج (زي الفنون والعمارة) بتطلب ملف أعمال Portfolio",
+    ),
+    notes: L(
+      "📘 دليل منح بلس للتقديم خطوة بخطوة (عرض وتحميل PDF): https://minahgaza.org/guides/stipendium-hungaricum-2027.html",
+      "⏰ آخر موعد على موقع المنحة: 15 يناير 2027. تأكد من الموعد على الموقع الرسمي وما تستنى آخر يوم.",
+      "⚠️ لازم كمان تقدّم لوزارة التعليم العالي الفلسطينية (الجهة المرشِّحة) حسب إعلانها وموعدها، ممكن يكون أبكر.",
+      "💡 نصيحة منح بلس: اختار برنامجين بتنطبق عليك شروطهم فعلاً، واكتب رسالة دافع خاصة بكل برنامج، وجهّز للمقابلة من بدري. بالتوفيق 🇭🇺",
+    ),
+  });
+}
+
 // News items added from code, inserted once each (tracked by `key` in `importedNews`).
 module.exports.NEWS = [
   {
@@ -1679,5 +1704,31 @@ module.exports.NEWS = [
     buttonUrl: "https://minahgaza.org/guides/open-doors-appeal-2026.html",
     buttonLabel: "📘 دليل التظلّم: عرض وتحميل PDF",
     urgent: true,
+  },
+  {
+    key: "news-2026-12-12-hungary-guide",
+    notify: "push",
+    cta: { url: "/guides/stipendium-hungaricum-2027.html", label: "📘 افتح الدليل" },
+    title: "📘 نزل دليل التقديم على منحة هنغاريا 2027/2028 لطلاب غزة وفلسطين",
+    body: L(
+      "جهّزنالكم دليل كامل بالعربي يشرح التقديم على منحة Stipendium Hungaricum خطوة بخطوة 🇭🇺",
+      "",
+      "📌 شو في الدليل (16 صفحة):",
+      "✔️ مين بيقدّر يقدّم والشروط",
+      "✔️ التقديم بمكانين: موقع المنحة + وزارة التعليم العالي الفلسطينية",
+      "✔️ شرح كل خانة بنظام التقديم DreamApply",
+      "✔️ اختيار الرغبات بشكل صح",
+      "✔️ رسالة الدافع ونصايح لطلاب غزة",
+      "✔️ الأوراق الإجبارية والناقصة وشو بتعمل إذا ورقة مش جاهزة",
+      "✔️ قائمة تحقق نهائية قبل التسليم",
+      "",
+      "⏰ آخر موعد على موقع المنحة: 15 يناير 2027",
+      "",
+      "👇 اضغط الزر تحت عشان تشوف الدليل أو تحمّله PDF، وشاركه مع أصحابك 🩵",
+    ),
+    urgent: true,
+    image: "/guides/stipendium-hungaricum-2027/p1.jpg",
+    buttonUrl: "https://minahgaza.org/guides/stipendium-hungaricum-2027.html",
+    buttonLabel: "📘 دليل التقديم: عرض وتحميل PDF",
   },
 ];
