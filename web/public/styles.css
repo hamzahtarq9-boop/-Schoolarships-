@@ -1191,3 +1191,10 @@ html[dir="ltr"] .hs-go svg { transform: scaleX(-1); }
 .adm-diff th, .adm-diff td { padding: 5px 8px; border: 1px solid var(--line, rgba(0,0,0,.08)); text-align: start; vertical-align: top; max-width: 320px; overflow-wrap: anywhere; white-space: pre-line; }
 .adm-diff .old { background: rgba(220,60,60,.07); text-decoration: line-through; text-decoration-color: rgba(220,60,60,.4); }
 .adm-diff .new { background: rgba(40,170,90,.08); }
+.adm-nav { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 14px; font-weight: 800; font-size: .9rem; white-space: nowrap;
+  background: linear-gradient(135deg, #0A1F44, #16336b); color: #fff3c4; border: 1px solid rgba(212,175,55,.55); box-shadow: 0 4px 14px rgba(10,31,68,.25); margin-inline-end: 8px; transition: .25s; }
+.adm-nav:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(212,175,55,.3); }
+.adm-nav span { font-size: 1.05rem; }
+#accountSlot { display: inline-flex; align-items: center; }
+.adm-login-link { margin-top: 6px; font-size: .88rem; opacity: .8; }
+@media (max-width: 900px) { .adm-nav { width: 40px; height: 40px; padding: 0; justify-content: center; } .adm-nav b { display: none; } }

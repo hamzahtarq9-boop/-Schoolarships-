@@ -93,9 +93,11 @@
   }
   const initial = (n) => esc((n || "؟").trim().charAt(0));
   function renderAccountSlot() {
-    $("#accountSlot").innerHTML = user
+    // Admins who are signed in get a shortcut to the dashboard in the top bar.
+    const adm = adminToken() ? `<a class="adm-nav" href="/admin" title="لوحة التحكم"><span>⚙️</span><b>لوحة التحكم</b></a>` : "";
+    $("#accountSlot").innerHTML = adm + (user
       ? `<a class="user-chip" href="/account" title="حسابي"><span class="n">${esc(user.name.split(" ")[0])}</span><span class="avatar">${initial(user.name)}</span></a>`
-      : `<a class="btn btn-primary btn-sm" href="/login">👤 دخول</a>`;
+      : `<a class="btn btn-primary btn-sm" href="/login">👤 دخول</a>`);
   }
   const favs = () => new Set(user ? user.favorites : []);
   let favTimer;
@@ -1305,6 +1307,7 @@
           <div class="forgot"><button type="button" class="link-btn" id="forgotBtn">نسيت كلمة المرور؟</button></div>
           <button class="btn btn-primary">دخول</button>
           <div class="switch">ما عندك حساب؟ <a href="/register">أنشئ حساباً مجانياً</a></div>
+          <div class="switch adm-login-link"><a href="/admin">🔐 دخول المشرفين (لوحة التحكم)</a></div>
         </form>
       </div>`;
     mountGoogle("signin_with");
@@ -2134,6 +2137,7 @@
       a.classList.toggle("active", href === "/" ? path === "/" : path.startsWith(href));
     });
     $("#navLinks").classList.remove("open");
+    renderAccountSlot();
     $$(".modal-bg").forEach((m) => m.remove());
     document.body.style.overflow = "";
     const parts = path.split("/").filter(Boolean);
