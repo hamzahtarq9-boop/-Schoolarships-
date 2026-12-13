@@ -4,6 +4,7 @@
   "buildCommand": "",
   "outputDirectory": "public",
   "cleanUrls": false,
+  "trailingSlash": false,
   "redirects": [
     {
       "source": "/((?!api/|google2fac0d950adb1328\\.html|share\\.jpg|sw\\.js|manifest\\.webmanifest).*)",

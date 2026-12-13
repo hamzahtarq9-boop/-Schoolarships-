@@ -38,6 +38,52 @@ const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return
 const lines = (s) => String(s || "").split(/\n|•/).map((x) => x.trim().replace(/^[-–*]\s*/, "")).filter(Boolean);
 const fmtDate = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
+
+// ---------- Crawlable HTML (Google reads it before the app script runs; the app then replaces it) ----------
+const today = () => new Date().toISOString().slice(0, 10);
+const isOpen = (s) => s.status !== "Closed" && (!s.deadline || s.deadline >= today());
+const ldScript = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`;
+const NAV = [["/scholarships", "جميع المنح الدراسية"], ["/news", "أخبار المنح"], ["/services", "خدمات CV ورسالة الدافع"], ["/checklist", "قائمة تجهيز الأوراق"], ["/faq", "الأسئلة الشائعة"], ["/certificate", "شهادة التوجيهي"], ["/team", "فريق منح بلس"], ["/about", "من نحن"], ["/contact", "تواصل معنا"]];
+function siteNav() {
+  return `<nav aria-label="أقسام الموقع"><h2>أقسام منح بلس</h2><ul>${NAV.map(([u, t]) => `<li><a href="${u}">${esc(t)}</a></li>`).join("")}</ul></nav>`;
+}
+// Visible breadcrumb trail + matching BreadcrumbList structured data.
+function crumbs(items) {
+  const html = `<nav aria-label="مسار التنقل"><a href="/">منح بلس</a>${items.map(([u, t]) => ` › ${u ? `<a href="${esc(u)}">${esc(t)}</a>` : esc(t)}`).join("")}</nav>`;
+  const ld = { "@type": "BreadcrumbList", itemListElement: [["/", "منح بلس"], ...items].map(([u, t], i) => ({ "@type": "ListItem", position: i + 1, name: t, ...(u ? { item: SITE_URL + u } : {}) })) };
+  return { html, ld };
+}
+function schLine(s) {
+  const bits = [COVERAGE[s.coverageType], DEGREES[s.degreeLevel], s.country, s.deadline ? `آخر موعد ${fmtDate(s.deadline)}` : ""].filter(Boolean).join(" · ");
+  return `<li><a href="/scholarship/${s.id}">${esc(s.title)}</a>${bits ? ` — ${esc(bits)}` : ""}</li>`;
+}
+const byDeadline = (a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999");
+function scholarshipsListBody(all) {
+  const open = all.filter(isOpen).sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || byDeadline(a, b));
+  const closed = all.filter((s) => !isOpen(s));
+  const c = crumbs([[null, "المنح الدراسية"]]);
+  const body = `<article class="container" style="padding:40px 0">${c.html}
+      <h1>المنح الدراسية المتاحة لطلاب غزة وفلسطين والتوجيهي</h1>
+      <p>${esc(PAGES.scholarships.desc)}</p>
+      <h2>منح مفتوحة للتقديم الآن (${open.length})</h2><ul>${open.map(schLine).join("")}</ul>
+      ${closed.length ? `<h2>منح انتهى موعدها (للاطلاع وللدورات القادمة)</h2><ul>${closed.map(schLine).join("")}</ul>` : ""}
+      ${siteNav()}</article>`;
+  const ld = { "@context": "https://schema.org", "@graph": [c.ld, { "@type": "CollectionPage", "@id": SITE_URL + "/scholarships#page", url: SITE_URL + "/scholarships", name: PAGES.scholarships.title, inLanguage: "ar", isPartOf: { "@id": SITE_URL + "/#website" },
+    mainEntity: { "@type": "ItemList", numberOfItems: open.length, itemListElement: open.slice(0, 50).map((s, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE_URL}/scholarship/${s.id}`, name: s.title })) } }] };
+  return { body, extra: ldScript(ld) };
+}
+function newsListBody(items) {
+  const list = [...items].sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")));
+  const c = crumbs([[null, "الأخبار"]]);
+  const body = `<article class="container" style="padding:40px 0">${c.html}<h1>أخبار المنح الدراسية ومواعيد التقديم</h1><p>${esc(PAGES.news.desc)}</p>
+      <ul>${list.map((a) => `<li><a href="/news/${a.id}">${esc(a.title)}</a>${a.publishedAt ? ` — ${esc(fmtDate(String(a.publishedAt).slice(0, 10)))}` : ""}</li>`).join("")}</ul>${siteNav()}</article>`;
+  return { body, extra: ldScript({ "@context": "https://schema.org", "@graph": [c.ld] }) };
+}
+function staticBody(page, p) {
+  const c = crumbs([[null, p.title]]);
+  return { body: `<article class="container" style="padding:40px 0">${c.html}<h1>${esc(p.title)}</h1><p>${esc(p.desc || "")}</p>${siteNav()}</article>`, extra: ldScript({ "@context": "https://schema.org", "@graph": [c.ld] }) };
+}
+
 let template;
 function getTemplate() {
   if (!template) template = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
@@ -80,11 +126,7 @@ function scholarshipJsonLd(s, pageUrl, image) {
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "BreadcrumbList", itemListElement: [
-        { "@type": "ListItem", position: 1, name: "منح بلس", item: SITE_URL + "/" },
-        { "@type": "ListItem", position: 2, name: "المنح الدراسية", item: SITE_URL + "/scholarships" },
-        { "@type": "ListItem", position: 3, name: s.title, item: pageUrl },
-      ] },
+      crumbs([["/scholarships", "المنح الدراسية"], [`/scholarship/${s.id}`, s.title]]).ld,
       { "@type": "Article", "@id": pageUrl + "#article", headline: clip(s.seoTitle || card.autoSeoTitle(s), 110), description: s.seoDesc || card.autoSeoDesc(s, fmtDate),
         image: [image], inLanguage: "ar", mainEntityOfPage: pageUrl,
         datePublished: s.createdAt || undefined, dateModified: s.updatedAt || s.createdAt || undefined,
@@ -97,9 +139,14 @@ function scholarshipJsonLd(s, pageUrl, image) {
 }
 
 // Plain HTML that crawlers can read before the app script runs (the app replaces it).
-function scholarshipBody(s) {
+function scholarshipBody(s, all = []) {
   const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
+  const safe = (u) => (/^https?:\/\//i.test(u || "") ? u : null);
+  const related = all.filter((x) => x.id !== s.id && isOpen(x))
+    .map((x) => ({ x, score: (x.country && x.country === s.country ? 2 : 0) + (x.degreeLevel === s.degreeLevel ? 1 : 0) + (x.featured ? 0.5 : 0) }))
+    .sort((a, b) => b.score - a.score || byDeadline(a.x, b.x)).slice(0, 6).map((r) => r.x);
   return `<article class="container" style="padding:40px 0">
+      ${crumbs([["/scholarships", "المنح الدراسية"], [null, s.title]]).html}
       <h1>${esc(s.title)}</h1>
       <p>${esc(scholarshipDesc(s))}</p>
       ${s.university ? `<p>الجهة: ${esc(s.university)}</p>` : ""}
@@ -110,11 +157,16 @@ function scholarshipBody(s) {
       ${lines(s.documents).length ? `<h2>الأوراق المطلوبة</h2><ul>${li(lines(s.documents))}</ul>` : ""}
       ${lines(s.steps).length ? `<h2>طريقة التقديم</h2><ol>${li(lines(s.steps))}</ol>` : ""}
       ${s.notes ? `<p>${esc(s.notes)}</p>` : ""}
+      ${s.guideUrl ? `<p><a href="${esc(s.guideUrl)}">📘 دليل التقديم على ${esc(s.title)} خطوة بخطوة</a>${s.guidePdf ? ` — <a href="${esc(s.guidePdf)}">تحميل الدليل PDF</a>` : ""}</p>` : ""}
+      ${safe(s.applyUrl) ? `<p><a href="${esc(s.applyUrl)}" rel="noopener" target="_blank">رابط التقديم الرسمي على ${esc(s.title)}</a></p>` : ""}
+      ${safe(s.infoUrl) && s.infoUrl !== s.applyUrl ? `<p><a href="${esc(s.infoUrl)}" rel="noopener" target="_blank">الموقع الرسمي للمنحة</a></p>` : ""}
+      ${related.length ? `<h2>منح مشابهة مفتوحة الآن</h2><ul>${related.map(schLine).join("")}</ul>` : ""}
+      ${siteNav()}
     </article>`;
 }
 
 // Returns { status, html } for a page request.
-function renderPage({ page, scholarship, id, news }) {
+function renderPage({ page, scholarship, id, news, content }) {
   let meta, body = "", status = 200;
   if (news != null) {
     if (news) {
@@ -126,7 +178,13 @@ function renderPage({ page, scholarship, id, news }) {
         image: news.image ? (news.image.startsWith("/") ? SITE_URL + news.image : news.image) : card.cardUrl(SITE_URL, "news", news),
         type: "article",
       };
-      body = `<article class="container" style="padding:40px 0"><h1>${esc(news.title)}</h1><p style="white-space:pre-line">${esc(news.body)}</p></article>`;
+      const c = crumbs([["/news", "الأخبار"], [`/news/${news.id}`, news.title]]);
+      const nUrl = `${SITE_URL}/news/${news.id}`;
+      meta.extra = ldScript({ "@context": "https://schema.org", "@graph": [c.ld, { "@type": "NewsArticle", "@id": nUrl + "#article", headline: clip(news.title, 110), description: meta.desc,
+        image: [meta.image], inLanguage: "ar", mainEntityOfPage: nUrl, datePublished: news.publishedAt || undefined, dateModified: news.updatedAt || news.publishedAt || undefined,
+        author: { "@type": "Organization", "@id": SITE_URL + "/#org", name: "منح بلس", url: SITE_URL + "/" }, publisher: { "@type": "Organization", "@id": SITE_URL + "/#org", name: "منح بلس", url: SITE_URL + "/", logo: { "@type": "ImageObject", url: SITE_URL + "/icon-512.png" } } }] });
+      const cta = news.cta && typeof news.cta.url === "string" && news.cta.url.startsWith("/") ? `<p><a href="${esc(news.cta.url)}">${esc(news.cta.label || "التفاصيل")}</a></p>` : "";
+      body = `<article class="container" style="padding:40px 0">${crumbs([["/news", "الأخبار"], [null, news.title]]).html}<h1>${esc(news.title)}</h1>${news.publishedAt ? `<p><time datetime="${esc(String(news.publishedAt).slice(0, 10))}">${esc(fmtDate(String(news.publishedAt).slice(0, 10)))}</time></p>` : ""}<p style="white-space:pre-line">${esc(news.body)}</p>${cta}<p><a href="/news">كل الأخبار</a> · <a href="/scholarships">المنح المتاحة الآن</a></p>${siteNav()}</article>`;
     } else {
       status = 404;
       meta = { title: "الخبر غير موجود", desc: "هذا الخبر غير موجود أو تم حذفه.", url: SITE_URL + "/news", image: DEFAULT_IMAGE, noindex: true };
@@ -146,7 +204,7 @@ function renderPage({ page, scholarship, id, news }) {
         type: "article",
         extra: scholarshipJsonLd(scholarship, pageUrl, image),
       };
-      body = scholarshipBody(scholarship);
+      body = scholarshipBody(scholarship, content ? content.scholarships : []);
     } else {
       status = 404;
       meta = { title: "المنحة غير موجودة", desc: "هذه المنحة غير موجودة أو تم حذفها.", url: SITE_URL + "/scholarships", image: DEFAULT_IMAGE, noindex: true };
@@ -155,10 +213,13 @@ function renderPage({ page, scholarship, id, news }) {
     const p = PAGES[page];
     meta = { title: p.title, desc: p.desc || PAGES.scholarships.desc, url: SITE_URL + p.path, image: p.image ? SITE_URL + p.image : DEFAULT_IMAGE, noindex: p.noindex };
     if (page === "faq") { meta.extra = faqJsonLd(); body = faqBody(); }
+    else if (page === "scholarships" && content) ({ body, extra: meta.extra } = scholarshipsListBody(content.scholarships));
+    else if (page === "news" && content) ({ body, extra: meta.extra } = newsListBody(content.announcements || []));
+    else if (!p.noindex && page !== "privacy") ({ body, extra: meta.extra } = staticBody(page, p));
     if (page === "privacy") body = `<article class="container" style="padding:40px 0"><h1>${esc(p.title)}</h1>${require("../public/legal.js").html}</article>`;
   }
   let html = getTemplate().replace(/<!--SEO-->[\s\S]*?<!--\/SEO-->/, `<!--SEO-->\n  ${headTags(meta)}\n  <!--/SEO-->`);
-  if (body) html = html.replace('<main id="app"></main>', `<main id="app">${body}</main>`);
+  if (body) html = html.replace(/<main id="app">[\s\S]*?<\/main>/, () => `<main id="app">${body}</main>`);
   return { status, html };
 }
 

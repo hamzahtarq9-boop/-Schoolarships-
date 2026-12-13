@@ -1114,10 +1114,10 @@ module.exports = async (req, res) => {
         const id = asId(req.query.id), newsId = asId(req.query.news);
         const page = req.query.page;
         if (id == null && newsId == null && !seo.PAGES[page]) throw fail(404, "Not found");
-        const data = id != null || newsId != null ? await loadContent() : null;
+        const data = id != null || newsId != null || page === "scholarships" || page === "news" ? await loadContent() : null;
         const scholarship = id != null ? data.scholarships.find((x) => x.id === id) : null;
         const news = newsId != null ? data.announcements.find((x) => x.id === newsId) || false : null;
-        const out = seo.renderPage({ page, id, scholarship, news });
+        const out = seo.renderPage({ page, id, scholarship, news, content: data });
         return sendText(res, out.status, out.html, "text/html; charset=utf-8");
       }
 
