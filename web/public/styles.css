@@ -1198,3 +1198,12 @@ html[dir="ltr"] .hs-go svg { transform: scaleX(-1); }
 #accountSlot { display: inline-flex; align-items: center; }
 .adm-login-link { margin-top: 6px; font-size: .88rem; opacity: .8; }
 @media (max-width: 900px) { .adm-nav { width: 40px; height: 40px; padding: 0; justify-content: center; } .adm-nav b { display: none; } }
+
+/* Application guide box on the scholarship page */
+.guide-box { display: flex; gap: 18px; align-items: flex-start; background: linear-gradient(135deg, #0A1F44, #173a78); color: #fff; border: 1px solid rgba(212,175,55,.55); }
+.guide-box h2 { color: #F3D77E; margin-bottom: 6px; }
+.guide-box p { color: #dfe6f3; line-height: 1.7; }
+.gb-ic { font-size: 2.6rem; line-height: 1; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+.gb-tx { flex: 1; min-width: 0; }
+.gb-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+@media (max-width: 600px) { .guide-box { flex-direction: column; gap: 8px; } .gb-btns .btn { flex: 1; justify-content: center; } }

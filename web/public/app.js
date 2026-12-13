@@ -838,6 +838,8 @@
       <div class="container detail">
         <div>
           ${s.imageUrl ? `<img src="${esc(safeUrl(s.imageUrl))}" alt="" style="border-radius:18px;margin-bottom:18px;width:100%;max-height:380px;object-fit:cover">` : ""}
+          ${s.guideUrl ? `<div class="panel reveal guide-box"><div class="gb-ic">📘</div><div class="gb-tx"><h2>دليل التقديم خطوة بخطوة</h2><p>جهّزنالك دليل مصوّر بالعربي بيشرح كيف تقدّم على هاي المنحة بالتفصيل: الشروط، الأوراق، وشو تكتب بالطلب. شوفه أونلاين أو نزّله PDF.</p>
+            <div class="gb-btns"><a class="btn btn-gold" href="${esc(s.guideUrl)}">👁️ اعرض الدليل</a>${s.guidePdf ? `<a class="btn btn-primary" href="${esc(s.guidePdf)}" download>⬇️ تحميل PDF</a>` : ""}</div></div></div>` : ""}
           <div class="panel reveal"><h2>📋 شروط التقديم</h2>${lines(s.criteria).length ? `<ul class="list">${lines(s.criteria).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
           <div class="panel reveal"><h2>🎁 مزايا المنحة</h2>${lines(s.benefits).length ? `<ul class="list gold">${lines(s.benefits).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p class="muted">راجع الموقع الرسمي للمنحة.</p>`}</div>
           ${lines(s.majors).length ? `<div class="panel reveal"><h2>📚 التخصصات المتاحة</h2><div class="majors">${lines(s.majors).map((l) => `<span>${esc(l)}</span>`).join("")}</div></div>` : ""}
@@ -861,6 +863,7 @@
             </div>
             <div style="display:grid;gap:8px;margin-top:16px">
               ${safeUrl(s.applyUrl) !== "#" ? `<a class="btn btn-primary" href="${esc(safeUrl(s.applyUrl))}" target="_blank" rel="noopener">قدّم الآن عبر الموقع الرسمي ↗</a>` : ""}
+              ${s.guideUrl ? `<a class="btn btn-gold" href="${esc(s.guideUrl)}">📘 دليل التقديم (عرض و PDF)</a>` : ""}
               ${s.infoUrl && safeUrl(s.infoUrl) !== "#" ? `<a class="btn btn-ghost" href="${esc(safeUrl(s.infoUrl))}" target="_blank" rel="noopener">🔗 صفحة المنحة الرسمية ↗</a>` : ""}
               ${s.contactEmail ? `<a class="btn btn-ghost" href="mailto:${esc(s.contactEmail)}" dir="ltr">📧 ${esc(s.contactEmail)}</a>` : ""}
               <button class="btn btn-ghost" id="saveBtn">${on ? "❤️ محفوظة في حسابك" : "🤍 احفظ المنحة في حسابي"}</button>
@@ -1886,7 +1889,7 @@
   const ACT_GROUPS = { "": "كل الأنواع", content: "المنح والأخبار", notify: "الإشعارات", other: "باقي الأقسام", admins: "إدارة المشرفين", auth: "الدخول وكلمات السر" };
   const FIELD_AR = { title: "العنوان", university: "الجامعة", country: "الدولة", degreeLevel: "المرحلة", coverageType: "نوع التمويل", deadline: "آخر موعد", imageUrl: "الصورة",
     applyUrl: "رابط التقديم", featured: "مميزة", criteria: "الشروط", benefits: "المزايا", majors: "التخصصات", language: "اللغة", documents: "الأوراق المطلوبة", steps: "خطوات التقديم",
-    notes: "ملاحظات", infoUrl: "رابط المعلومات", status: "الحالة", seoTitle: "عنوان SEO", seoDesc: "وصف SEO", contactEmail: "إيميل التواصل", description: "الوصف",
+    notes: "ملاحظات", infoUrl: "رابط المعلومات", guideUrl: "رابط الدليل", guidePdf: "ملف الدليل PDF", status: "الحالة", seoTitle: "عنوان SEO", seoDesc: "وصف SEO", contactEmail: "إيميل التواصل", description: "الوصف",
     body: "النص", urgent: "عاجل", image: "الصورة", buttonUrl: "رابط الزر", buttonLabel: "نص الزر", name: "الاسم", perms: "الصلاحيات", disabled: "موقوف" };
   const STATUS_AR = { new: "جديد", accepted: "مقبول", rejected: "مرفوض", valid: "سارية", revoked: "ملغاة" };
   const whoKey = (by) => (by ? (by.owner ? "owner" : String(by.id)) : "");
@@ -1985,6 +1988,8 @@
           <div><label>ملاحظات</label><textarea class="field" name="notes">${esc(v.notes)}</textarea></div>
           <div class="form-row">
             <div><label>رابط صفحة المنحة (إذا غير رابط التقديم)</label><input class="field" type="url" name="infoUrl" value="${esc(v.infoUrl)}" placeholder="https://"></div>
+            <div><label>📘 رابط دليل التقديم (اختياري)</label><input class="field" name="guideUrl" dir="ltr" value="${esc(v.guideUrl)}" placeholder="/guides/....html"></div>
+            <div><label>📘 ملف الدليل PDF (اختياري)</label><input class="field" name="guidePdf" dir="ltr" value="${esc(v.guidePdf)}" placeholder="/guides/....pdf"></div>
             <div><label>إيميل الاستفسار</label><input class="field" type="email" name="contactEmail" value="${esc(v.contactEmail)}" dir="ltr"></div>
           </div>
         </details>

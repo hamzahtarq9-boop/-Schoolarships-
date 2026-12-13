@@ -84,6 +84,9 @@ function cleanScholarship(b) {
     seoTitle: str(b.seoTitle, 120), // optional search-engine title (falls back to the title)
     seoDesc: str(b.seoDesc, 300), // optional search-engine description
     contactEmail: (() => { const e = str(b.contactEmail, 200); return e && EMAIL_RE.test(e) ? e : null; })(),
+    // Our own step-by-step application guide for this scholarship (viewer page + PDF under /guides/).
+    guideUrl: (() => { const g = str(b.guideUrl, 300); return g && /^\/guides\/[\w.-]+\.html$/.test(g) ? g : null; })(),
+    guidePdf: (() => { const g = str(b.guidePdf, 300); return g && /^\/guides\/[\w.-]+\.pdf$/.test(g) ? g : null; })(),
   };
 }
 function cleanAnnouncement(b) {
@@ -510,11 +513,17 @@ async function loadContent() {
       fresh = [];
       d.imported = d.imported || [];
       d.importIds = d.importIds || {};
-      for (const { key, notify, cta, replaces, ...raw } of IMPORTS) {
+      for (const { key, notify, cta, replaces, patch, ...raw } of IMPORTS) {
         if (d.imported.includes(key)) continue;
         // `replaces: <id>` refreshes an existing scholarship in place (same id and link).
         const old = replaces != null ? d.scholarships.find((it) => it.id === replaces) : null;
-        if (old) { Object.assign(old, cleanScholarship(raw), { updatedAt: new Date().toISOString() }); d.importIds[key] = old.id; }
+        // `patch: true` with `replaces` changes only the fields given and keeps the rest.
+        if (old && patch) {
+          const c = cleanScholarship({ title: old.title, ...raw });
+          for (const k of Object.keys(raw)) if (k in c) old[k] = c[k];
+          old.updatedAt = new Date().toISOString(); d.importIds[key] = old.id;
+        } else if (patch) { d.imported.push(key); continue; } // nothing to patch
+        else if (old) { Object.assign(old, cleanScholarship(raw), { updatedAt: new Date().toISOString() }); d.importIds[key] = old.id; }
         else { const id = d.nextId++; d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() }); d.importIds[key] = id; }
         d.imported.push(key);
         fresh.push("/scholarship/" + d.importIds[key]);

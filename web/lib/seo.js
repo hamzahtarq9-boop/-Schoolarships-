@@ -193,6 +193,7 @@ function sitemap(content) {
     { loc: "/contact", lastmod: today, priority: "0.3", changefreq: "monthly" },
     { loc: "/privacy", lastmod: today, priority: "0.2", changefreq: "yearly" },
     ...content.scholarships.map((s) => ({ loc: `/scholarship/${s.id}`, lastmod: day(s.updatedAt || s.createdAt), priority: "0.8", changefreq: "weekly" })),
+    ...content.scholarships.filter((s) => s.guideUrl).map((s) => ({ loc: s.guideUrl, lastmod: day(s.updatedAt || s.createdAt), priority: "0.7", changefreq: "monthly" })),
     ...(content.announcements || []).map((a) => ({ loc: `/news/${a.id}`, lastmod: day(a.publishedAt), priority: "0.5", changefreq: "monthly" })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
