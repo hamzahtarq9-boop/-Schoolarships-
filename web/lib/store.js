@@ -2,9 +2,13 @@
 //
 // Where the data lives (STORE_BACKEND):
 //   "blob"   (default)  private Vercel Blob store `tawjihi-channel-data`, documents at db/<name>.json
+//   "supabase"          Supabase (Postgres) database: tables in web/supabase/schema.sql, code in lib/supabase.js.
+//                       Needs SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY). Always writable (BLOB_WRITES is ignored).
+//                       A document that is not in the database yet is read from Vercel Blob (old data, read only)
+//                       and moved to the database on its first save; lib/migrate.js moves everything at once.
 //   "static"            read-only JSON files in web/data/<name>.json (a snapshot shipped with the code)
 //   LOCAL_STORE_DIR=... local JSON files for development and tests (always writable)
-// A future database (e.g. Supabase) only needs a new backend with the same two methods:
+// Every backend has the same two methods:
 //   read(name, { fresh, withEtag }) -> { data, etag }     write(name, data, etag, { force })
 //
 // What may be written to Blob (BLOB_WRITES env var, Vercel > Settings > Environment Variables):
@@ -31,7 +35,8 @@ class StorePausedError extends Error {
 const UNREACHABLE = "التخزين مش متاح حالياً، جرّب بعد شوي 🙏";
 const stats = { conflicts: 0, skippedWrites: 0, memoryOnlyWrites: 0, fallbacks: 0 };
 
-const BACKEND_KIND = process.env.LOCAL_STORE_DIR ? "local" : String(process.env.STORE_BACKEND || "blob").toLowerCase() === "static" ? "static" : "blob";
+const KIND_SET = String(process.env.STORE_BACKEND || "blob").trim().toLowerCase();
+const BACKEND_KIND = process.env.LOCAL_STORE_DIR ? "local" : ["static", "supabase"].includes(KIND_SET) ? KIND_SET : "blob";
 
 const MODES = ["off", "essential", "on"];
 const mode = () => {
@@ -40,13 +45,13 @@ const mode = () => {
 };
 // kind: "user" = a save a person asked for; "background" = automatic save.
 const canWrite = (kind = "user") => {
-  if (BACKEND_KIND === "local") return true;
+  if (BACKEND_KIND === "local" || BACKEND_KIND === "supabase") return true;
   if (BACKEND_KIND === "static") return false;
   const m = mode();
   return m === "on" || (m === "essential" && kind === "user");
 };
 // Listing blobs is an Advanced Operation too: allowed only when everything is on.
-const canList = () => BACKEND_KIND === "local" || (BACKEND_KIND === "blob" && mode() === "on");
+const canList = () => BACKEND_KIND === "local" || BACKEND_KIND === "supabase" || (BACKEND_KIND === "blob" && mode() === "on");
 
 const DATA_DIR = path.join(__dirname, "..", "data");
 // Snapshot shipped with the code (web/data/<name>.json), used as a read fallback and by STORE_BACKEND=static.
@@ -114,18 +119,31 @@ const staticStore = () => ({
   async write() { throw new StorePausedError(); },
 });
 
-const backend = BACKEND_KIND === "local" ? fileStore(process.env.LOCAL_STORE_DIR) : BACKEND_KIND === "static" ? staticStore() : blobStore();
-const hasToken = () => BACKEND_KIND !== "blob" || !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_OIDC_TOKEN);
+const blobToken = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_OIDC_TOKEN);
+// Old data, read only, for documents not moved to the database yet. "Not found" = null;
+// any other error is thrown, so a save never starts from an empty document by mistake.
+async function oldBlobCopy(name) {
+  if (!blobToken()) return null;
+  try { return (await blobStore().read(name)).data; }
+  catch (e) { if (e && e.name === "BlobNotFoundError") return null; throw e; }
+}
+const supabaseStore = () => require("./supabase").docBackend({ conflict: () => new ConflictError(), fallback: oldBlobCopy });
+const backend = BACKEND_KIND === "local" ? fileStore(process.env.LOCAL_STORE_DIR) : BACKEND_KIND === "static" ? staticStore()
+  : BACKEND_KIND === "supabase" ? supabaseStore() : blobStore();
+const hasToken = () => BACKEND_KIND === "supabase" ? require("./supabase").configured() : BACKEND_KIND !== "blob" || blobToken();
 
 // ---------- memory cache (per server instance) ----------
 const mem = new Map(); // name -> { data, at, stamp }
 let stampSeq = 0;
 const baseTtl = () => {
   const set = Number(process.env.BLOB_CACHE_SECONDS);
-  return (process.env.BLOB_CACHE_SECONDS !== undefined && Number.isFinite(set) && set >= 0 ? set : mode() === "off" ? 300 : 60) * 1000;
+  return (process.env.BLOB_CACHE_SECONDS !== undefined && Number.isFinite(set) && set >= 0 ? set
+    : BACKEND_KIND === "supabase" ? 30 : mode() === "off" ? 300 : 60) * 1000;
 };
 // While nothing can be written to Blob, the data cannot change, so "fresh" reads may use the cache too.
-const ttl = (fresh) => (fresh && BACKEND_KIND === "blob" && canWrite("user") ? Math.min(baseTtl(), 5000) : BACKEND_KIND === "local" && fresh ? 0 : baseTtl());
+// Supabase: a "fresh" read always asks the database for the document's version (tiny), and downloads it only if it changed.
+const ttl = (fresh) => (fresh && BACKEND_KIND === "blob" && canWrite("user") ? Math.min(baseTtl(), 5000)
+  : (BACKEND_KIND === "local" || BACKEND_KIND === "supabase") && fresh ? 0 : baseTtl());
 // keepMs: keep this entry for at most keepMs (used for fallbacks, so a broken store is retried soon).
 function remember(name, data, keepMs) {
   const at = keepMs != null ? Date.now() - Math.max(0, baseTtl() - keepMs) : Date.now();
@@ -145,9 +163,9 @@ async function readDoc(name, { fresh = false } = {}) {
   const c = mem.get(name);
   if (c && Date.now() - c.at < ttl(fresh)) return c.data;
   try {
-    if (!hasToken()) throw new Error("BLOB_READ_WRITE_TOKEN is not set");
+    if (!hasToken()) throw new Error(BACKEND_KIND === "supabase" ? "SUPABASE_URL / SUPABASE_SECRET_KEY are not set" : "BLOB_READ_WRITE_TOKEN is not set");
     const { data } = await backend.read(name, { fresh });
-    if (BACKEND_KIND === "blob") health.degraded = false;
+    if (BACKEND_KIND === "blob" || BACKEND_KIND === "supabase") health.degraded = false;
     if (data != null) remember(name, data);
     return data;
   } catch (e) {
@@ -231,6 +249,6 @@ async function update(name, init, fn, { kind = "user" } = {}) {
 
 // Version of the cached copy of a document (changes whenever its cache entry changes).
 const stamp = (name) => (mem.get(name) || {}).stamp || 0;
-const status = () => ({ backend: BACKEND_KIND, writes: BACKEND_KIND === "blob" ? mode() : BACKEND_KIND === "local" ? "on" : "off", canList: canList(), degraded: health.degraded });
+const status = () => ({ backend: BACKEND_KIND, writes: BACKEND_KIND === "blob" ? mode() : BACKEND_KIND === "static" ? "off" : "on", canList: canList(), degraded: health.degraded });
 
-module.exports = { load, update, stats, canWrite, canList, status, stamp, StorePausedError };
+module.exports = { load, update, stats, canWrite, canList, status, stamp, StorePausedError, BACKEND_KIND, blobStore, oldBlobCopy };

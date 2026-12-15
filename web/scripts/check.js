@@ -28,4 +28,15 @@ const run = `
   })().catch((e) => { console.error(e); process.exit(1); });`;
 execFileSync(process.execPath, ["-e", run], { stdio: "inherit", env: { ...process.env, VERCEL_ENV: "development", LOCAL_STORE_DIR: tmp, JWT_SECRET: "check", ADMIN_PASSWORD: "check-only", RESEND_API_KEY: "", VAPID_PRIVATE_KEY: "" } });
 fs.rmSync(tmp, { recursive: true, force: true });
+// Supabase layer: the ordering helper and the table list must match web/supabase/schema.sql.
+const sb = require(path.join(root, "lib", "supabase.js"));
+const assert = require("assert");
+const snapOf = (pairs) => new Map(pairs.map(([k, p]) => [k, { pos: p }]));
+assert.deepStrictEqual(sb._test.positions(["1", "3", "4"], snapOf([["1", 0], ["2", 1], ["3", 2]])), [0, 2, 3]);
+assert.deepStrictEqual(sb._test.keysOf([{ id: 1 }, { id: 1 }, {}], (x) => x.id), ["1", "1#1", "#2"]);
+const schema = fs.readFileSync(path.join(root, "supabase", "schema.sql"), "utf8");
+for (const t of Object.values(sb.MAP).flatMap((m) => Object.values(m).map((x) => x.table))) {
+  if (!schema.includes(`create table if not exists ${t} (`) || !schema.includes(`'${t}'`)) { console.error("FAIL schema.sql is missing table", t); process.exit(1); }
+}
+console.log("supabase layer ok");
 console.log("build check passed");

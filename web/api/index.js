@@ -1282,6 +1282,18 @@ module.exports = async (req, res) => {
       case "admins":
         return await adminsRoute(req, res, parts);
 
+      // Owner only: move the old Vercel Blob data into Supabase (GET = check only, POST {write:true} = copy).
+      case "migrate": {
+        const who = await needAdmin(req, "owner");
+        const b = req.method === "POST" ? await readBody(req) : {};
+        const write = req.method === "POST" && b.write === true, overwrite = write && b.overwrite === true;
+        let r;
+        try { r = await require("../lib/migrate").migrate({ write, overwrite }); }
+        catch (e) { throw e.status ? e : fail(502, "تعذّر النقل: " + String(e.message || e).slice(0, 200)); }
+        if (write) await audit(who, req, "data_migrate", { to: "supabase" }, { ok: r.ok, overwrite, docs: r.docs.map((d) => `${d.name}:${d.action}`).join(", ") });
+        return send(res, 200, { ...r, storage: store.status() }, NO_STORE);
+      }
+
       case "audit": {
         await needAdmin(req, "owner");
         const d = await load("auditlog", initAudit, { fresh: true });

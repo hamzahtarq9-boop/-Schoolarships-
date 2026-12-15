@@ -4,7 +4,8 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { load, update, canWrite, canList, StorePausedError } = require("./store");
+const store = require("./store");
+const { load, update, canWrite, canList, StorePausedError } = store;
 
 // ---------- settings (edit here for the next giveaway) ----------
 const GIVEAWAY = {
@@ -81,7 +82,35 @@ const fileBackend = (root) => {
     },
   };
 };
-const backend = process.env.LOCAL_STORE_DIR ? fileBackend(process.env.LOCAL_STORE_DIR) : blobBackend();
+// Supabase (STORE_BACKEND=supabase): table giveaway_entries. An entry not moved yet is looked up
+// on Vercel Blob (read only); lib/migrate.js copies all old entries.
+const userOf = (name) => Number((String(name).match(/u(\d+)\.json$/) || [])[1]);
+const supabaseBackend = () => {
+  const sb = require("./supabase").giveaway;
+  let blob = null;
+  const old = () => (process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_OIDC_TOKEN ? (blob = blob || blobBackend()) : null);
+  return {
+    async create(name, data) {
+      const id = userOf(name);
+      if (old() && await old().exists(name).catch(() => false)) return false; // already entered before the move
+      const r = await sb.enter(GIVEAWAY.id, id, data);
+      return !!(r && r.created);
+    },
+    async exists(name) {
+      if (await sb.get(GIVEAWAY.id, userOf(name))) return true;
+      return old() ? old().exists(name) : false;
+    },
+    async read(name) {
+      const r = await sb.get(GIVEAWAY.id, userOf(name));
+      return r || (old() ? old().read(name) : null);
+    },
+    async names() { return (await sb.entries(GIVEAWAY.id)).map((e) => fileOf(e.userId)); },
+    count: () => sb.count(GIVEAWAY.id),
+    all: () => sb.entries(GIVEAWAY.id),
+  };
+};
+const backend = process.env.LOCAL_STORE_DIR ? fileBackend(process.env.LOCAL_STORE_DIR)
+  : store.BACKEND_KIND === "supabase" ? supabaseBackend() : blobBackend();
 
 // Participant count (shown publicly). Once the giveaway is closed the number cannot change:
 // it is taken from the draw result (poolSize) and never listed again. While open it is cached briefly.
@@ -94,7 +123,7 @@ async function count() {
     const pool = r && (r.winners || []).map((w) => w.poolSize).filter(Number.isFinite);
     if (pool && pool.length) { countCache = { n: Math.max(...pool), at: Date.now() }; return countCache.n; }
   }
-  try { countCache = { n: (await backend.names()).length, at: Date.now() }; }
+  try { countCache = { n: backend.count ? await backend.count() : (await backend.names()).length, at: Date.now() }; }
   catch (e) { countCache.at = Date.now(); if (!(e instanceof StorePausedError)) console.error("giveaway count failed", e.message); }
   return countCache.n;
 }
@@ -117,6 +146,7 @@ async function hasEntered(userId) {
   return v;
 }
 async function entries() {
+  if (backend.all) return (await backend.all()).filter(Boolean).sort((a, b) => a.at.localeCompare(b.at));
   const names = await backend.names();
   const out = [];
   for (let i = 0; i < names.length; i += 25) out.push(...(await Promise.all(names.slice(i, i + 25).map((n) => backend.read(n).catch(() => null)))));

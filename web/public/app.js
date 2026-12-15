@@ -1543,6 +1543,43 @@
     push: "notify", giveaway: "giveaway", admins: "owner", log: "owner", password: null };
   const canTab = (k) => { const p = TAB_PERM[k]; return !p || (p === "owner" ? adminMe.owner : adminMe.perms.includes(p)); };
   const canDo = (p) => !!adminMe && adminMe.perms.includes(p);
+  // Owner only (activity log tab): move the old Vercel Blob data into the Supabase database.
+  const dbPanel = () => `
+    <div id="dbPanel" style="border:1px solid var(--border,#ddd);border-radius:12px;padding:14px;margin:0 0 16px">
+      <h3 style="margin:0 0 6px">🗄️ قاعدة البيانات (Supabase)</h3>
+      <p id="dbState" style="margin:0 0 10px;opacity:.8">…</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="dbCheck">🔍 فحص بدون نقل</button>
+        <button class="btn btn-primary btn-sm" id="dbMove">📦 انقل البيانات من Blob</button>
+      </div>
+      <div id="dbOut" style="margin-top:10px;font-size:.9rem"></div>
+    </div>`;
+  const DB_ACTION = { "copied": "✅ اتنقل", "replaced": "✅ استُبدل", "already in database": "✔️ موجود بالقاعدة", "would copy": "⏳ جاهز للنقل",
+    "would replace": "⏳ رح يُستبدل", "empty on Blob": "— فاضي", "error": "❌ خطأ" };
+  function dbReport(r) {
+    const n = (o) => (o ? Object.values(o).reduce((t, x) => t + x, 0) : "—");
+    const rows = r.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${n(d.blob)}</td><td>${n(d.db)}</td><td>${DB_ACTION[d.action] || esc(d.action)}${d.match === false ? " ⚠️ مختلف" : ""}${d.error ? " " + esc(d.error) : ""}</td></tr>`)
+      .concat(r.giveaway.map((g) => `<tr><td>السحب ${esc(g.id)}</td><td>${g.blob}</td><td>${g.db == null ? "—" : g.db}</td><td>${g.errors ? "❌ " + g.errors : g.db === g.blob ? "✅" : "⏳"}</td></tr>`));
+    return `<p>${r.ok ? (r.write ? "✅ خلص النقل." : "🔍 هاد فحص بس، ما انكتب إشي.") : "⚠️ في أخطاء، شوف الجدول."}</p>
+      <div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><tr><th>الملف</th><th>عناصر Blob</th><th>عناصر القاعدة</th><th>الحالة</th></tr>${rows.join("")}</table></div>`;
+  }
+  function bindDb() {
+    const out = $("#dbOut"), state = $("#dbState");
+    if (!out) return;
+    fetch("/api/health").then((r) => r.json()).then((h) => {
+      const s = h.storage || {};
+      state.textContent = s.backend === "supabase" ? "الموقع شغّال الآن على قاعدة البيانات ✅" : `الموقع شغّال الآن على Vercel Blob (الحفظ: ${s.writes || "?"}). انقل البيانات، وبعدها حط STORE_BACKEND=supabase في Vercel.`;
+    }).catch(() => {});
+    const run = async (write) => {
+      if (write && !confirm("نقل نسخة من بيانات Blob للقاعدة؟ ما رح ينحذف إشي من Blob، والملفات الموجودة بالقاعدة بتضل زي ما هي.")) return;
+      out.textContent = "⏳ لحظة…";
+      try { out.innerHTML = dbReport(await api("/migrate", write ? { method: "POST", auth: true, body: JSON.stringify({ write: true }) } : { auth: true })); }
+      catch (err) { out.textContent = "❌ " + ((err.data && (err.data.error || err.data.message)) || err.message || err); }
+    };
+    $("#dbCheck").onclick = () => run(false);
+    $("#dbMove").onclick = () => run(true);
+  }
+
   async function Admin(tab) {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
@@ -1689,7 +1726,7 @@
       </form>`;
 
     if (tab === "admins") body = adminsView(admins);
-    if (tab === "log") body = logView(logs.items, admins.items);
+    if (tab === "log") body = dbPanel() + logView(logs.items, admins.items);
 
     app.innerHTML = `
       <div class="container admin-wrap page-enter">
@@ -1701,7 +1738,7 @@
 
     $("#logout").onclick = () => { localStorage.removeItem("adminToken"); adminMe = null; store.scholarships = store.news = null; AdminLogin(); };
     if (tab === "admins") bindAdmins(admins);
-    if (tab === "log") bindLog(logs.items, admins.items);
+    if (tab === "log") { bindLog(logs.items, admins.items); bindDb(); }
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
     const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team", volcerts: "/volcert" }[tab];
     const items = tab === "scholarships" ? sch : news;
