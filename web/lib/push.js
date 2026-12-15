@@ -38,6 +38,10 @@ async function subscribe(body, userId) {
   const sub = cleanSub(body && body.subscription);
   if (!sub) return false;
   const levels = cleanLevels(body.levels);
+  // Already saved exactly like this (browsers re-send it): nothing to write.
+  const cur = (await load(DOC, init)).items.find((x) => x.endpoint === sub.endpoint);
+  if (cur && cur.keys && cur.keys.p256dh === sub.keys.p256dh && cur.keys.auth === sub.keys.auth
+    && JSON.stringify(cur.levels) === JSON.stringify(levels) && (!userId || cur.userId === userId)) return true;
   await update(DOC, init, (d) => {
     const it = d.items.find((x) => x.endpoint === sub.endpoint);
     if (it) Object.assign(it, sub, { levels, userId: userId || it.userId || null });
@@ -50,7 +54,8 @@ async function subscribe(body, userId) {
 }
 async function unsubscribe(endpoint) {
   if (typeof endpoint !== "string") return;
-  await update(DOC, init, (d) => { d.items = d.items.filter((x) => x.endpoint !== endpoint); });
+  // Best effort: when saving is paused, a dead subscription is dropped later by broadcast().
+  await update(DOC, init, (d) => { d.items = d.items.filter((x) => x.endpoint !== endpoint); }, { kind: "background" });
 }
 async function count() {
   const d = await load(DOC, init, { fresh: true });
@@ -73,7 +78,7 @@ async function broadcast(payload, level, filter) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(20, to.length) }, worker));
-  if (dead.length) await update(DOC, init, (x) => { const set = new Set(dead); x.items = x.items.filter((s) => !set.has(s.endpoint)); });
+  if (dead.length) await update(DOC, init, (x) => { const set = new Set(dead); x.items = x.items.filter((s) => !set.has(s.endpoint)); }, { kind: "background" });
   return { sent, failed, total: to.length - dead.length };
 }
 

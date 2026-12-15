@@ -1,0 +1,31 @@
+// `npm run build`: checks the site without touching Vercel Blob or the network.
+// 1. Every server and browser script parses.  2. The API loads and answers basic requests
+// from a throwaway local store (LOCAL_STORE_DIR), with no BLOB_READ_WRITE_TOKEN needed.
+const { execFileSync } = require("child_process");
+const fs = require("fs"), os = require("os"), path = require("path");
+const root = path.join(__dirname, "..");
+const files = [];
+for (const dir of ["api", "lib", "scripts", "public"]) {
+  for (const f of fs.readdirSync(path.join(root, dir))) if (f.endsWith(".js")) files.push(path.join(dir, f));
+}
+files.push("dev-server.js");
+for (const f of files) execFileSync(process.execPath, ["--check", path.join(root, f)], { stdio: "inherit" });
+console.log(`syntax ok: ${files.length} files`);
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "minah-check-"));
+const run = `
+  const api = require(${JSON.stringify(path.join(root, "api", "index.js"))});
+  const call = (url) => new Promise((ok) => {
+    const res = { statusCode: 0, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { ok({ status: this.statusCode, body: String(b || "") }); } };
+    api({ url, method: "GET", headers: {}, body: "" }, res);
+  });
+  (async () => {
+    for (const u of ["/api/health", "/api/scholarships", "/api/announcements", "/api/index?__p=page&page=scholarships", "/api/index?__p=sitemap"]) {
+      const r = await call(u);
+      if (r.status !== 200) { console.error("FAIL", u, r.status, r.body.slice(0, 200)); process.exit(1); }
+      console.log("ok", r.status, u);
+    }
+  })().catch((e) => { console.error(e); process.exit(1); });`;
+execFileSync(process.execPath, ["-e", run], { stdio: "inherit", env: { ...process.env, VERCEL_ENV: "development", LOCAL_STORE_DIR: tmp, JWT_SECRET: "check", ADMIN_PASSWORD: "check-only", RESEND_API_KEY: "", VAPID_PRIVATE_KEY: "" } });
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log("build check passed");

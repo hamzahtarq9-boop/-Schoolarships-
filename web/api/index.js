@@ -3,7 +3,8 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { invalidateByTag, waitUntil } = require("@vercel/functions");
 const cardmeta = require("../lib/cardmeta");
-const { load, update } = require("../lib/store");
+const store = require("../lib/store");
+const { load, update } = store;
 const seed = require("../lib/seed");
 const seo = require("../lib/seo");
 const mail = require("../lib/mail");
@@ -38,9 +39,11 @@ const SHORT_CACHE = { "Cache-Control": "public, max-age=0, must-revalidate", "Ve
 const sendText = (res, status, text, type) => {
   res.statusCode = status;
   res.setHeader("Content-Type", type);
-  for (const [k, v] of Object.entries(status === 200 ? CDN_CACHE : { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" })) res.setHeader(k, v);
+  for (const [k, v] of Object.entries(status === 200 ? contentCache() : { "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-CDN-Cache-Control": "public, max-age=300" })) res.setHeader(k, v);
   res.end(text);
 };
+// While storage is unreachable and a fallback copy is served, keep the CDN copy short so the site recovers by itself.
+const contentCache = () => (store.status().degraded ? SHORT_CACHE : CDN_CACHE);
 const purgeContent = () => invalidateByTag(CONTENT_TAG).catch((e) => console.error("purge failed", e));
 
 async function readBody(req, max = 200_000) {
@@ -133,7 +136,7 @@ async function loadAdmin() {
     if (reset) { a.hash = hash; a.pwv = (a.pwv || 1) + 1; a.username = ADMIN_USERNAME; }
     a.envFp = envFp();
     return a;
-  });
+  }, { kind: "background" });
 }
 // ---------- extra admins (added by the owner by email) ----------
 // The owner (ADMIN_PASSWORD login) has every permission and manages the other admins.
@@ -186,7 +189,7 @@ async function audit(who, req, action, target, details) {
       d.items.push({ id: d.nextId++, at: new Date().toISOString(), by: who ? { id: who.id, name: who.name, email: who.email, owner: !!who.owner } : null,
         action, target: target || null, details: details || null, ip, ua });
       if (d.items.length > 5000) d.items = d.items.slice(-5000);
-    });
+    }, { kind: "background" }); // activity log: kept in memory only while Blob writes are paused
   } catch (e) { console.error("audit failed", e); }
 }
 
@@ -265,7 +268,7 @@ async function sendResetCode(email) {
 // level: whose subscribers get it; defaults to the scholarship's level ("all" = everyone).
 async function notifyScholarship(s, level = s.degreeLevel) {
   const [email, ph] = await Promise.all([emailScholarship(s, level), push.broadcast(push.scholarshipPayload(s), level).catch((e) => ({ sent: 0, error: e.message }))]);
-  if (email.sent || ph.sent) await update(CONTENT, seed, (c) => { const it = c.scholarships.find((x) => x.id === s.id); if (it) it.notifiedAt = new Date().toISOString(); });
+  if (email.sent || ph.sent) await update(CONTENT, seed, (c) => { const it = c.scholarships.find((x) => x.id === s.id); if (it) it.notifiedAt = new Date().toISOString(); }, { kind: "background" });
   return { ...email, push: ph };
 }
 async function emailScholarship(s, level = s.degreeLevel) {
@@ -419,6 +422,8 @@ async function usersRoute(req, res, parts) {
     const b = await readBody(req);
     const email = (str(b.email, 200) || "").toLowerCase();
     const d = await load(USERS, initUsers, { fresh: true });
+    // Storage unreachable: the user list may be a starter copy, so don't answer "wrong password".
+    if (store.status().degraded) throw fail(503, "التخزين مش متاح حالياً، جرّب بعد شوي 🙏");
     const u = d.items.find((x) => x.email === email);
     const ok = u && u.hash && typeof b.password === "string" && (await bcrypt.compare(b.password, u.hash));
     if (!ok) throw fail(401, "Wrong email or password");
@@ -508,51 +513,69 @@ const NOTIFY_NEWS = NEWS_IMPORTS.filter((x) => x.notify);
 // Imports carrying `notify` ("all" or a degree level) are announced to subscribers once:
 // the key is claimed in `notifiedKeys` with a conditional write, so only one request sends.
 const NOTIFY_IMPORTS = IMPORTS.filter((x) => x.notify);
+const needsImports = (d) => {
+  const done = new Set(d.imported || []), doneNews = new Set(d.importedNews || []);
+  return !IMPORTS.every((x) => done.has(x.key)) || !NEWS_IMPORTS.every((x) => doneNews.has(x.key));
+};
+// Adds the scholarships and news from lib/imports.js that are not in `d` yet. Returns their page paths.
+// Ids come from d.nextId in a fixed order, so the same item gets the same id on every server
+// instance, whether it is saved to storage or only added in memory (while Blob writes are paused).
+function applyImports(d) {
+  const fresh = [];
+  d.imported = d.imported || [];
+  d.importIds = d.importIds || {};
+  for (const { key, notify, cta, replaces, patch, ...raw } of IMPORTS) {
+    if (d.imported.includes(key)) continue;
+    // `replaces: <id>` refreshes an existing scholarship in place (same id and link).
+    const old = replaces != null ? d.scholarships.find((it) => it.id === replaces) : null;
+    // `patch: true` with `replaces` changes only the fields given and keeps the rest.
+    if (old && patch) {
+      const c = cleanScholarship({ title: old.title, ...raw });
+      for (const k of Object.keys(raw)) if (k in c) old[k] = c[k];
+      old.updatedAt = new Date().toISOString(); d.importIds[key] = old.id;
+    } else if (patch) { d.imported.push(key); continue; } // nothing to patch
+    else if (old) { Object.assign(old, cleanScholarship(raw), { updatedAt: new Date().toISOString() }); d.importIds[key] = old.id; }
+    else { const id = d.nextId++; d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() }); d.importIds[key] = id; }
+    d.imported.push(key);
+    fresh.push("/scholarship/" + d.importIds[key]);
+  }
+  d.importedNews = d.importedNews || [];
+  d.newsIds = d.newsIds || {};
+  for (const { key, notify, cta, replacesKey, ...raw } of NEWS_IMPORTS) {
+    if (d.importedNews.includes(key)) continue;
+    // `replacesKey: <older news key>` updates that news item in place (same id and link).
+    const old = replacesKey ? d.announcements.find((it) => it.id === d.newsIds[replacesKey]) : null;
+    let id;
+    if (old) { Object.assign(old, cleanAnnouncement(raw), { updatedAt: new Date().toISOString() }); id = old.id; }
+    else { id = d.nextId++; d.announcements.push({ id, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() }); }
+    d.importedNews.push(key);
+    d.newsIds[key] = id;
+    fresh.push("/news/" + id);
+  }
+  return fresh;
+}
+// While Blob writes are paused, imports are added in memory only (same ids every time), cached per content version.
+let importsMemo = { stamp: -1, data: null };
 async function loadContent() {
   let data = await load(CONTENT, seed, { fresh: true });
-  const done = new Set(data.imported || []);
-  const doneNews = new Set(data.importedNews || []);
-  if (!IMPORTS.every((x) => done.has(x.key)) || !NEWS_IMPORTS.every((x) => doneNews.has(x.key))) {
+  if (needsImports(data)) {
+    const inMemory = () => {
+      const st = store.stamp(CONTENT);
+      if (importsMemo.stamp !== st || !importsMemo.data) { applyImports(data); importsMemo = { stamp: st, data }; }
+      return structuredClone(importsMemo.data);
+    };
+    if (!store.canWrite("user")) return inMemory();
     let fresh = [];
-    data = await update(CONTENT, seed, (d) => {
-      fresh = [];
-      d.imported = d.imported || [];
-      d.importIds = d.importIds || {};
-      for (const { key, notify, cta, replaces, patch, ...raw } of IMPORTS) {
-        if (d.imported.includes(key)) continue;
-        // `replaces: <id>` refreshes an existing scholarship in place (same id and link).
-        const old = replaces != null ? d.scholarships.find((it) => it.id === replaces) : null;
-        // `patch: true` with `replaces` changes only the fields given and keeps the rest.
-        if (old && patch) {
-          const c = cleanScholarship({ title: old.title, ...raw });
-          for (const k of Object.keys(raw)) if (k in c) old[k] = c[k];
-          old.updatedAt = new Date().toISOString(); d.importIds[key] = old.id;
-        } else if (patch) { d.imported.push(key); continue; } // nothing to patch
-        else if (old) { Object.assign(old, cleanScholarship(raw), { updatedAt: new Date().toISOString() }); d.importIds[key] = old.id; }
-        else { const id = d.nextId++; d.scholarships.push({ id, ...cleanScholarship(raw), createdAt: new Date().toISOString() }); d.importIds[key] = id; }
-        d.imported.push(key);
-        fresh.push("/scholarship/" + d.importIds[key]);
-      }
-      d.importedNews = d.importedNews || [];
-      d.newsIds = d.newsIds || {};
-      for (const { key, notify, cta, replacesKey, ...raw } of NEWS_IMPORTS) {
-        if (d.importedNews.includes(key)) continue;
-        // `replacesKey: <older news key>` updates that news item in place (same id and link).
-        const old = replacesKey ? d.announcements.find((it) => it.id === d.newsIds[replacesKey]) : null;
-        let id;
-        if (old) { Object.assign(old, cleanAnnouncement(raw), { updatedAt: new Date().toISOString() }); id = old.id; }
-        else { id = d.nextId++; d.announcements.push({ id, ...cleanAnnouncement(raw), publishedAt: new Date().toISOString() }); }
-        d.importedNews.push(key);
-        d.newsIds[key] = id;
-        fresh.push("/news/" + id);
-      }
-      return d;
-    });
+    try { data = await update(CONTENT, seed, (d) => { fresh = applyImports(d); return d; }); }
+    catch (e) { if (e instanceof store.StorePausedError) return inMemory(); throw e; }
     await purgeContent().catch(() => {});
     // Tell search engines (IndexNow) about the new pages right away.
     if (fresh.length) await indexnow.ping([...new Set(fresh), "/scholarships", "/news", "/"]).catch(() => {});
     if (fresh.length) warmCards(fresh, data);
   }
+  // Notifications for imports are claimed with a saved flag so each goes out once only.
+  // While saving is paused they wait (nothing is sent); they go out once saving is on again.
+  if (!store.canWrite("user") || store.status().degraded) return data;
   const sent = new Set(data.notifiedKeys || []);
   if (NOTIFY_IMPORTS.some((x) => !sent.has(x.key))) {
     const jobs = await update(CONTENT, seed, (d) => {
@@ -610,7 +633,7 @@ async function crud(req, res, key, id, clean, sortFn) {
     const admin = req.query.fresh === "1" && (await requireAdmin(req));
     // Reads go straight to origin storage; the CDN in front keeps this rare.
     const data = await loadContent();
-    let headers = admin ? NO_STORE : CDN_CACHE;
+    let headers = admin ? NO_STORE : contentCache();
     let items = id != null ? data[key].filter((x) => x.id === id) : data[key].slice().sort(sortFn);
     if (id != null && !items.length) throw fail(404, "Not found");
     const lang = req.query.lang;
@@ -688,7 +711,9 @@ async function giveawayRoute(req, res, parts) {
   if (m === "GET" && action === "me") {
     const who = userIdFrom(req);
     if (!who) throw fail(401, "Please log in");
-    return send(res, 200, { entered: await giveaway.hasEntered(who.id) }, NO_STORE);
+    const entered = await giveaway.hasEntered(who.id);
+    if (entered == null) throw fail(503, "تعذّر التحقق حالياً، جرّب بعد شوي 🙏");
+    return send(res, 200, { entered }, NO_STORE);
   }
 
   if (m === "POST" && action === "enter") {
@@ -1161,7 +1186,7 @@ module.exports = async (req, res) => {
         return await giveawayRoute(req, res, parts);
 
       case "health":
-        return send(res, 200, { status: "UP", email: mail.enabled() }, NO_STORE);
+        return send(res, 200, { status: "UP", email: mail.enabled(), storage: store.status() }, NO_STORE);
 
       case "scholarships":
         if (parts[2] === "notify" && req.method === "POST") {
@@ -1284,7 +1309,7 @@ module.exports = async (req, res) => {
               if (a) await audit(subWho(a), req, "login_failed", null, { reason: a.disabled ? "disabled" : "password" });
               throw fail(401, "Invalid username or password");
             }
-            await update("admins", initAdmins, (x) => { const r = x.items.find((i) => i.id === a.id); if (r) r.lastLoginAt = new Date().toISOString(); });
+            await update("admins", initAdmins, (x) => { const r = x.items.find((i) => i.id === a.id); if (r) r.lastLoginAt = new Date().toISOString(); }, { kind: "background" });
             await audit(subWho(a), req, "login");
             return send(res, 200, { token: subToken(a), username: a.name, mustChange: !!a.mustChange }, NO_STORE);
           }

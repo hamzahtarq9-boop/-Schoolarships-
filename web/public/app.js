@@ -1035,7 +1035,7 @@
     document.title = "سحب منح بلس الكبير 🎁 | منح بلس";
     const css = document.getElementById("gwCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "gwCss"; l.rel = "stylesheet"; l.href = "/giveaway.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
     if (!window.GIVEAWAY) {
-      gwLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/giveaway.js?v=1")).catch((e) => { gwLoading = null; throw e; });
+      gwLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/giveaway.js?v=2")).catch((e) => { gwLoading = null; throw e; });
       await gwLoading;
     }
     await css;
@@ -2515,8 +2515,16 @@
       if (sub) { await api("/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
       localStorage.removeItem("pushOn");
     }
-    // Keep the server copy fresh (levels can change, browsers rotate subscriptions).
-    if (ok && Notification.permission === "granted") current().then((s) => s && save(s).catch(() => {})).catch(() => {});
+    // Keep the server copy fresh (levels can change, browsers rotate subscriptions), but at most once a
+    // week per browser, or when the subscription or levels changed. (Saving on every page load used up
+    // the storage write quota.)
+    if (ok && Notification.permission === "granted") current().then((s) => {
+      if (!s) return;
+      const sig = s.endpoint + "|" + levels().join(",") + "|" + (user ? user.id : "");
+      let last = {}; try { last = JSON.parse(localStorage.getItem("pushSync") || "{}"); } catch {}
+      if (last.sig === sig && Date.now() - (last.at || 0) < 7 * 864e5) return;
+      save(s).then(() => localStorage.setItem("pushSync", JSON.stringify({ sig, at: Date.now() }))).catch(() => {});
+    }).catch(() => {});
     return { ok, isIOS, standalone, state, enable, disable, key };
   })();
 

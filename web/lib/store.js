@@ -1,12 +1,61 @@
-// Tiny JSON document store.
-// Production: private Vercel Blob store (needs BLOB_READ_WRITE_TOKEN).
-// Local development / tests: set LOCAL_STORE_DIR to keep JSON files on disk.
+// Tiny JSON document store, with a safety switch for the Vercel Blob free quota.
+//
+// Where the data lives (STORE_BACKEND):
+//   "blob"   (default)  private Vercel Blob store `tawjihi-channel-data`, documents at db/<name>.json
+//   "static"            read-only JSON files in web/data/<name>.json (a snapshot shipped with the code)
+//   LOCAL_STORE_DIR=... local JSON files for development and tests (always writable)
+// A future database (e.g. Supabase) only needs a new backend with the same two methods:
+//   read(name, { fresh, withEtag }) -> { data, etag }     write(name, data, etag, { force })
+//
+// What may be written to Blob (BLOB_WRITES env var, Vercel > Settings > Environment Variables):
+//   "off"        (default) nothing is written or listed on Blob. Reads keep working from a memory cache.
+//                Background saves (translation cache, activity log, push re-sync...) stay in memory only.
+//                Saves a person asks for (sign-up, favourites, contact form, admin edits...) answer 503
+//                with a clear Arabic message instead of crashing.
+//   "essential"  saves a person asks for are written; background saves stay in memory only.
+//   "on"         everything is written as before.
+// BLOB_CACHE_SECONDS: how long a document stays in the memory cache
+//   (default 300 when writes are off, 60 otherwise; reads that must be fresh use 5 seconds then).
+//
+// If Blob cannot be reached (no BLOB_READ_WRITE_TOKEN, quota blocked, network error), reads fall back to
+// the last copy in memory, then to web/data/<name>.json, then to the document's starter content.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
 class ConflictError extends Error {}
-const stats = { conflicts: 0 };
+// Thrown when a save is needed but writing is paused or storage is unreachable (answered as HTTP 503).
+class StorePausedError extends Error {
+  constructor(message = "الحفظ متوقف مؤقتاً للصيانة، جرّب بعد شوي 🙏") { super(message); this.status = 503; this.extra = { paused: true }; }
+}
+const UNREACHABLE = "التخزين مش متاح حالياً، جرّب بعد شوي 🙏";
+const stats = { conflicts: 0, skippedWrites: 0, memoryOnlyWrites: 0, fallbacks: 0 };
+
+const BACKEND_KIND = process.env.LOCAL_STORE_DIR ? "local" : String(process.env.STORE_BACKEND || "blob").toLowerCase() === "static" ? "static" : "blob";
+
+const MODES = ["off", "essential", "on"];
+const mode = () => {
+  const m = String(process.env.BLOB_WRITES || "off").trim().toLowerCase();
+  return MODES.includes(m) ? m : "off";
+};
+// kind: "user" = a save a person asked for; "background" = automatic save.
+const canWrite = (kind = "user") => {
+  if (BACKEND_KIND === "local") return true;
+  if (BACKEND_KIND === "static") return false;
+  const m = mode();
+  return m === "on" || (m === "essential" && kind === "user");
+};
+// Listing blobs is an Advanced Operation too: allowed only when everything is on.
+const canList = () => BACKEND_KIND === "local" || (BACKEND_KIND === "blob" && mode() === "on");
+
+const DATA_DIR = path.join(__dirname, "..", "data");
+// Snapshot shipped with the code (web/data/<name>.json), used as a read fallback and by STORE_BACKEND=static.
+function snapshot(name) {
+  try {
+    const f = path.join(DATA_DIR, name + ".json");
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null;
+  } catch (e) { console.error("store: bad snapshot", name, e.message); return null; }
+}
 
 const blobStore = () => {
   const { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } = require("@vercel/blob");
@@ -59,29 +108,119 @@ const fileStore = (dir) => {
   };
 };
 
-const backend = process.env.LOCAL_STORE_DIR ? fileStore(process.env.LOCAL_STORE_DIR) : blobStore();
+// Read-only: the JSON snapshot in web/data/ (a step towards static files or a database).
+const staticStore = () => ({
+  async read(name) { return { data: snapshot(name), etag: null }; },
+  async write() { throw new StorePausedError(); },
+});
+
+const backend = BACKEND_KIND === "local" ? fileStore(process.env.LOCAL_STORE_DIR) : BACKEND_KIND === "static" ? staticStore() : blobStore();
+const hasToken = () => BACKEND_KIND !== "blob" || !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_OIDC_TOKEN);
+
+// ---------- memory cache (per server instance) ----------
+const mem = new Map(); // name -> { data, at, stamp }
+let stampSeq = 0;
+const baseTtl = () => {
+  const set = Number(process.env.BLOB_CACHE_SECONDS);
+  return (process.env.BLOB_CACHE_SECONDS !== undefined && Number.isFinite(set) && set >= 0 ? set : mode() === "off" ? 300 : 60) * 1000;
+};
+// While nothing can be written to Blob, the data cannot change, so "fresh" reads may use the cache too.
+const ttl = (fresh) => (fresh && BACKEND_KIND === "blob" && canWrite("user") ? Math.min(baseTtl(), 5000) : BACKEND_KIND === "local" && fresh ? 0 : baseTtl());
+// keepMs: keep this entry for at most keepMs (used for fallbacks, so a broken store is retried soon).
+function remember(name, data, keepMs) {
+  const at = keepMs != null ? Date.now() - Math.max(0, baseTtl() - keepMs) : Date.now();
+  mem.set(name, { data, at, stamp: ++stampSeq });
+}
+const clone = (d) => (d == null ? d : structuredClone(d));
+
+const health = { degraded: false, lastError: null, at: null };
+function noteError(name, e) {
+  stats.fallbacks++;
+  health.degraded = true; health.lastError = String((e && e.message) || e).slice(0, 200); health.at = new Date().toISOString();
+  console.error(`store: storage unavailable for ${name}, serving a fallback:`, health.lastError);
+}
+
+// Reads the stored document (no starter content). Never throws on storage errors: falls back instead.
+async function readDoc(name, { fresh = false } = {}) {
+  const c = mem.get(name);
+  if (c && Date.now() - c.at < ttl(fresh)) return c.data;
+  try {
+    if (!hasToken()) throw new Error("BLOB_READ_WRITE_TOKEN is not set");
+    const { data } = await backend.read(name, { fresh });
+    if (BACKEND_KIND === "blob") health.degraded = false;
+    if (data != null) remember(name, data);
+    return data;
+  } catch (e) {
+    noteError(name, e);
+    const fb = c ? c.data : snapshot(name);
+    if (fb != null) remember(name, fb, 30000);
+    return fb;
+  }
+}
+
+// A change kept in this instance's memory only (nothing is written to storage).
+async function memoryOnly(name, init, fn) {
+  const base = await readDoc(name);
+  const data = base == null ? await init() : clone(base);
+  const out = await fn(data);
+  remember(name, data, health.degraded ? 30000 : undefined);
+  stats.memoryOnlyWrites++;
+  return out === undefined ? data : out;
+}
 
 // Read a document, creating it from `init()` the first time.
+// Returns a copy: changing it never changes the cache.
 async function load(name, init, { fresh = false } = {}) {
-  let { data } = await backend.read(name, { fresh });
-  if (data == null) data = await update(name, init, (d) => d);
-  return data;
+  const data = await readDoc(name, { fresh });
+  if (data != null) return clone(data);
+  if (canWrite("background") && hasToken() && !health.degraded) return clone(await update(name, init, (d) => d, { kind: "background" }));
+  const fresh0 = await init();
+  remember(name, fresh0, health.degraded ? 30000 : undefined);
+  return clone(fresh0);
 }
 
 // Read-modify-write with optimistic concurrency (retries on conflict).
-async function update(name, init, fn) {
+// opts.kind: "user" (default) a save someone asked for; "background" an automatic save.
+// When the save is not allowed or storage is unreachable: "background" changes are kept in this
+// instance's memory only; "user" saves throw StorePausedError (HTTP 503 with a clear message).
+async function update(name, init, fn, { kind = "user" } = {}) {
+  if (!canWrite(kind) || !hasToken()) {
+    if (kind === "background") return memoryOnly(name, init, fn);
+    throw new StorePausedError(canWrite(kind) ? UNREACHABLE : undefined);
+  }
   const TRIES = 5;
   for (let i = 0; i < TRIES; i++) {
-    let { data, etag } = await backend.read(name, { fresh: true, withEtag: true });
-    if (data == null) data = await init();
+    let data, etag;
+    try { ({ data, etag } = await backend.read(name, { fresh: true, withEtag: true })); }
+    catch (e) {
+      noteError(name, e);
+      if (kind === "background") return memoryOnly(name, init, fn);
+      throw new StorePausedError(UNREACHABLE);
+    }
+    const existed = data != null;
+    if (!existed) data = await init();
+    const before = existed ? JSON.stringify(data) : null;
     const out = await fn(data);
+    // Nothing changed: no write at all (saves an Advanced Operation).
+    if (existed && JSON.stringify(data) === before) {
+      stats.skippedWrites++;
+      remember(name, data);
+      return out === undefined ? data : out;
+    }
     // Last attempt: save unconditionally rather than lose the user's change.
     const force = i === TRIES - 1;
     try {
       await backend.write(name, data, etag, { force });
+      health.degraded = false;
+      remember(name, data);
       return out === undefined ? data : out;
     } catch (e) {
-      if (!(e instanceof ConflictError)) throw e;
+      if (e instanceof StorePausedError) throw e;
+      if (!(e instanceof ConflictError)) {
+        noteError(name, e);
+        if (kind === "background") { remember(name, data, 30000); return out === undefined ? data : out; }
+        throw new StorePausedError(UNREACHABLE);
+      }
       stats.conflicts++;
       console.warn(`store: write conflict on ${name} (attempt ${i + 1})`);
       await new Promise((r) => setTimeout(r, 60 * (i + 1) + Math.random() * 60));
@@ -90,4 +229,8 @@ async function update(name, init, fn) {
   throw new Error("Storage is busy, please retry");
 }
 
-module.exports = { load, update, stats };
+// Version of the cached copy of a document (changes whenever its cache entry changes).
+const stamp = (name) => (mem.get(name) || {}).stamp || 0;
+const status = () => ({ backend: BACKEND_KIND, writes: BACKEND_KIND === "blob" ? mode() : BACKEND_KIND === "local" ? "on" : "off", canList: canList(), degraded: health.degraded });
+
+module.exports = { load, update, stats, canWrite, canList, status, stamp, StorePausedError };

@@ -272,7 +272,7 @@
           <h1>${live.title.replace(/\s*🎁/, "")}</h1>
           <p class="gw-sub">سجّل دخولك، تابع صفحاتنا، وادخل السحب على جوائز بتجهّزلك ملف التقديم للمنح باحتراف ✨</p>
           ${cd}
-          <div class="gw-meta"><span class="gw-pill">👥 <b>${live.count}</b> مشارك لحد الآن</span><span class="gw-pill">🗓️ ${fmt(live.start)} ← ${fmt(live.end)}</span></div>
+          <div class="gw-meta">${live.count != null ? html`<span class="gw-pill">👥 <b>${live.count}</b> مشارك لحد الآن</span>` : null}<span class="gw-pill">🗓️ ${fmt(live.start)} ← ${fmt(live.end)}</span></div>
         </div>
       </header>
       <div class="gw-wrap">

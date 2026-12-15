@@ -6,6 +6,10 @@
   "engines": {
     "node": ">=20"
   },
+  "scripts": {
+    "build": "node scripts/check.js",
+    "dev": "node dev-server.js"
+  },
   "dependencies": {
     "@sparticuz/chromium": "^158.0.1",
     "@vercel/blob": "^2.9.0",
