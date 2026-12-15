@@ -1693,7 +1693,7 @@ module.exports.push({
   seoTitle: "منحة إيراسموس موندوس TELME 2027 ماجستير ممول بالكامل في أوروبا لطلاب غزة وفلسطين",
   seoDesc: "ماجستير إيراسموس موندوس TELME 2027–2029 في تعليم اللغات الأجنبية ببيئات متعددة الثقافات: فرنسا وفنلندا وإيرلندا وإسبانيا وبولندا. إعفاء كامل من الرسوم وراتب 1,400 يورو شهرياً. آخر موعد 10 يناير 2027.",
   university: "اتحاد جامعات TELME (بتنسيق جامعة رين 2 الفرنسية)",
-  country: "أوروبا (فرنسا، فنلندا، إيرلندا، إسبانيا، بولندا)",
+  country: "أوروبا",
   degreeLevel: "Master",
   coverageType: "Fully Funded",
   deadline: "2027-01-10",
@@ -1742,6 +1742,9 @@ module.exports.push({
     "📧 للاستفسار: telme-admin@univ-rennes2.fr",
   ),
 });
+
+// TELME is in five countries: show "Europe" (EU flag) instead of the first country matched.
+module.exports.push({ key: "erasmus-mundus-telme-2027-country", replaces: 90, patch: true, country: "أوروبا" });
 
 // News items added from code, inserted once each (tracked by `key` in `importedNews`).
 module.exports.NEWS = [
