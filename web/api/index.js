@@ -1193,7 +1193,10 @@ module.exports = async (req, res) => {
         return await giveawayRoute(req, res, parts);
 
       case "health":
-        return send(res, 200, { status: "UP", email: mail.enabled(), storage: store.status() }, NO_STORE);
+      {
+        const reachable = await store.probe();
+        return send(res, reachable ? 200 : 503, { status: reachable ? "UP" : "DEGRADED", email: mail.enabled(), storage: { ...store.status(), reachable } }, NO_STORE);
+      }
 
       case "scholarships":
         if (parts[2] === "notify" && req.method === "POST") {

@@ -1588,7 +1588,7 @@
     if (!out) return;
     fetch("/api/health").then((r) => r.json()).then((h) => {
       const s = h.storage || {};
-      state.textContent = s.backend === "supabase" ? "الموقع شغّال الآن على قاعدة البيانات ✅" : `الموقع شغّال الآن على Vercel Blob (الحفظ: ${s.writes || "?"}). انقل البيانات، وبعدها حط STORE_BACKEND=supabase في Vercel.`;
+      state.textContent = s.backend === "supabase" ? (s.reachable === false ? "الموقع مضبوط على قاعدة البيانات، بس القاعدة مش راضية ترد ⚠️ اضغط 🩺 فحص الربط." : "الموقع شغّال الآن على قاعدة البيانات ✅") : `الموقع شغّال الآن على Vercel Blob (الحفظ: ${s.writes || "?"}). انقل البيانات، وبعدها حط STORE_BACKEND=supabase في Vercel.`;
     }).catch(() => {});
     const run = async (write) => {
       if (write && !confirm("نقل نسخة من بيانات Blob للقاعدة؟ ما رح ينحذف إشي من Blob، والملفات الموجودة بالقاعدة بتضل زي ما هي.")) return;

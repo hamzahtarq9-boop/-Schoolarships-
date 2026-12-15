@@ -249,6 +249,25 @@ async function update(name, init, fn, { kind = "user" } = {}) {
 
 // Version of the cached copy of a document (changes whenever its cache entry changes).
 const stamp = (name) => (mem.get(name) || {}).stamp || 0;
+// Health check: asks the storage itself (one tiny query, at most every 15 seconds per instance),
+// so /api/health never reports "fine" just because nothing has been read yet.
+let probeAt = 0, probeOk = null;
+async function probe() {
+  // Blob: no extra read (each one counts against the free quota); report what the last real read saw.
+  if (BACKEND_KIND !== "supabase") return !health.degraded;
+  if (Date.now() - probeAt < 15000 && probeOk != null) return probeOk;
+  probeAt = Date.now();
+  try {
+    if (!hasToken()) throw new Error("SUPABASE_URL / SUPABASE_SECRET_KEY are not set");
+    await require("./supabase").rpc("doc_version", { p_name: "admin" });
+    probeOk = true;
+    health.degraded = false;
+  } catch (e) {
+    probeOk = false;
+    noteError("health check", e);
+  }
+  return probeOk;
+}
 const status = () => ({ backend: BACKEND_KIND, writes: BACKEND_KIND === "blob" ? mode() : BACKEND_KIND === "static" ? "off" : "on", canList: canList(), degraded: health.degraded });
 
-module.exports = { load, update, stats, canWrite, canList, status, stamp, StorePausedError, BACKEND_KIND, blobStore, oldBlobCopy };
+module.exports = { load, update, stats, canWrite, canList, status, probe, stamp, StorePausedError, BACKEND_KIND, blobStore, oldBlobCopy };
