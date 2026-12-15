@@ -1738,13 +1738,19 @@ module.exports.push({
   ),
   notes: L(
     "⚠️ البرنامج بيمنع استخدام أدوات الذكاء الاصطناعي بكتابة أو تعديل رسالة الدافع والفيديو التعريفي.",
-    "📅 آخر موعد: 10 يناير 2027، الساعة 12 الظهر بتوقيت فرنسا (2 الظهر بتوقيت فلسطين).",
+    "📅 آخر موعد: 10 يناير 2027، الساعة 12 الظهر بتوقيت فرنسا (1 الظهر بتوقيت فلسطين).",
     "📧 للاستفسار: telme-admin@univ-rennes2.fr",
   ),
 });
 
 // TELME is in five countries: show "Europe" (EU flag) instead of the first country matched.
 module.exports.push({ key: "erasmus-mundus-telme-2027-country", replaces: 90, patch: true, country: "أوروبا" });
+// 12:00 Paris (UTC+1) is 13:00 in Palestine (UTC+2) in January.
+module.exports.push({ key: "erasmus-mundus-telme-2027-time", replaces: 90, patch: true, notes: L(
+  "⚠️ البرنامج بيمنع استخدام أدوات الذكاء الاصطناعي بكتابة أو تعديل رسالة الدافع والفيديو التعريفي.",
+  "📅 آخر موعد: 10 يناير 2027، الساعة 12 الظهر بتوقيت فرنسا (1 الظهر بتوقيت فلسطين).",
+  "📧 للاستفسار: telme-admin@univ-rennes2.fr",
+) });
 
 // News items added from code, inserted once each (tracked by `key` in `importedNews`).
 module.exports.NEWS = [
