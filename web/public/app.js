@@ -845,8 +845,8 @@
           ${lines(s.majors).length ? `<div class="panel reveal"><h2>📚 التخصصات المتاحة</h2><div class="majors">${lines(s.majors).map((l) => `<span>${esc(l)}</span>`).join("")}</div></div>` : ""}
           ${lines(s.language).length ? `<div class="panel reveal"><h2>🗣️ شروط اللغة</h2><ul class="list">${lines(s.language).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
           ${lines(s.documents).length ? `<div class="panel reveal"><h2>📄 الأوراق المطلوبة</h2><ul class="list">${lines(s.documents).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
-          ${lines(s.steps).length ? `<div class="panel reveal"><h2>📝 طريقة التقديم</h2><ol class="steps-list">${lines(s.steps).map((l, i) => `<li><span>${i + 1}</span>${esc(l)}</li>`).join("")}</ol></div>` : ""}
-          ${s.notes ? `<div class="panel reveal note-panel"><h2>📌 ملاحظات</h2><p style="white-space:pre-line">${esc(s.notes)}</p></div>` : ""}
+          ${lines(s.steps).length ? `<div class="panel reveal"><h2>📝 طريقة التقديم</h2><ol class="steps-list">${lines(s.steps).map((l, i) => `<li><span>${i + 1}</span>${linkify(l)}</li>`).join("")}</ol></div>` : ""}
+          ${s.notes ? `<div class="panel reveal note-panel"><h2>📌 ملاحظات</h2><p style="white-space:pre-line">${linkify(s.notes)}</p></div>` : ""}
           <div class="panel warn reveal"><h2>💡 تنبيه مهم</h2><p>تأكد دائماً من المعلومات والمواعيد من الموقع الرسمي للمنحة قبل التقديم. التقديم على المنح الرسمية مجاني — احذر من أي شخص يطلب منك مالاً مقابل القبول.</p></div>
         </div>
         <aside class="sticky">
