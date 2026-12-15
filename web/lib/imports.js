@@ -1752,6 +1752,93 @@ module.exports.push({ key: "erasmus-mundus-telme-2027-time", replaces: 90, patch
   "📧 للاستفسار: telme-admin@univ-rennes2.fr",
 ) });
 
+// Link buttons instead of raw URLs in the text (Duolingo, Italy, TELME).
+module.exports.push({
+  key: "duolingo-free-test-sya-2026-links", replaces: 88, patch: true,
+  steps: L(
+    "عبّي نموذج طلب الكود المجاني من SYA (زر «نموذج طلب كود Duolingo من SYA» تحت)",
+    "خلال الانتظار، حضّر من مصادر التحضير والملفات التدريبية (الأزرار تحت)",
+    "تابع إيميلك. لما توصلك الدعوة، قدّم الاختبار خلال 3 أيام",
+    "إذا ما زبطت مع SYA، جرّب الجهات التانية: PAL-EAP، مجتمع ELT for Palestine، أو Arno للتحضير",
+    "سجّل كمان بأكاديمية SYA للدورات المجانية",
+  ),
+  notes: L(
+    "⚠️ الكود المجاني مش مضمون، وبيعتمد على توفر الأكواد وشروط كل جهة.",
+    "💬 مجتمع ELT for Palestine: اسأل داخل المجتمع عن إمكانية كود Duolingo، وجهّز سكرين شوت لنتيجة الاختبار التجريبي.",
+    "🎓 برنامج Arno Access Program: 3 شهور مجاناً من خطة Arno المدفوعة للتحضير للدولينجو، للطلاب المتأثرين بالحرب وعندهم صعوبات مالية (ومنهم طلاب غزة والنازحين). الأماكن محدودة، وهو للتحضير مش بالضرورة كود للاختبار الرسمي.",
+    "📂 حمّل الملفات التدريبية واحتفظ فيها عشان ظروف النت، وانتبه إنه بعض أنواع الأسئلة ممكن تتغير مع تحديثات الاختبار.",
+    "📚 لتطوير الإنجليزي من الصفر وللآيلتس: محتوى الأستاذ عبدالرحمن حجازي، مؤسس أكاديمية «دليلك» (وصل من مبتدئ لدرجة 8 بالآيلتس): قواعد ومفردات، محادثة واستماع، قراءة وكتابة، وخطة دراسة حسب مستواك.",
+    "💡 قبل ما تطلب الكود: جرّب الاختبار التجريبي المجاني أكثر من مرة، وتأكد إنه الجامعة أو المنحة بتقبل Duolingo وشو الدرجة المطلوبة.",
+  ),
+  links: L(
+    "# 🎁 كود مجاني ودعم للاختبار",
+    "📝 نموذج طلب كود Duolingo من SYA | https://docs.google.com/forms/d/e/1FAIpQLSeIKW00VmIl5XUzrCa2LGgHeueC7-05BZAHn5O5kCV9Qs7W2g/viewform",
+    "🎓 دورات SYA المجانية (لغات وبرمجة) | https://academy.syrian-youth.org/en",
+    "📝 نموذج تسجيل PAL-EAP | https://docs.google.com/forms/d/e/1FAIpQLSeohr6L2a2xRuvpDAhOZqQiH6ANVNTv3GvV48QoouniqUs5Uw/viewform",
+    "🌐 موقع برنامج PAL-EAP | https://refugeap-network.net/pal-eap-scheme/",
+    "💬 مجتمع ELT for Palestine (واتساب) | https://chat.whatsapp.com/IjfFxLNNAH6DTLXiWkDbJZ",
+    "🚀 برنامج Arno Access (تحضير مجاني 3 شهور) | https://goarno.io/ar/access-program",
+    "# 📚 مصادر التحضير للاختبار",
+    "✅ الموقع الرسمي واختبار تجريبي | https://englishtest.duolingo.com/readiness",
+    "▶️ قناة Duolingo English Test الرسمية | https://www.youtube.com/@duolingoenglishtest",
+    "▶️ قناة Teacher Luke | https://www.youtube.com/@TeacherLuke-DET",
+    "🧪 DET Practice (اختبارات تجريبية) | https://www.detpractice.com/",
+    "📘 موارد SYA للتحضير | https://academy.syrian-youth.org/blog/sdetc/",
+    "🧩 OETStudy للتدريب | https://oetstudy.com/practice/?type=Rc",
+    "⌨️ Typing Academy لسرعة الكتابة | https://www.typing.academy/",
+    "# 📂 ملفات تدريبية للتحميل",
+    "🖼️ وصف الصور | https://drive.google.com/file/d/1MP1lDMtKnJk-0EYR2eu0ei-_-PI7YIdc/view",
+    "🖼️ الوصف المختصر للصور | https://drive.google.com/file/d/1GhyxzD7Zd6w-vgf6T2kJZPQXGhe7cgXl/view",
+    "🎙️ المحادثة (Speaking Interview) | https://drive.google.com/file/d/1GK3rjBahIWTsQrRi3nMNMFB7GAojKD-g/view",
+    "✍️ الكتابة عن موضوع | https://drive.google.com/file/d/1cQEbrvkJkJjaCqizXWPNxT8YyKys0Z76/view",
+    "✍️ الكتابة (Writing Interview) | https://drive.google.com/file/d/1HS291_U-Hi0b4zNDv-84NzwTxIDd87XG/view",
+    "🔤 إكمال الفراغات والمفردات | https://drive.google.com/file/d/1ImX4Bku4Cbg_stORirSx1FDDczjfJKbl/view",
+    "# 🎓 أكاديمية دليلك (أ. عبدالرحمن حجازي)",
+    "▶️ قناة اليوتيوب | https://www.youtube.com/@dalilk4ielts",
+    "✈️ قناة التيليجرام | https://t.me/Dalilk4ielts2",
+    "📸 الإنستغرام | https://www.instagram.com/dalilkme/",
+    "🌐 موقع الأكاديمية | https://dalilk.com/",
+    "🎧 بودكاست دليلك | https://dalilk4ielts.com/links/podcast",
+  ),
+});
+module.exports.push({
+  key: "italy-study-scholarships-2027-links", replaces: 89, patch: true,
+  steps: L(
+    "جامعة ميسينا: الموعد المبكر 20 ديسمبر 2026، وفي نافذة تانية من 2 فبراير لـ 19 مارس 2027",
+    "جامعة ميلانو بيكوكّا: التقديم للعام 2027/2028 مفتوح لأصحاب المؤهلات الدولية",
+    "جامعة بيرغامو: أعلنت إجراءات التقديم للعام 2027/2028",
+    "بوليتكنيكو ميلانو: برامج بكالوريوس هندسة مع اختبارات ومتطلبات قبول خاصة",
+    "جامعة تورينو: الماجستير لحد 29 يناير 2027، والبكالوريوس ذو القبول المفتوح من 19 فبراير لـ 15 أبريل 2027",
+    "جامعة بيزا: تقديم لحد 1 فبراير 2027 لبعض برامج الماجستير بالإنجليزي",
+    "جامعة بادوفا: آخر موعد للنافذة التانية لمعظم البرامج 1 مارس 2027",
+    "بعد القبول: قدّم على منحة الجامعة وعلى منحة DSU (طلب منفصل)، وبعدين التسجيل المسبق Universitaly والفيزا",
+  ),
+  links: L(
+    "# 🇮🇹 مواقع التقديم الرسمية",
+    "🏛️ جامعة ميسينا — التقديم والقبول | https://international.unime.it/study-us/application-and-admission",
+    "🏛️ جامعة ميلانو بيكوكّا | https://en.unimib.it/",
+    "🏛️ جامعة بيرغامو — الطلاب الدوليين | https://en.unibg.it/study/enrollment/foreign-students-join-us",
+    "🏛️ بوليتكنيكو ميلانو — كيف تقدّم | https://www.polimi.it/en/prospective-students/how-to-apply",
+    "🏛️ جامعة تورينو — تقديم الطلاب الدوليين | https://en.unito.it/studying-unito/international-degree-seeking-students/application-international-students",
+    "🏛️ جامعة بيزا | https://www.unipi.it/en/",
+    "🏛️ جامعة بادوفا — قبول الطلاب الدوليين | https://www.unipd.it/en/ammissione-studenti-internazionali",
+  ),
+});
+module.exports.push({
+  key: "erasmus-mundus-telme-2027-links", replaces: 90, patch: true,
+  steps: L(
+    "اقرأ شروط القبول كاملة (زر «شروط القبول» تحت)",
+    "تأكد إنه تخصصك ومستوى لغاتك مناسبين",
+    "جهّز الأوراق والتوصيات واكتب رسالة الدافع بنفسك",
+    "صوّر فيديو تعريفي ما بيزيد عن دقيقتين",
+    "قدّم من الموقع الرسمي قبل 10 يناير 2027 الساعة 12 الظهر بتوقيت فرنسا (1 الظهر بتوقيت فلسطين)",
+  ),
+  links: L(
+    "🌐 الموقع الرسمي والتقديم | https://master-telme.fr/",
+    "📋 شروط القبول | https://telme.hypotheses.org/application",
+  ),
+});
+
 // News items added from code, inserted once each (tracked by `key` in `importedNews`).
 module.exports.NEWS = [
   {

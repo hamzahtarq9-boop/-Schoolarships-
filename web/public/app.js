@@ -847,6 +847,7 @@
           ${lines(s.documents).length ? `<div class="panel reveal"><h2>📄 الأوراق المطلوبة</h2><ul class="list">${lines(s.documents).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
           ${lines(s.steps).length ? `<div class="panel reveal"><h2>📝 طريقة التقديم</h2><ol class="steps-list">${lines(s.steps).map((l, i) => `<li><span>${i + 1}</span>${linkify(l)}</li>`).join("")}</ol></div>` : ""}
           ${s.notes ? `<div class="panel reveal note-panel"><h2>📌 ملاحظات</h2><p style="white-space:pre-line">${linkify(s.notes)}</p></div>` : ""}
+          ${linksPanel(s.links)}
           <div class="panel warn reveal"><h2>💡 تنبيه مهم</h2><p>تأكد دائماً من المعلومات والمواعيد من الموقع الرسمي للمنحة قبل التقديم. التقديم على المنح الرسمية مجاني — احذر من أي شخص يطلب منك مالاً مقابل القبول.</p></div>
         </div>
         <aside class="sticky">
@@ -894,6 +895,18 @@
       <button type="button" class="share-btn cp" data-copy="${esc(url)}">🔗<span>نسخ الرابط</span></button>
     </div>`;
   const newsUrl = (a) => location.origin + "/news/" + a.id;
+  // "label | url" lines → groups of link buttons ("# title" starts a group).
+  const linkGroups = (t) => { const gs = []; let g = null;
+    for (const l of String(t || "").split("\n").map((x) => x.trim()).filter(Boolean)) {
+      if (l.startsWith("#")) { g = { t: l.replace(/^#\s*/, ""), items: [] }; gs.push(g); continue; }
+      const i = l.lastIndexOf("|"); if (i < 0) continue;
+      const url = l.slice(i + 1).trim(); if (!/^https?:\/\//i.test(url)) continue;
+      if (!g) { g = { t: "", items: [] }; gs.push(g); }
+      g.items.push({ label: l.slice(0, i).trim() || url, url });
+    }
+    return gs.filter((x) => x.items.length); };
+  const linksPanel = (t) => { const gs = linkGroups(t); if (!gs.length) return "";
+    return `<div class="panel reveal links-panel"><h2>🔗 روابط مهمة</h2>${gs.map((g) => `${g.t ? `<h3>${esc(g.t)}</h3>` : ""}<div class="link-btns">${g.items.map((x) => `<a class="link-btn" href="${esc(x.url)}" target="_blank" rel="noopener"><span>${esc(x.label)}</span><i>↗</i></a>`).join("")}</div>`).join("")}</div>`; };
   // Escapes text, then turns http(s) links into clickable links.
   const linkify = (t) => esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,:;!?)\]»"'،]/g, (u) => `<a href="${u}" target="_blank" rel="noopener" dir="ltr">${u.replace(/^https?:\/\//, "")}</a>`);
   const newsItem = (a, full) => `
@@ -1889,7 +1902,7 @@
   const ACT_GROUPS = { "": "كل الأنواع", content: "المنح والأخبار", notify: "الإشعارات", other: "باقي الأقسام", admins: "إدارة المشرفين", auth: "الدخول وكلمات السر" };
   const FIELD_AR = { title: "العنوان", university: "الجامعة", country: "الدولة", degreeLevel: "المرحلة", coverageType: "نوع التمويل", deadline: "آخر موعد", imageUrl: "الصورة",
     applyUrl: "رابط التقديم", featured: "مميزة", criteria: "الشروط", benefits: "المزايا", majors: "التخصصات", language: "اللغة", documents: "الأوراق المطلوبة", steps: "خطوات التقديم",
-    notes: "ملاحظات", infoUrl: "رابط المعلومات", guideUrl: "رابط الدليل", guidePdf: "ملف الدليل PDF", status: "الحالة", seoTitle: "عنوان SEO", seoDesc: "وصف SEO", contactEmail: "إيميل التواصل", description: "الوصف",
+    notes: "ملاحظات", infoUrl: "رابط المعلومات", guideUrl: "رابط الدليل", guidePdf: "ملف الدليل PDF", links: "أزرار الروابط", status: "الحالة", seoTitle: "عنوان SEO", seoDesc: "وصف SEO", contactEmail: "إيميل التواصل", description: "الوصف",
     body: "النص", urgent: "عاجل", image: "الصورة", buttonUrl: "رابط الزر", buttonLabel: "نص الزر", name: "الاسم", perms: "الصلاحيات", disabled: "موقوف" };
   const STATUS_AR = { new: "جديد", accepted: "مقبول", rejected: "مرفوض", valid: "سارية", revoked: "ملغاة" };
   const whoKey = (by) => (by ? (by.owner ? "owner" : String(by.id)) : "");
@@ -1986,6 +1999,7 @@
           <div><label>الأوراق المطلوبة (كل ورقة في سطر)</label><textarea class="field" name="documents">${esc(v.documents)}</textarea></div>
           <div><label>طريقة التقديم (كل خطوة في سطر)</label><textarea class="field" name="steps">${esc(v.steps)}</textarea></div>
           <div><label>ملاحظات</label><textarea class="field" name="notes">${esc(v.notes)}</textarea></div>
+          <div><label>🔗 أزرار الروابط (كل رابط بسطر: الاسم | الرابط — وسطر يبدأ بـ # عنوان مجموعة)</label><textarea class="field" name="links" dir="auto" placeholder="# التقديم&#10;نموذج التقديم | https://...">${esc(v.links)}</textarea></div>
           <div class="form-row">
             <div><label>رابط صفحة المنحة (إذا غير رابط التقديم)</label><input class="field" type="url" name="infoUrl" value="${esc(v.infoUrl)}" placeholder="https://"></div>
             <div><label>📘 رابط دليل التقديم (اختياري)</label><input class="field" name="guideUrl" dir="ltr" value="${esc(v.guideUrl)}" placeholder="/guides/....html"></div>

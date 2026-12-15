@@ -160,6 +160,7 @@ function scholarshipBody(s, all = []) {
       ${s.guideUrl ? `<p><a href="${esc(s.guideUrl)}">📘 دليل التقديم على ${esc(s.title)} خطوة بخطوة</a>${s.guidePdf ? ` — <a href="${esc(s.guidePdf)}">تحميل الدليل PDF</a>` : ""}</p>` : ""}
       ${safe(s.applyUrl) ? `<p><a href="${esc(s.applyUrl)}" rel="noopener" target="_blank">رابط التقديم الرسمي على ${esc(s.title)}</a></p>` : ""}
       ${safe(s.infoUrl) && s.infoUrl !== s.applyUrl ? `<p><a href="${esc(s.infoUrl)}" rel="noopener" target="_blank">الموقع الرسمي للمنحة</a></p>` : ""}
+      ${String(s.links || "").includes("|") ? `<h2>روابط مهمة</h2><ul>${String(s.links).split("\n").map((l) => { const i = l.lastIndexOf("|"); const u = i > 0 ? l.slice(i + 1).trim() : ""; return /^https?:\/\//i.test(u) ? `<li><a href="${esc(u)}" rel="noopener" target="_blank">${esc(l.slice(0, i).trim())}</a></li>` : ""; }).join("")}</ul>` : ""}
       ${related.length ? `<h2>منح مشابهة مفتوحة الآن</h2><ul>${related.map(schLine).join("")}</ul>` : ""}
       ${siteNav()}
     </article>`;

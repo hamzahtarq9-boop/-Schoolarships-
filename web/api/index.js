@@ -87,6 +87,11 @@ function cleanScholarship(b) {
     // Our own step-by-step application guide for this scholarship (viewer page + PDF under /guides/).
     guideUrl: (() => { const g = str(b.guideUrl, 300); return g && /^\/guides\/[\w.-]+\.html$/.test(g) ? g : null; })(),
     guidePdf: (() => { const g = str(b.guidePdf, 300); return g && /^\/guides\/[\w.-]+\.pdf$/.test(g) ? g : null; })(),
+    // Link buttons: one "label | https://url" per line; a "# title" line starts a group.
+    links: (() => {
+      const out = String(b.links || "").split("\n").map((l) => l.trim()).filter((l) => /^#\s*\S/.test(l) || /\|\s*https?:\/\/\S+$/i.test(l)).slice(0, 80);
+      return out.length ? out.join("\n").slice(0, 8000) : null;
+    })(),
   };
 }
 function cleanAnnouncement(b) {

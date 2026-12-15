@@ -1207,3 +1207,13 @@ html[dir="ltr"] .hs-go svg { transform: scaleX(-1); }
 .gb-tx { flex: 1; min-width: 0; }
 .gb-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 @media (max-width: 600px) { .guide-box { flex-direction: column; gap: 8px; } .gb-btns .btn { flex: 1; justify-content: center; } }
+
+/* Link buttons on scholarship pages */
+.links-panel h3 { font-size: 1rem; margin: 18px 0 10px; color: var(--gold); }
+.links-panel h3:first-of-type { margin-top: 6px; }
+.link-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.links-panel a.link-btn, .links-panel a.link-btn:hover { text-decoration: none; }
+.link-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: 14px; font-weight: 800; line-height: 1.45; font-size: .95rem;
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); transition: transform .15s, border-color .15s, box-shadow .15s; }
+.link-btn i { font-style: normal; color: var(--gold); flex: none; }
+.link-btn:hover { transform: translateY(-2px); border-color: var(--gold); box-shadow: 0 8px 20px rgba(212,175,55,.18); }
