@@ -11,6 +11,18 @@ const { blobStore } = require("./store");
 const sb = require("./supabase");
 
 const { canon } = sb;
+// How many old Blob items are not in the database (by their id/serial/endpoint), per list.
+// This stays 0 after a good move even when people have saved new things in the database since.
+function missingIn(name, blobDoc, dbDoc) {
+  const out = {};
+  for (const [field, m] of Object.entries(sb.MAP[name] || {})) {
+    const a = Array.isArray(blobDoc && blobDoc[field]) ? blobDoc[field] : [];
+    const b = Array.isArray(dbDoc && dbDoc[field]) ? dbDoc[field] : [];
+    const have = new Set(sb._test.keysOf(b, m.key));
+    out[field] = sb._test.keysOf(a, m.key).filter((k) => !have.has(k)).length;
+  }
+  return out;
+}
 const sizes = (name, d) => Object.fromEntries(Object.keys(sb.MAP[name] || {}).map((f) => [f, Array.isArray(d && d[f]) ? d[f].length : 0]));
 
 async function listAll(prefix) {
@@ -34,7 +46,7 @@ async function migrate({ write = false, overwrite = false } = {}) {
   const files = await listAll("db/");
   const names = files.map((p) => (p.match(/^db\/(.+)\.json$/) || [])[1]).filter(Boolean).sort();
   for (const name of names) {
-    const row = { name, blob: null, db: null, action: "skip", match: null };
+    const row = { name, blob: null, db: null, action: "skip", match: null, missing: null };
     try {
       const data = (await blob.read(name)).data;
       row.blob = sizes(name, data);
@@ -50,6 +62,7 @@ async function migrate({ write = false, overwrite = false } = {}) {
         row.db = sizes(name, now);
         const norm = (d) => ({ ...d, ...Object.fromEntries(Object.keys(sb.MAP[name] || {}).map((f) => [f, (d && d[f]) || []])) });
         row.match = data == null ? null : canon(norm(now)) === canon(norm(data));
+        row.missing = data == null ? null : missingIn(name, data, now);
       }
     } catch (e) { row.action = "error"; row.error = String(e.message || e).slice(0, 200); report.ok = false; }
     report.docs.push(row);
@@ -80,7 +93,12 @@ async function migrate({ write = false, overwrite = false } = {}) {
     row.db = await sb.giveaway.count(gid).catch(() => null);
     report.giveaway.push(row);
   }
+  // One answer for "is every old item in the database now?" (counts only, no data).
+  const sum = (o) => (o ? Object.values(o).reduce((t, x) => t + x, 0) : 0);
+  report.missing = report.docs.reduce((t, d) => t + sum(d.missing), 0);
+  report.complete = report.docs.every((d) => !["error", "would copy"].includes(d.action) && (d.blob == null || sum(d.blob) === 0 || d.missing != null) && sum(d.missing) === 0)
+    && report.giveaway.every((g) => !g.errors && g.db != null && g.db >= g.blob);
   return report;
 }
 
-module.exports = { migrate, canon };
+module.exports = { migrate, canon, missingIn };

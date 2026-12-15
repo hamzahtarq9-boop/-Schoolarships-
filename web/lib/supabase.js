@@ -6,7 +6,8 @@
 // This file turns each document into rows: every list becomes a table with one row per item,
 // and only the rows that changed are sent on a save, in one database transaction.
 
-const URL_ = () => String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+// Accepts the Project URL with or without a trailing "/" or "/rest/v1" (both are easy to paste by mistake).
+const URL_ = () => String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/i, "");
 const KEY = () => String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 const configured = () => !!(URL_() && KEY());
 
@@ -47,6 +48,7 @@ async function rpc(fn, args) {
   if (!r.ok) {
     let msg = text.slice(0, 300);
     try { const j = JSON.parse(text); msg = j.message || j.error || msg; } catch {}
+    if (KEY()) msg = String(msg).split(KEY()).join("***"); // never echo the key back, even by accident
     throw new SupabaseError(`Supabase ${fn} failed (${r.status}): ${msg}`);
   }
   return text ? JSON.parse(text) : null;
@@ -174,4 +176,4 @@ const giveaway = {
   entries: (gid) => rpc("gw_entries", { p_giveaway: gid }),
 };
 
-module.exports = { configured, rpc, docBackend, giveaway, MAP, tablesOf, SupabaseError, canon, _test: { keysOf, positions } };
+module.exports = { configured, rpc, url: URL_, docBackend, giveaway, MAP, tablesOf, SupabaseError, canon, _test: { keysOf, positions } };

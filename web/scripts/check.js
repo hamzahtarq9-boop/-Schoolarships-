@@ -38,5 +38,18 @@ const schema = fs.readFileSync(path.join(root, "supabase", "schema.sql"), "utf8"
 for (const t of Object.values(sb.MAP).flatMap((m) => Object.values(m).map((x) => x.table))) {
   if (!schema.includes(`create table if not exists ${t} (`) || !schema.includes(`'${t}'`)) { console.error("FAIL schema.sql is missing table", t); process.exit(1); }
 }
+// Connection check: the schema version must match, and its answer must never contain the key.
+const dg = require(path.join(root, "lib", "diagnose.js"));
+const ver = (schema.match(/'schema_version',\s*(\d+)/) || [])[1];
+if (Number(ver) !== dg.SCHEMA_VERSION) { console.error("FAIL schema.sql app_status() version", ver, "!= lib/diagnose.js", dg.SCHEMA_VERSION); process.exit(1); }
+assert.strictEqual(dg.keyKind("sb_secret_abc"), "secret");
+assert.strictEqual(dg.keyKind("sb_publishable_abc"), "publishable");
+assert.strictEqual(dg.keyKind(""), "missing");
+const mi = require(path.join(root, "lib", "migrate.js")).missingIn;
+assert.deepStrictEqual(mi("users", { items: [{ id: 1 }, { id: 2 }] }, { items: [{ id: 2 }, { id: 3 }] }), { items: 1 });
+assert.deepStrictEqual(mi("content", { scholarships: [{ id: 1 }], announcements: [] }, { scholarships: [{ id: 1 }, { id: 9 }] }), { scholarships: 0, announcements: 0 });
+const leak = execFileSync(process.execPath, ["-e", `require(${JSON.stringify(path.join(root, "lib", "diagnose.js"))}).diagnose().then((r) => process.stdout.write(JSON.stringify(r)))`],
+  { env: { ...process.env, SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SECRET_KEY: "sb_secret_CHECKleak123", STORE_BACKEND: "", VERCEL_ENV: "development" } }).toString();
+if (leak.includes("CHECKleak123") || !JSON.parse(leak).advice.length) { console.error("FAIL connection check leaked the key or gave no advice"); process.exit(1); }
 console.log("supabase layer ok");
 console.log("build check passed");

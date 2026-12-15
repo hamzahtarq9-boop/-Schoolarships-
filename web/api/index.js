@@ -1283,6 +1283,12 @@ module.exports = async (req, res) => {
         return await adminsRoute(req, res, parts);
 
       // Owner only: move the old Vercel Blob data into Supabase (GET = check only, POST {write:true} = copy).
+      case "dbcheck": {
+        // Owner only: is Supabase set up and reachable? Yes/no answers and counts only, never a key.
+        await needAdmin(req, "owner");
+        return send(res, 200, await require("../lib/diagnose").diagnose(), NO_STORE);
+      }
+
       case "migrate": {
         const who = await needAdmin(req, "owner");
         const b = req.method === "POST" ? await readBody(req) : {};

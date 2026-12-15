@@ -8,7 +8,9 @@
   },
   "scripts": {
     "build": "node scripts/check.js",
-    "dev": "node dev-server.js"
+    "dev": "node dev-server.js",
+    "check:supabase": "node scripts/check-supabase.js",
+    "migrate:supabase": "node scripts/migrate-to-supabase.js"
   },
   "dependencies": {
     "@sparticuz/chromium": "^158.0.1",

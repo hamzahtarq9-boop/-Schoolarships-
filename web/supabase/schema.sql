@@ -266,12 +266,39 @@ create or replace function gw_entries(p_giveaway text) returns jsonb language sq
   select coalesce(jsonb_agg(data order by at, user_id), '[]'::jsonb) from giveaway_entries where giveaway_id = p_giveaway
 $$;
 
+-- Health check for the site's "connection check" button and scripts/check-supabase.js.
+-- Returns counts and settings only (never any row data), so it is safe to show to the owner.
+-- Bump the number below when this file changes in a way the website depends on.
+create or replace function app_status() returns jsonb language plpgsql stable as $$
+declare
+  t text; n bigint; counts jsonb := '{}'::jsonb; rls jsonb := '{}'::jsonb; open_to_browser text[] := '{}';
+  tabs text[] := array['documents','users','admins','audit_log','messages','ratings','team_applications',
+    'volunteer_certificates','moe_requests','push_subscriptions','scholarships','announcements','giveaway_entries'];
+begin
+  foreach t in array tabs loop
+    if to_regclass(t) is null then counts := counts || jsonb_build_object(t, null); continue; end if;
+    execute format('select count(*) from %I', t) into n;
+    counts := counts || jsonb_build_object(t, n);
+    rls := rls || jsonb_build_object(t, (select relrowsecurity from pg_class where oid = to_regclass(t)));
+    if exists (select 1 from pg_roles where rolname = 'anon') and has_table_privilege('anon', t, 'select') then open_to_browser := open_to_browser || t; end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') and has_table_privilege('authenticated', t, 'select') then open_to_browser := open_to_browser || t; end if;
+  end loop;
+  return jsonb_build_object(
+    'schema_version', 1,
+    'tables', counts,
+    'rls', rls,
+    'open_to_browser', to_jsonb(open_to_browser),
+    'documents', coalesce((select jsonb_object_agg(name, version) from documents), '{}'::jsonb),
+    'giveaways', coalesce((select jsonb_object_agg(giveaway_id, c) from (select giveaway_id, count(*) c from giveaway_entries group by 1) g), '{}'::jsonb)
+  );
+end $$;
+
 -- Only the server's secret key may call the functions.
 do $$
 declare f text;
 begin
   foreach f in array array['doc_version(text)','load_document(text, jsonb)','save_document(text, bigint, jsonb, jsonb)',
-    'gw_enter(text, bigint, jsonb)','gw_get(text, bigint)','gw_count(text)','gw_entries(text)'] loop
+    'gw_enter(text, bigint, jsonb)','gw_get(text, bigint)','gw_count(text)','gw_entries(text)','app_status()'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function %s from anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on function %s from authenticated', f); end if;

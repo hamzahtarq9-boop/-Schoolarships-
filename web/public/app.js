@@ -1549,6 +1549,7 @@
       <h3 style="margin:0 0 6px">🗄️ قاعدة البيانات (Supabase)</h3>
       <p id="dbState" style="margin:0 0 10px;opacity:.8">…</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="dbConn">🩺 فحص الربط</button>
         <button class="btn btn-ghost btn-sm" id="dbCheck">🔍 فحص بدون نقل</button>
         <button class="btn btn-primary btn-sm" id="dbMove">📦 انقل البيانات من Blob</button>
       </div>
@@ -1558,10 +1559,29 @@
     "would replace": "⏳ رح يُستبدل", "empty on Blob": "— فاضي", "error": "❌ خطأ" };
   function dbReport(r) {
     const n = (o) => (o ? Object.values(o).reduce((t, x) => t + x, 0) : "—");
-    const rows = r.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${n(d.blob)}</td><td>${n(d.db)}</td><td>${DB_ACTION[d.action] || esc(d.action)}${d.match === false ? " ⚠️ مختلف" : ""}${d.error ? " " + esc(d.error) : ""}</td></tr>`)
-      .concat(r.giveaway.map((g) => `<tr><td>السحب ${esc(g.id)}</td><td>${g.blob}</td><td>${g.db == null ? "—" : g.db}</td><td>${g.errors ? "❌ " + g.errors : g.db === g.blob ? "✅" : "⏳"}</td></tr>`));
-    return `<p>${r.ok ? (r.write ? "✅ خلص النقل." : "🔍 هاد فحص بس، ما انكتب إشي.") : "⚠️ في أخطاء، شوف الجدول."}</p>
-      <div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><tr><th>الملف</th><th>عناصر Blob</th><th>عناصر القاعدة</th><th>الحالة</th></tr>${rows.join("")}</table></div>`;
+    // "ناقص" = old Blob items not found in the database (0 means everything old is there, even if new items were added since).
+    const miss = (d) => (d.missing ? n(d.missing) : "—");
+    const rows = r.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${n(d.blob)}</td><td>${n(d.db)}</td><td>${miss(d)}</td><td>${DB_ACTION[d.action] || esc(d.action)}${d.match === false && !(d.missing && n(d.missing) === 0) ? " ⚠️ مختلف" : d.match === false ? " (فيه إضافات جديدة)" : ""}${d.error ? " " + esc(d.error) : ""}</td></tr>`)
+      .concat(r.giveaway.map((g) => `<tr><td>السحب ${esc(g.id)}</td><td>${g.blob}</td><td>${g.db == null ? "—" : g.db}</td><td>${g.db == null ? "—" : Math.max(0, g.blob - g.db)}</td><td>${g.errors ? "❌ " + g.errors : g.db != null && g.db >= g.blob ? "✅" : "⏳"}</td></tr>`));
+    const verdict = !r.ok ? "⚠️ في أخطاء، شوف الجدول." : r.complete ? "✅ كل البيانات القديمة موجودة بالقاعدة. بتقدر تحط STORE_BACKEND=supabase." : r.write ? "⏳ النقل مش كامل، شوف عمود ناقص." : "🔍 هاد فحص بس، ما انكتب إشي.";
+    return `<p>${verdict}</p>
+      <div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><tr><th>الملف</th><th>عناصر Blob</th><th>عناصر القاعدة</th><th>ناقص</th><th>الحالة</th></tr>${rows.join("")}</table></div>`;
+  }
+  const yn = (b) => (b ? "✅" : "❌");
+  const KEY_KIND = { secret: "سري sb_secret_ ✅", legacy_service_role: "service_role القديم ✅", publishable: "عام ❌ (لازم السري)", legacy_anon: "anon العام ❌ (لازم السري)", missing: "مش موجود ❌", unknown: "شكله غلط ❌" };
+  function connReport(c) {
+    const t = c.tables ? Object.entries(c.tables).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v == null ? "❌ مش موجود" : v}</td></tr>`).join("") : "";
+    return `<p><b>${c.ok ? "✅ الربط جاهز" : "⚠️ في إشي ناقص"}</b></p>
+      <ul style="margin:6px 0;padding-inline-start:18px">
+        <li>SUPABASE_URL: ${yn(c.env.SUPABASE_URL)}${c.env.SUPABASE_URL && !c.env.SUPABASE_URL_looks_right ? " (شكله غلط)" : ""}</li>
+        <li>المفتاح: ${KEY_KIND[c.env.key_kind] || esc(c.env.key_kind)}</li>
+        <li>STORE_BACKEND: ${esc(c.env.STORE_BACKEND)} · BLOB_WRITES: ${esc(c.env.BLOB_WRITES)} · BLOB_READ_WRITE_TOKEN: ${yn(c.env.BLOB_READ_WRITE_TOKEN)}</li>
+        <li>الاتصال بالقاعدة: ${c.connection.ok ? "✅ " + c.connection.ms + "ms" : "❌" + (c.connection.error ? " " + esc(c.connection.error) : "")}</li>
+        <li>ملف schema.sql: ${c.schema.version == null ? "—" : c.schema.version === c.schema.expected ? "✅ نسخة " + c.schema.version : "⚠️ نسخة " + c.schema.version + " والمطلوب " + c.schema.expected}</li>
+        <li>مقفلة عن المتصفح: ${c.connection.ok ? yn(!c.schema.rls_off.length && !c.schema.open_to_browser.length) : "—"}</li>
+      </ul>
+      ${c.advice.length ? `<p>${c.advice.map(esc).join("<br>")}</p>` : ""}
+      ${t ? `<details><summary>عدد الصفوف بكل جدول</summary><table style="width:100%;border-collapse:collapse">${t}</table></details>` : ""}`;
   }
   function bindDb() {
     const out = $("#dbOut"), state = $("#dbState");
@@ -1574,6 +1594,11 @@
       if (write && !confirm("نقل نسخة من بيانات Blob للقاعدة؟ ما رح ينحذف إشي من Blob، والملفات الموجودة بالقاعدة بتضل زي ما هي.")) return;
       out.textContent = "⏳ لحظة…";
       try { out.innerHTML = dbReport(await api("/migrate", write ? { method: "POST", auth: true, body: JSON.stringify({ write: true }) } : { auth: true })); }
+      catch (err) { out.textContent = "❌ " + ((err.data && (err.data.error || err.data.message)) || err.message || err); }
+    };
+    $("#dbConn").onclick = async () => {
+      out.textContent = "⏳ لحظة…";
+      try { out.innerHTML = connReport(await api("/dbcheck", { auth: true })); }
       catch (err) { out.textContent = "❌ " + ((err.data && (err.data.error || err.data.message)) || err.message || err); }
     };
     $("#dbCheck").onclick = () => run(false);
