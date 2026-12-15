@@ -182,7 +182,13 @@ begin
     execute format('alter table %I enable row level security', t);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on table %I from anon', t); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on table %I from authenticated', t); end if;
+    -- Granted by name: newer Supabase projects no longer give tables to service_role automatically.
+    if exists (select 1 from pg_roles where rolname = 'service_role') then execute format('grant select, insert, update, delete on table %I to service_role', t); end if;
   end loop;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant usage on schema public to service_role;
+    grant select on user_favorites to service_role;
+  end if;
   if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on user_favorites from anon; end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on user_favorites from authenticated; end if;
 end $$;

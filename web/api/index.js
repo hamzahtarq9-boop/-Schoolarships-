@@ -43,6 +43,9 @@ const sendText = (res, status, text, type) => {
   res.end(text);
 };
 // While storage is unreachable and a fallback copy is served, keep the CDN copy short so the site recovers by itself.
+// Storage unreachable: the user and admin lists may be starter copies, so answer "try again" (503)
+// instead of "please log in" (401/403), which would sign people out of the site for nothing.
+const liveOr503 = () => { if (store.status().degraded) throw fail(503, "التخزين مش متاح حالياً، جرّب بعد شوي 🙏"); };
 const contentCache = () => (store.status().degraded ? SHORT_CACHE : CDN_CACHE);
 const purgeContent = () => invalidateByTag(CONTENT_TAG).catch((e) => console.error("purge failed", e));
 
@@ -163,10 +166,14 @@ async function requireAdmin(req) {
   if (p.role === "subadmin") {
     const d = await load("admins", initAdmins, { fresh: true });
     const a = d.items.find((x) => x.id === p.aid);
-    return a && !a.disabled && a.pwv === p.pwv ? subWho(a) : null;
+    if (a && !a.disabled && a.pwv === p.pwv) return subWho(a);
+    liveOr503();
+    return null;
   }
   const admin = await loadAdmin();
-  return p.sub === admin.username && p.pwv === admin.pwv ? ownerWho(admin) : null;
+  if (p.sub === admin.username && p.pwv === admin.pwv) return ownerWho(admin);
+  liveOr503();
+  return null;
 }
 // Like requireAdmin, but throws: 403 when not logged in, 403 + noPerm when the section isn't allowed.
 async function needAdmin(req, perm) {
@@ -441,7 +448,7 @@ async function usersRoute(req, res, parts) {
       if (!who) throw fail(401, "Please log in");
       const d = await load(USERS, initUsers, { fresh: true });
       const u = d.items.find((x) => x.id === who.id);
-      if (!u || u.pwv !== who.pwv) throw fail(401, "Please log in");
+      if (!u || u.pwv !== who.pwv) { liveOr503(); throw fail(401, "Please log in"); }
       return send(res, 200, publicUser(u), NO_STORE);
     }
     if (m === "PUT" && !sub) {
@@ -728,7 +735,7 @@ async function giveawayRoute(req, res, parts) {
     const level = ["Bachelor", "Master", "PhD", "Other"].includes(b.level) ? b.level : "Other";
     const d = await load(USERS, initUsers, { fresh: true });
     const u = d.items.find((x) => x.id === who.id);
-    if (!u || u.pwv !== who.pwv) throw fail(401, "Please log in");
+    if (!u || u.pwv !== who.pwv) { liveOr503(); throw fail(401, "Please log in"); }
     if (u.verified === false) throw fail(403, "Email not verified", { needVerify: true, email: u.email });
     const r = await giveaway.enter(u, { phone, level });
     return send(res, r.created ? 201 : 200, { entered: true, already: !r.created }, NO_STORE);
@@ -798,7 +805,7 @@ async function moeRoute(req, res, parts) {
   if (!who) throw fail(401, "Please log in");
   const users = await load(USERS, initUsers, { fresh: true });
   const u = users.items.find((x) => x.id === who.id);
-  if (!u || u.pwv !== who.pwv) throw fail(401, "Please log in");
+  if (!u || u.pwv !== who.pwv) { liveOr503(); throw fail(401, "Please log in"); }
   if (u.verified === false) throw fail(403, "Verify your email first");
   if (!mail.enabled()) throw fail(503, "Email is not configured");
 
@@ -1323,6 +1330,7 @@ module.exports = async (req, res) => {
             const d = await load("admins", initAdmins, { fresh: true });
             const a = d.items.find((x) => x.email === email);
             const ok = !!a && !a.disabled && typeof b.password === "string" && (await bcrypt.compare(b.password, a.hash));
+            if (!a) liveOr503();
             if (!ok) {
               if (a) await audit(subWho(a), req, "login_failed", null, { reason: a.disabled ? "disabled" : "password" });
               throw fail(401, "Invalid username or password");
@@ -1332,6 +1340,8 @@ module.exports = async (req, res) => {
             return send(res, 200, { token: subToken(a), username: a.name, mustChange: !!a.mustChange }, NO_STORE);
           }
           const admin = await loadAdmin();
+          // While storage is unreachable the owner record is rebuilt from ADMIN_PASSWORD; don't sign in with that copy.
+          liveOr503();
           const ok = ident === admin.username && typeof b.password === "string" && (await bcrypt.compare(b.password, admin.hash));
           if (!ok) {
             if (ident === admin.username) await audit(ownerWho(admin), req, "login_failed", null, { reason: "password" });

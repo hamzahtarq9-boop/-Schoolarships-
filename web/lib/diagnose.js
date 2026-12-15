@@ -70,7 +70,8 @@ async function diagnose() {
     } catch (e) {
       const m = String(e.message || e);
       r.connection = { ok: false, error: m.slice(0, 200) };
-      if (/\(401\)|\(403\)|Invalid API key|No API key/i.test(m)) say("Supabase رفض المفتاح: تأكد إنه مفتاح sb_secret_ لنفس المشروع.");
+      if (/permission denied/i.test(m)) say("Supabase عامل الطلب كزائر (permission denied): المفتاح بـ SUPABASE_SECRET_KEY مش مفتاح sb_secret_، أو schema.sql ما انشغّل كامل. حط مفتاح sb_secret_ وأعد النشر، وإذا ضلّت شغّل schema.sql كامل.");
+      else if (/\(401\)|\(403\)|Invalid API key|No API key/i.test(m)) say("Supabase رفض المفتاح: تأكد إنه مفتاح sb_secret_ لنفس المشروع.");
       else if (/\(404\)|app_status|PGRST202|Could not find the function/i.test(m)) say("الربط شغّال بس schema.sql مش مشغّل (أو قديم). شغّله كامل في SQL Editor.");
       else say("ما قدرت أوصل لـ Supabase. تأكد من SUPABASE_URL وإن المشروع مش موقوف (Paused) في لوحة Supabase.");
     }
