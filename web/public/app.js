@@ -413,7 +413,8 @@
       </div></section>
 
       <section class="block" style="padding-top:0"><div class="container">${socialHub("انضم لمجتمعنا الرسمي 🤝")}</div></section>`;
-    bookingBox();
+    // /services?book=1 → scroll to the booking box and open the form.
+    bookingBox().then(() => { if (params && params.get("book")) { const g = $("#bkGo"), b = $("#bkBox"); if (b) b.scrollIntoView({ block: "center" }); if (g) g.click(); } });
 
     // Deep link: #/services?order=cv opens the form directly.
     const pre = params && params.get("order");
