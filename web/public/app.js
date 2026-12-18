@@ -322,6 +322,58 @@
       </article>`;
   }
 
+  // ---------- Application service booking (limited seats, deposit to confirm) ----------
+  async function bookingBox() {
+    const el = $("#bkBox"); if (!el) return;
+    let p; try { p = await api("/booking"); } catch { el.remove(); return; }
+    const num = String(CFG.SERVICES_WHATSAPP_NUMBER || "").replace(/\D/g, "");
+    const pct = p.capacity ? Math.round((p.taken / p.capacity) * 100) : 100;
+    el.innerHTML = `
+      <div class="bk-head"><span class="bk-badge">${p.open ? "🔥 الحجز مفتوح · أماكن محدودة" : "⛔ تم الاكتفاء بالعدد حالياً"}</span>
+        <h2>🎓 خدمة التقديم على المنح</h2>
+        <p>منقدّم عنك على <b>5 منح</b>، ومنجهّزلك الملف كامل: <b>سيرة ذاتية احترافية</b> + <b>رسالة دافع</b> + <b>تعهد لغة</b>.</p></div>
+      <div class="bk-price">
+        <div class="bk-p ${p.promoLeft ? "on" : "off"}"><small>عرض أول ${p.promoCount} طلاب</small><b>${p.promoPrice} ₪</b>${p.promoLeft ? `<em>باقي ${p.promoLeft}</em>` : "<em>خلص العرض</em>"}</div>
+        <div class="bk-p"><small>السعر العادي</small><b>${p.price} ₪</b><em>لـ 5 طلبات</em></div>
+        <div class="bk-p"><small>عربون تثبيت الحجز</small><b>${p.deposit} ₪</b><em>من أصل الرسوم</em></div>
+      </div>
+      <div class="bk-seats"><div><span>المقاعد المحجوزة</span><b>${p.taken} / ${p.capacity}</b></div><i><em style="width:${pct}%"></em></i>${p.open ? `<small>باقي <b>${p.remaining}</b> ${p.remaining === 1 ? "مكان" : "أماكن"}</small>` : ""}</div>
+      <ul class="bk-incl"><li>✅ تقديم على 5 منح تختارها معنا</li><li>✅ CV احترافي (أكاديمي / Europass)</li><li>✅ رسالة دافع مخصصة</li><li>✅ تعهد لغة بالصيغة الرسمية</li></ul>
+      ${p.open ? `<button class="btn btn-gold bk-go" id="bkGo">📝 احجز مكانك الآن</button><p class="muted bk-note">الحجز بيتثبت بعد دفع عربون ${p.deposit} ₪، والأماكن بتنحسب حسب ترتيب تثبيت الحجز.</p>`
+        : `<p class="bk-full">تم الاكتفاء بالعدد حالياً. تابع قنواتنا عشان تعرف أول ما نفتح دفعة جديدة 💚</p>`}`;
+    const go = $("#bkGo"); if (!go) return;
+    go.onclick = () => {
+      const bg = document.createElement("div"); bg.className = "modal-bg";
+      bg.innerHTML = `<form class="modal" id="bkForm" style="max-width:520px"><button type="button" class="modal-x" aria-label="إغلاق">✕</button>
+        <h2 style="margin-bottom:6px">📝 حجز خدمة التقديم على المنح</h2><p class="muted" style="margin-bottom:14px">عبّي بياناتك، وبعدها ثبّت الحجز بعربون ${p.deposit} ₪.</p>
+        <div class="form-row"><div><label>الاسم الكامل *</label><input class="field" name="name" required maxlength="80" value="${esc(user ? user.name : "")}"></div>
+        <div><label>رقم الواتساب *</label><input class="field" name="phone" type="tel" dir="ltr" required maxlength="25" placeholder="+970 59..."></div></div>
+        <div class="form-row"><div><label>المرحلة</label><select class="field" name="level"><option>بكالوريوس (توجيهي)</option><option>ماجستير</option><option>دكتوراه</option></select></div>
+        <div><label>الإيميل (اختياري)</label><input class="field" name="email" type="email" dir="ltr" maxlength="200" value="${esc(user ? user.email || "" : "")}"></div></div>
+        <div><label>المنح أو الدول اللي بدك تقدّم عليها</label><input class="field" name="target" maxlength="300" placeholder="مثال: هنغاريا، تركيا، UCD..."></div>
+        <div><label>ملاحظات (معدلك، تخصصك، شهادة لغة...)</label><textarea class="field" name="notes" maxlength="1500"></textarea></div>
+        <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+        <button class="btn btn-gold" style="width:100%">احجز مكاني</button></form>`;
+      document.body.appendChild(bg);
+      const close = () => bg.remove();
+      bg.onclick = (e) => { if (e.target === bg) close(); }; bg.querySelector(".modal-x").onclick = close;
+      bg.querySelector("#bkForm").onsubmit = async (e) => {
+        e.preventDefault(); const btn = e.target.querySelector("button.btn-gold"); btn.disabled = true;
+        const d = Object.fromEntries(new FormData(e.target));
+        try {
+          const r = await api("/booking", { method: "POST", body: JSON.stringify(d) });
+          const msg = `مرحباً 👋 حجزت خدمة التقديم على المنح من موقع منح بلس.\n🔖 رقم الحجز: ${r.ref}\n👤 الاسم: ${d.name}\n📱 ${d.phone}\nبدي أثبّت الحجز وأدفع العربون (${p.deposit} ₪).`;
+          bg.querySelector(".modal").innerHTML = `<div style="text-align:center"><div style="font-size:3rem">🎉</div><h2>تم تسجيل حجزك!</h2>
+            <p style="margin:8px 0">رقم الحجز: <b style="font-size:1.4rem">#${r.ref}</b></p>
+            <p class="muted" style="margin-bottom:16px">⚠️ الحجز ما بيتثبت إلا بعد دفع العربون <b>${p.deposit} ₪</b>. الأماكن محدودة وبتنحسب حسب ترتيب التثبيت.</p>
+            ${num ? `<a class="btn btn-wa" style="width:100%" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">${ICONS.whatsapp} ثبّت الحجز وادفع العربون</a>` : ""}
+            <button type="button" class="btn btn-ghost" style="width:100%;margin-top:8px" id="bkClose">تمام</button></div>`;
+          bg.querySelector("#bkClose").onclick = () => { close(); bookingBox(); };
+        } catch (err) { btn.disabled = false; const m = (err.data && err.data.message) || "صار خطأ، جرّب كمان مرة"; toast(m, 4000); if (err.data && err.data.full) { close(); bookingBox(); } }
+      };
+    };
+  }
+
   function Services(params) {
     app.innerHTML = `
       <section class="svc-hero">
@@ -344,6 +396,8 @@
         </div>
       </div>
 
+      <section class="block" id="apply-service" style="padding-bottom:0"><div class="container"><div id="bkBox" class="bk-box reveal"><div class="skeleton" style="height:160px"></div></div></div></section>
+
       <section class="block" id="services-list"><div class="container">
         <div class="section-head reveal"><h2>خدماتنا</h2><p class="muted">اختر الخدمة اللي بتحتاجها — وكل خدمة بتنعمل لك من الصفر</p></div>
         ${certCard()}
@@ -359,6 +413,7 @@
       </div></section>
 
       <section class="block" style="padding-top:0"><div class="container">${socialHub("انضم لمجتمعنا الرسمي 🤝")}</div></section>`;
+    bookingBox();
 
     // Deep link: #/services?order=cv opens the form directly.
     const pre = params && params.get("order");
@@ -1540,13 +1595,13 @@
   let adminMe = null, logFilter = { who: "", act: "", q: "" };
   // Which permission each dashboard tab needs ("owner" = only the main admin).
   const TAB_PERM = { scholarships: "scholarships", news: "news", users: "users", messages: "messages", ratings: "ratings", team: "team", volcerts: "volcerts",
-    push: "notify", giveaway: "giveaway", admins: "owner", log: "owner", password: null };
+    bookings: "bookings", push: "notify", giveaway: "giveaway", admins: "owner", log: "owner", password: null };
   const canTab = (k) => { const p = TAB_PERM[k]; return !p || (p === "owner" ? adminMe.owner : adminMe.perms.includes(p)); };
   const canDo = (p) => !!adminMe && adminMe.perms.includes(p);
   async function Admin(tab) {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
-    let sch, news, msgs = [], users = [], pushStats = null, rates = null, team = null, vcs = null, admins = null, logs = null;
+    let sch, news, msgs = [], users = [], pushStats = null, rates = null, team = null, vcs = null, admins = null, logs = null, bks = null;
     try {
       adminMe = await api("/auth/me", { auth: true });
       if (!tab || !canTab(tab)) tab = Object.keys(TAB_PERM).find(canTab);
@@ -1558,11 +1613,12 @@
       if (tab === "push") pushStats = await api("/push/stats", { auth: true });
       if (tab === "ratings") rates = await api("/ratings", { auth: true });
       if (tab === "team") team = await api("/team", { auth: true });
+      if (tab === "bookings") bks = await api("/booking", { auth: true });
       if (tab === "volcerts") vcs = await api("/volcert", { auth: true });
       if (!adminToken()) return AdminLogin();
     } catch (err) { if (err.message === "unauthorized") return AdminLogin(); app.innerHTML = errorView(); return; }
 
-    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["ratings", "⭐ التقييمات"], ["team", "🤝 الفريق"], ["volcerts", "🏅 شهادات التطوع"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["admins", "👮 المشرفين"], ["log", "📜 سجل النشاط"], ["password", "🔑 كلمة المرور"]].filter(([k]) => canTab(k));
+    const tabs = [["scholarships", `🎓 المنح (${sch.length})`], ["news", `📰 الأخبار (${news.length})`], ["users", "👥 المستخدمين"], ["messages", "✉️ الرسائل والطلبات"], ["bookings", "📝 حجوزات التقديم"], ["ratings", "⭐ التقييمات"], ["team", "🤝 الفريق"], ["volcerts", "🏅 شهادات التطوع"], ["push", "🔔 إشعارات الجوال"], ["giveaway", "🎁 السحب"], ["admins", "👮 المشرفين"], ["log", "📜 سجل النشاط"], ["password", "🔑 كلمة المرور"]].filter(([k]) => canTab(k));
     let body = "";
     if (tab === "giveaway") { go("/giveaway"); return; }
     if (tab === "scholarships") body = `
@@ -1603,6 +1659,33 @@
         <tr><th>التقييم</th><th>الاسم</th><th>التعليق</th><th>التاريخ</th><th></th></tr>
         ${rates.items.map((r) => `<tr><td style="white-space:nowrap;color:#d99a06;font-size:1.1rem">${"★".repeat(r.stars)}<span style="color:var(--line)">${"★".repeat(5 - r.stars)}</span></td><td>${esc(r.name || "زائر")}${r.userId ? ` <span class="tag blue">عضو</span>` : ""}</td><td style="white-space:pre-line;max-width:460px">${r.comment ? esc(r.comment) : `<span class="muted">بدون تعليق</span>`}</td><td>${fmtDate(r.at)}</td>
           <td><button class="btn btn-danger btn-sm" data-del="${r.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">لا توجد تقييمات بعد</td></tr>`}
+      </table></div>`;
+    }
+    if (tab === "bookings") {
+      const S = bks.settings, st = bks.stats;
+      const BST = { pending: ["⏳ بانتظار التثبيت", "amber"], approved: ["✅ معتمد", "green"], done: ["🏁 خلصنا", "blue"], rejected: ["❌ ملغي", "red"] };
+      const wa = (x) => `https://wa.me/${String(x.phone || "").replace(/\D/g, "").replace(/^0/, "970")}?text=${encodeURIComponent(`أهلاً ${x.name} 👋 معك فريق منح بلس بخصوص حجزك #${x.id} لخدمة التقديم على المنح.`)}`;
+      body = `
+      <div class="bk-adm-stats"><div><b>${st.taken} / ${st.capacity}</b><span>مقاعد معتمدة</span></div><div><b>${st.remaining}</b><span>باقي</span></div>
+        <div><b>${bks.items.filter((x) => x.status === "pending").length}</b><span>بانتظار التثبيت</span></div><div><b>${st.open ? "🟢 مفتوح" : "⛔ مكتمل/مسكّر"}</b><span>الحجز</span></div></div>
+      ${adminMe.owner ? `<form id="bkSet" class="bk-set"><label>عدد المقاعد<input class="field" name="capacity" type="number" min="0" value="${S.capacity}"></label>
+        <label>السعر ₪<input class="field" name="price" type="number" min="0" value="${S.price}"></label><label>عدد العرض<input class="field" name="promoCount" type="number" min="0" value="${S.promoCount}"></label>
+        <label>سعر العرض ₪<input class="field" name="promoPrice" type="number" min="0" value="${S.promoPrice}"></label><label>العربون ₪<input class="field" name="deposit" type="number" min="0" value="${S.deposit}"></label>
+        <label class="bk-chk"><input type="checkbox" name="open" ${S.open ? "checked" : ""}> الحجز مفتوح</label><button class="btn btn-gold btn-sm">حفظ</button></form>` : ""}
+      <p class="muted" style="margin:10px 0">🔒 رقم الطالب بيظهر للمتطوع بس بعد ما يضغط «استلام». الاستلام وكل مرة بيشوف فيها الرقم بتنسجّل وبتبين هون${adminMe.owner ? " وبسجل النشاط" : ""}. الاعتماد بيصير بس بعد تأكيد العربون، وأول ${S.promoCount} معتمدين سعرهم ${S.promoPrice} ₪.</p>
+      <div class="table-wrap"><table>
+        <tr><th>#</th><th>الطالب</th><th>التواصل</th><th>الطلب</th><th>العربون</th><th>الحالة</th><th>مين استلمه</th><th></th></tr>
+        ${bks.items.map((x) => `<tr>
+          <td><b>#${x.id}</b>${x.seq ? `<br><span class="tag green">مقعد ${x.seq}</span><br><small>${x.price} ₪</small>` : ""}</td>
+          <td><b>${esc(x.name)}</b><br><small class="muted">${fmtDate(x.createdAt)}</small></td>
+          <td style="white-space:nowrap">${x.locked ? (x.claimedBy ? `<span class="muted">🔒 مع ${esc(x.claimedBy.name)}</span>` : `<button class="btn btn-gold btn-sm" data-claim="${x.id}">🔓 استلام والتواصل</button>`)
+            : `<a href="${wa(x)}" target="_blank" rel="noopener" dir="ltr">📱 ${esc(x.phone)}</a>${x.email ? `<br><small dir="ltr">${esc(x.email)}</small>` : ""}${!x.claimedBy ? `<br><button class="btn btn-ghost btn-sm" data-claim="${x.id}">استلام</button>` : ""}`}</td>
+          <td style="font-size:.9rem;max-width:300px">${x.level ? `🎓 ${esc(x.level)}<br>` : ""}${x.target ? `🎯 ${esc(x.target)}<br>` : ""}${x.notes ? `<span class="muted" style="white-space:pre-line">${esc(x.notes)}</span>` : ""}</td>
+          <td>${x.locked ? (x.deposit ? "✅" : "—") : `<label class="bk-chk"><input type="checkbox" data-dep="${x.id}" ${x.deposit ? "checked" : ""}> مدفوع</label>`}</td>
+          <td><span class="tag ${BST[x.status][1]}">${BST[x.status][0]}</span>${x.locked ? "" : `<br><select class="field" data-bst="${x.id}" style="margin-top:6px;padding:6px">${Object.entries(BST).map(([k, v]) => `<option value="${k}" ${k === x.status ? "selected" : ""}>${v[0]}</option>`).join("")}</select>`}</td>
+          <td style="font-size:.85rem">${x.claimedBy ? `👤 <b>${esc(x.claimedBy.name)}</b><br><small class="muted">${fmtDate(x.claimedBy.at)}</small>` : `<span class="muted">لسا ما حدا</span>`}
+            ${adminMe.owner && (x.views || []).length ? `<details><summary>👁️ شاف الرقم ${x.views.length} مرة</summary>${x.views.map((v) => `<div>${esc(v.name)} · ${new Date(v.at).toLocaleString("ar-EG")}</div>`).join("")}</details>` : ""}</td>
+          <td>${adminMe.owner ? `<button class="btn btn-danger btn-sm" data-bkdel="${x.id}">حذف</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">ما في حجوزات لسا</td></tr>`}
       </table></div>`;
     }
     if (tab === "team") {
@@ -1701,6 +1784,14 @@
 
     $("#logout").onclick = () => { localStorage.removeItem("adminToken"); adminMe = null; store.scholarships = store.news = null; AdminLogin(); };
     if (tab === "admins") bindAdmins(admins);
+    if (tab === "bookings") {
+      const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); Admin("bookings"); } catch (e) { toast((e.data && e.data.message) || (e.message === "noperm" ? "ما عندك صلاحية" : "صار خطأ"), 4000); Admin("bookings"); } };
+      const f = $("#bkSet"); if (f) f.onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); d.open = f.open.checked; act(() => api("/booking/settings", { method: "PATCH", auth: true, body: JSON.stringify(d) }), "انحفظت الإعدادات"); };
+      $$("[data-claim]").forEach((b) => (b.onclick = () => confirm("رح ينسجّل إنك استلمت هالطلب وشفت رقم الطالب، وبيبين للمدير. متأكد؟") && act(() => api(`/booking/${b.dataset.claim}/claim`, { method: "POST", auth: true }), "استلمت الطلب ✅")));
+      $$("[data-dep]").forEach((b) => (b.onchange = () => act(() => api(`/booking/${b.dataset.dep}`, { method: "PATCH", auth: true, body: JSON.stringify({ deposit: b.checked }) }))));
+      $$("[data-bst]").forEach((b) => (b.onchange = () => act(() => api(`/booking/${b.dataset.bst}`, { method: "PATCH", auth: true, body: JSON.stringify({ status: b.value }) }), "تم التحديث")));
+      $$("[data-bkdel]").forEach((b) => (b.onclick = () => confirm("حذف الحجز نهائياً؟") && act(() => api(`/booking/${b.dataset.bkdel}`, { method: "DELETE", auth: true }), "انحذف")));
+    }
     if (tab === "log") bindLog(logs.items, admins.items);
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
     const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team", volcerts: "/volcert" }[tab];
@@ -1896,6 +1987,7 @@
     team_status: ["🤝", "غيّر حالة طلب تطوع", "other"], team_delete: ["🤝", "حذف طلب تطوع", "other"],
     volcert_create: ["🏅", "أصدر شهادة تطوع", "other"], volcert_id: ["🪪", "عدّل جواز/هوية بشهادة", "other"], volcert_status: ["🏅", "غيّر حالة شهادة", "other"], volcert_delete: ["🗑️", "حذف شهادة تطوع", "other"],
     giveaway_draw: ["🎁", "عمل سحب على الجوائز", "other"],
+    booking_claim: ["🔓", "استلم حجز تقديم وشاف رقم الطالب", "other"], booking_update: ["📝", "عدّل حجز تقديم", "other"], booking_delete: ["🗑️", "حذف حجز تقديم", "other"], booking_settings: ["⚙️", "عدّل إعدادات حجز التقديم", "other"],
     admin_create: ["👮", "أضاف مشرف", "admins"], admin_update: ["👮", "عدّل صلاحيات مشرف", "admins"], admin_reset: ["🔑", "عمل كلمة سر جديدة لمشرف", "admins"],
     admin_disable: ["⏸️", "أوقف مشرف", "admins"], admin_enable: ["▶️", "فعّل مشرف", "admins"], admin_delete: ["🗑️", "حذف مشرف", "admins"],
   };

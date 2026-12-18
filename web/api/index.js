@@ -142,6 +142,7 @@ async function loadAdmin() {
 const PERMS = {
   scholarships: "المنح", news: "الأخبار", notify: "إرسال الإشعارات والإيميلات", users: "المستخدمين",
   messages: "الرسائل والطلبات", ratings: "التقييمات", team: "طلبات التطوع", volcerts: "شهادات التطوع", giveaway: "السحب",
+  bookings: "حجوزات خدمة التقديم",
 };
 const initAdmins = () => ({ nextId: 1, items: [] });
 const cleanPerms = (v) => (Array.isArray(v) ? [...new Set(v.filter((k) => PERMS[k]))] : []);
@@ -188,6 +189,106 @@ async function audit(who, req, action, target, details) {
       if (d.items.length > 5000) d.items = d.items.slice(-5000);
     });
   } catch (e) { console.error("audit failed", e); }
+}
+
+// ---------- application-service bookings (5 applications + CV + motivation letter + language pledge) ----------
+const BOOKINGS = "bookings";
+const initBookings = () => ({ nextId: 1, items: [], settings: { capacity: 7, price: 80, promoCount: 3, promoPrice: 50, deposit: 20, open: true } });
+const bkTaken = (d) => d.items.filter((x) => x.status === "approved" || x.status === "done").length;
+function bkPublic(d) {
+  const s = d.settings, taken = bkTaken(d), remaining = Math.max(0, s.capacity - taken);
+  return { capacity: s.capacity, taken, remaining, open: !!s.open && remaining > 0, price: s.price, promoCount: s.promoCount, promoPrice: s.promoPrice,
+    promoLeft: Math.max(0, s.promoCount - taken), deposit: s.deposit };
+}
+// Volunteers see contact details only after they "take" the booking; that is recorded and shown to the owner.
+function bkView(x, who) {
+  const mine = who.owner || (x.claimedBy && x.claimedBy.id === who.id);
+  return { ...x, phone: mine ? x.phone : null, email: mine ? x.email : null, locked: !mine };
+}
+async function bookingsRoute(req, res, parts) {
+  const id = parts[1] && /^\d+$/.test(parts[1]) ? Number(parts[1]) : null;
+  if (req.method === "GET" && !parts[1] && !req.headers.authorization) return send(res, 200, bkPublic(await load(BOOKINGS, initBookings)), NO_STORE);
+  if (req.method === "POST" && !parts[1]) {
+    const b = await readBody(req);
+    if (b.website) return send(res, 201, {});
+    const name = str(b.name, 120), phone = (str(b.phone, 30) || "").replace(/[^\d+\s-]/g, "").trim(), email = str(b.email, 200);
+    if (!name || phone.replace(/\D/g, "").length < 8 || (email && !EMAIL_RE.test(email))) throw fail(400, "عبّي الاسم ورقم واتساب صحيح");
+    let out;
+    await update(BOOKINGS, initBookings, (d) => {
+      const p = bkPublic(d);
+      if (!p.open) throw fail(409, "تم الاكتفاء بالعدد حالياً", { full: true });
+      if (d.items.some((x) => x.phone === phone && ["pending", "approved"].includes(x.status))) throw fail(409, "عندك حجز مسجّل بهالرقم، تواصل معنا ع الواتساب");
+      const it = { id: d.nextId++, name, phone, email: email || null, level: str(b.level, 60), target: str(b.target, 300), notes: str(b.notes, 1500),
+        status: "pending", deposit: false, createdAt: new Date().toISOString(), claimedBy: null, views: [] };
+      d.items.push(it); out = { ref: it.id, ...p };
+    });
+    return send(res, 201, out);
+  }
+  // ---- dashboard ----
+  if (parts[1] === "settings" && req.method === "PATCH") {
+    const who = await needAdmin(req, "owner"), b = await readBody(req);
+    let s;
+    await update(BOOKINGS, initBookings, (d) => {
+      const n = (v, lo, hi, def) => (Number.isFinite(+v) && +v >= lo && +v <= hi ? Math.round(+v) : def);
+      const o = d.settings;
+      d.settings = { capacity: n(b.capacity, 0, 500, o.capacity), price: n(b.price, 0, 10000, o.price), promoCount: n(b.promoCount, 0, 500, o.promoCount),
+        promoPrice: n(b.promoPrice, 0, 10000, o.promoPrice), deposit: n(b.deposit, 0, 10000, o.deposit), open: b.open == null ? o.open : !!b.open };
+      s = d.settings;
+    });
+    await audit(who, req, "booking_settings", null, s);
+    return send(res, 200, s);
+  }
+  const who = await needAdmin(req, "bookings");
+  if (req.method === "GET" && !parts[1]) {
+    const d = await load(BOOKINGS, initBookings, { fresh: true });
+    return send(res, 200, { settings: d.settings, stats: bkPublic(d), items: d.items.slice().reverse().map((x) => bkView(x, who)) }, NO_STORE);
+  }
+  if (id == null) throw fail(404, "Not found");
+  if (req.method === "DELETE") {
+    if (!who.owner) throw fail(403, "الحذف للمدير العام بس", { noPerm: true });
+    let gone;
+    await update(BOOKINGS, initBookings, (d) => { gone = d.items.find((x) => x.id === id); d.items = d.items.filter((x) => x.id !== id); });
+    await audit(who, req, "booking_delete", gone ? `#${id} ${gone.name}` : `#${id}`);
+    return send(res, 200, { ok: true });
+  }
+  let it, before;
+  if (req.method === "POST" && parts[2] === "claim") {
+    await update(BOOKINGS, initBookings, (d) => {
+      it = d.items.find((x) => x.id === id); if (!it) throw fail(404, "Not found");
+      if (it.claimedBy && it.claimedBy.id !== who.id && !who.owner) throw fail(409, `الطلب مستلم من ${it.claimedBy.name}`);
+      if (!it.claimedBy) it.claimedBy = { id: who.id, name: who.name, owner: !!who.owner, at: new Date().toISOString() };
+      it.views = [...(it.views || []), { id: who.id, name: who.name, at: new Date().toISOString() }].slice(-30);
+    });
+    await audit(who, req, "booking_claim", `#${id} ${it.name}`);
+    return send(res, 200, bkView(it, who));
+  }
+  if (req.method === "PATCH") {
+    const b = await readBody(req);
+    await update(BOOKINGS, initBookings, (d) => {
+      it = d.items.find((x) => x.id === id); if (!it) throw fail(404, "Not found");
+      if (!who.owner && (!it.claimedBy || it.claimedBy.id !== who.id)) throw fail(403, "استلم الطلب أول", { noPerm: true });
+      before = { status: it.status, deposit: it.deposit };
+      if (b.deposit != null) it.deposit = !!b.deposit;
+      if (b.status && ["pending", "approved", "done", "rejected"].includes(b.status) && b.status !== it.status) {
+        const counted = (s) => s === "approved" || s === "done";
+        if (counted(b.status) && !counted(it.status)) {
+          if (!it.deposit) throw fail(409, "لازم يتأكد دفع العربون قبل الاعتماد");
+          const taken = bkTaken(d);
+          if (taken >= d.settings.capacity) throw fail(409, "تم الاكتفاء بالعدد، ما في أماكن");
+          it.seq = taken + 1;
+          it.price = it.seq <= d.settings.promoCount ? d.settings.promoPrice : d.settings.price;
+          it.approvedAt = new Date().toISOString();
+        }
+        if (!counted(b.status)) { it.seq = null; it.price = null; }
+        it.status = b.status;
+      }
+      if (b.note != null) it.staffNote = str(b.note, 1000);
+      it.updatedAt = new Date().toISOString();
+    });
+    await audit(who, req, "booking_update", `#${id} ${it.name}`, diffOf(before, { status: it.status, deposit: it.deposit }));
+    return send(res, 200, bkView(it, who));
+  }
+  throw fail(405, "Method not allowed");
 }
 
 // ---------- users (students) ----------
@@ -1212,6 +1313,7 @@ module.exports = async (req, res) => {
         throw fail(404, "Not found");
       }
 
+      case "booking": return await bookingsRoute(req, res, parts);
       case "contact": {
         const id = numId();
         if (req.method === "POST" && id == null) {
