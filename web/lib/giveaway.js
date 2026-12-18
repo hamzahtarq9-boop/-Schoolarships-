@@ -4,7 +4,8 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { load, update } = require("./store");
+const store = require("./store");
+const { load, update, canWrite, canList, StorePausedError } = store;
 
 // ---------- settings (edit here for the next giveaway) ----------
 const GIVEAWAY = {
@@ -34,6 +35,7 @@ const blobBackend = () => {
   const { put, get, list, head, BlobNotFoundError } = require("@vercel/blob");
   return {
     async create(name, data) {
+      if (!canWrite("user")) throw new StorePausedError();
       try {
         await put(name, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false });
         return true;
@@ -51,6 +53,8 @@ const blobBackend = () => {
       return JSON.parse(await new Response(r.stream).text());
     },
     async names() {
+      // list() is an Advanced Operation: only when Blob writes are fully on (BLOB_WRITES=on).
+      if (!canList()) throw new StorePausedError("قائمة المشاركين متوقفة مؤقتاً لتوفير عمليات التخزين");
       const out = [];
       let cursor;
       do {
@@ -78,23 +82,71 @@ const fileBackend = (root) => {
     },
   };
 };
-const backend = process.env.LOCAL_STORE_DIR ? fileBackend(process.env.LOCAL_STORE_DIR) : blobBackend();
+// Supabase (STORE_BACKEND=supabase): table giveaway_entries. An entry not moved yet is looked up
+// on Vercel Blob (read only); lib/migrate.js copies all old entries.
+const userOf = (name) => Number((String(name).match(/u(\d+)\.json$/) || [])[1]);
+const supabaseBackend = () => {
+  const sb = require("./supabase").giveaway;
+  let blob = null;
+  const old = () => (process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_OIDC_TOKEN ? (blob = blob || blobBackend()) : null);
+  return {
+    async create(name, data) {
+      const id = userOf(name);
+      if (old() && await old().exists(name).catch(() => false)) return false; // already entered before the move
+      const r = await sb.enter(GIVEAWAY.id, id, data);
+      return !!(r && r.created);
+    },
+    async exists(name) {
+      if (await sb.get(GIVEAWAY.id, userOf(name))) return true;
+      return old() ? old().exists(name) : false;
+    },
+    async read(name) {
+      const r = await sb.get(GIVEAWAY.id, userOf(name));
+      return r || (old() ? old().read(name) : null);
+    },
+    async names() { return (await sb.entries(GIVEAWAY.id)).map((e) => fileOf(e.userId)); },
+    count: () => sb.count(GIVEAWAY.id),
+    all: () => sb.entries(GIVEAWAY.id),
+  };
+};
+const backend = process.env.LOCAL_STORE_DIR ? fileBackend(process.env.LOCAL_STORE_DIR)
+  : store.BACKEND_KIND === "supabase" ? supabaseBackend() : blobBackend();
 
-// Participant count, cached briefly (shown publicly).
-let countCache = { n: 0, at: 0 };
+// Participant count (shown publicly). Once the giveaway is closed the number cannot change:
+// it is taken from the draw result (poolSize) and never listed again. While open it is cached briefly.
+let countCache = { n: null, at: 0 };
 async function count() {
-  if (Date.now() - countCache.at > 20000) countCache = { n: (await backend.names()).length, at: Date.now() };
+  const closed = status() === "closed";
+  if ((countCache.n != null && closed) || Date.now() - countCache.at < 60000) return countCache.n;
+  if (closed) {
+    const r = await result().catch(() => null);
+    const pool = r && (r.winners || []).map((w) => w.poolSize).filter(Number.isFinite);
+    if (pool && pool.length) { countCache = { n: Math.max(...pool), at: Date.now() }; return countCache.n; }
+  }
+  try { countCache = { n: backend.count ? await backend.count() : (await backend.names()).length, at: Date.now() }; }
+  catch (e) { countCache.at = Date.now(); if (!(e instanceof StorePausedError)) console.error("giveaway count failed", e.message); }
   return countCache.n;
 }
 
 async function enter(user, { phone, level }) {
   const entry = { userId: user.id, name: user.name, email: user.email, phone, level, at: new Date().toISOString() };
   const created = await backend.create(fileOf(user.id), entry);
-  if (created) countCache.n++;
+  if (created && countCache.n != null) countCache.n++;
+  enteredMemo.set(user.id, true);
   return { created, entry: created ? entry : await backend.read(fileOf(user.id)) };
 }
-const hasEntered = (userId) => backend.exists(fileOf(userId));
+// head() is a Simple Operation; the answer is remembered per instance (it only changes by entering).
+const enteredMemo = new Map();
+async function hasEntered(userId) {
+  if (enteredMemo.has(userId)) return enteredMemo.get(userId);
+  let v;
+  try { v = await backend.exists(fileOf(userId)); }
+  catch (e) { console.error("giveaway hasEntered failed", e.message); return null; }
+  if (v || status() === "closed") enteredMemo.set(userId, v);
+  return v;
+}
 async function entries() {
+  if (backend.all) return (await backend.all()).filter(Boolean).sort((a, b) => a.at.localeCompare(b.at));
   const names = await backend.names();
   const out = [];
   for (let i = 0; i < names.length; i += 25) out.push(...(await Promise.all(names.slice(i, i + 25).map((n) => backend.read(n).catch(() => null)))));

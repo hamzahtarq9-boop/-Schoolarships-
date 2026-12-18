@@ -1090,7 +1090,7 @@
     document.title = "سحب منح بلس الكبير 🎁 | منح بلس";
     const css = document.getElementById("gwCss") ? null : new Promise((ok) => { const l = document.createElement("link"); l.id = "gwCss"; l.rel = "stylesheet"; l.href = "/giveaway.css?v=1"; l.onload = l.onerror = ok; document.head.appendChild(l); });
     if (!window.GIVEAWAY) {
-      gwLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/giveaway.js?v=1")).catch((e) => { gwLoading = null; throw e; });
+      gwLoading ||= (window.React ? Promise.resolve() : loadScript("/vendor/react18-htm.js?v=1")).then(() => loadScript("/giveaway.js?v=2")).catch((e) => { gwLoading = null; throw e; });
       await gwLoading;
     }
     await css;
@@ -1598,6 +1598,68 @@
     bookings: "bookings", push: "notify", giveaway: "giveaway", admins: "owner", log: "owner", password: null };
   const canTab = (k) => { const p = TAB_PERM[k]; return !p || (p === "owner" ? adminMe.owner : adminMe.perms.includes(p)); };
   const canDo = (p) => !!adminMe && adminMe.perms.includes(p);
+  // Owner only (activity log tab): move the old Vercel Blob data into the Supabase database.
+  const dbPanel = () => `
+    <div id="dbPanel" style="border:1px solid var(--border,#ddd);border-radius:12px;padding:14px;margin:0 0 16px">
+      <h3 style="margin:0 0 6px">🗄️ قاعدة البيانات (Supabase)</h3>
+      <p id="dbState" style="margin:0 0 10px;opacity:.8">…</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="dbConn">🩺 فحص الربط</button>
+        <button class="btn btn-ghost btn-sm" id="dbCheck">🔍 فحص بدون نقل</button>
+        <button class="btn btn-primary btn-sm" id="dbMove">📦 انقل البيانات من Blob</button>
+      </div>
+      <div id="dbOut" style="margin-top:10px;font-size:.9rem"></div>
+    </div>`;
+  const DB_ACTION = { "copied": "✅ اتنقل", "replaced": "✅ استُبدل", "already in database": "✔️ موجود بالقاعدة", "would copy": "⏳ جاهز للنقل",
+    "would replace": "⏳ رح يُستبدل", "empty on Blob": "— فاضي", "error": "❌ خطأ" };
+  function dbReport(r) {
+    const n = (o) => (o ? Object.values(o).reduce((t, x) => t + x, 0) : "—");
+    // "ناقص" = old Blob items not found in the database (0 means everything old is there, even if new items were added since).
+    const miss = (d) => (d.missing ? n(d.missing) : "—");
+    const rows = r.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${n(d.blob)}</td><td>${n(d.db)}</td><td>${miss(d)}</td><td>${DB_ACTION[d.action] || esc(d.action)}${d.match === false && !(d.missing && n(d.missing) === 0) ? " ⚠️ مختلف" : d.match === false ? " (فيه إضافات جديدة)" : ""}${d.error ? " " + esc(d.error) : ""}</td></tr>`)
+      .concat(r.giveaway.map((g) => `<tr><td>السحب ${esc(g.id)}</td><td>${g.blob}</td><td>${g.db == null ? "—" : g.db}</td><td>${g.db == null ? "—" : Math.max(0, g.blob - g.db)}</td><td>${g.errors ? "❌ " + g.errors : g.db != null && g.db >= g.blob ? "✅" : "⏳"}</td></tr>`));
+    const verdict = !r.ok ? "⚠️ في أخطاء، شوف الجدول." : r.complete ? "✅ كل البيانات القديمة موجودة بالقاعدة. بتقدر تحط STORE_BACKEND=supabase." : r.write ? "⏳ النقل مش كامل، شوف عمود ناقص." : "🔍 هاد فحص بس، ما انكتب إشي.";
+    return `<p>${verdict}</p>
+      <div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><tr><th>الملف</th><th>عناصر Blob</th><th>عناصر القاعدة</th><th>ناقص</th><th>الحالة</th></tr>${rows.join("")}</table></div>`;
+  }
+  const yn = (b) => (b ? "✅" : "❌");
+  const KEY_KIND = { secret: "سري sb_secret_ ✅", legacy_service_role: "service_role القديم ✅", publishable: "عام ❌ (لازم السري)", legacy_anon: "anon العام ❌ (لازم السري)", missing: "مش موجود ❌", unknown: "شكله غلط ❌" };
+  function connReport(c) {
+    const t = c.tables ? Object.entries(c.tables).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v == null ? "❌ مش موجود" : v}</td></tr>`).join("") : "";
+    return `<p><b>${c.ok ? "✅ الربط جاهز" : "⚠️ في إشي ناقص"}</b></p>
+      <ul style="margin:6px 0;padding-inline-start:18px">
+        <li>SUPABASE_URL: ${yn(c.env.SUPABASE_URL)}${c.env.SUPABASE_URL && !c.env.SUPABASE_URL_looks_right ? " (شكله غلط)" : ""}</li>
+        <li>المفتاح: ${KEY_KIND[c.env.key_kind] || esc(c.env.key_kind)}</li>
+        <li>STORE_BACKEND: ${esc(c.env.STORE_BACKEND)} · BLOB_WRITES: ${esc(c.env.BLOB_WRITES)} · BLOB_READ_WRITE_TOKEN: ${yn(c.env.BLOB_READ_WRITE_TOKEN)}</li>
+        <li>الاتصال بالقاعدة: ${c.connection.ok ? "✅ " + c.connection.ms + "ms" : "❌" + (c.connection.error ? " " + esc(c.connection.error) : "")}</li>
+        <li>ملف schema.sql: ${c.schema.version == null ? "—" : c.schema.version === c.schema.expected ? "✅ نسخة " + c.schema.version : "⚠️ نسخة " + c.schema.version + " والمطلوب " + c.schema.expected}</li>
+        <li>مقفلة عن المتصفح: ${c.connection.ok ? yn(!c.schema.rls_off.length && !c.schema.open_to_browser.length) : "—"}</li>
+      </ul>
+      ${c.advice.length ? `<p>${c.advice.map(esc).join("<br>")}</p>` : ""}
+      ${t ? `<details><summary>عدد الصفوف بكل جدول</summary><table style="width:100%;border-collapse:collapse">${t}</table></details>` : ""}`;
+  }
+  function bindDb() {
+    const out = $("#dbOut"), state = $("#dbState");
+    if (!out) return;
+    fetch("/api/health").then((r) => r.json()).then((h) => {
+      const s = h.storage || {};
+      state.textContent = s.backend === "supabase" ? (s.reachable === false ? "الموقع مضبوط على قاعدة البيانات، بس القاعدة مش راضية ترد ⚠️ اضغط 🩺 فحص الربط." : "الموقع شغّال الآن على قاعدة البيانات ✅") : `الموقع شغّال الآن على Vercel Blob (الحفظ: ${s.writes || "?"}). انقل البيانات، وبعدها حط STORE_BACKEND=supabase في Vercel.`;
+    }).catch(() => {});
+    const run = async (write) => {
+      if (write && !confirm("نقل نسخة من بيانات Blob للقاعدة؟ ما رح ينحذف إشي من Blob، والملفات الموجودة بالقاعدة بتضل زي ما هي.")) return;
+      out.textContent = "⏳ لحظة…";
+      try { out.innerHTML = dbReport(await api("/migrate", write ? { method: "POST", auth: true, body: JSON.stringify({ write: true }) } : { auth: true })); }
+      catch (err) { out.textContent = "❌ " + ((err.data && (err.data.error || err.data.message)) || err.message || err); }
+    };
+    $("#dbConn").onclick = async () => {
+      out.textContent = "⏳ لحظة…";
+      try { out.innerHTML = connReport(await api("/dbcheck", { auth: true })); }
+      catch (err) { out.textContent = "❌ " + ((err.data && (err.data.error || err.data.message)) || err.message || err); }
+    };
+    $("#dbCheck").onclick = () => run(false);
+    $("#dbMove").onclick = () => run(true);
+  }
+
   async function Admin(tab) {
     if (!adminToken()) return AdminLogin();
     app.innerHTML = skeleton(3);
@@ -1772,7 +1834,7 @@
       </form>`;
 
     if (tab === "admins") body = adminsView(admins);
-    if (tab === "log") body = logView(logs.items, admins.items);
+    if (tab === "log") body = dbPanel() + logView(logs.items, admins.items);
 
     app.innerHTML = `
       <div class="container admin-wrap page-enter">
@@ -1784,6 +1846,7 @@
 
     $("#logout").onclick = () => { localStorage.removeItem("adminToken"); adminMe = null; store.scholarships = store.news = null; AdminLogin(); };
     if (tab === "admins") bindAdmins(admins);
+<<<<<<< HEAD
     if (tab === "bookings") {
       const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); Admin("bookings"); } catch (e) { toast((e.data && e.data.message) || (e.message === "noperm" ? "ما عندك صلاحية" : "صار خطأ"), 4000); Admin("bookings"); } };
       const f = $("#bkSet"); if (f) f.onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); d.open = f.open.checked; act(() => api("/booking/settings", { method: "PATCH", auth: true, body: JSON.stringify(d) }), "انحفظت الإعدادات"); };
@@ -1793,6 +1856,9 @@
       $$("[data-bkdel]").forEach((b) => (b.onclick = () => confirm("حذف الحجز نهائياً؟") && act(() => api(`/booking/${b.dataset.bkdel}`, { method: "DELETE", auth: true }), "انحذف")));
     }
     if (tab === "log") bindLog(logs.items, admins.items);
+=======
+    if (tab === "log") { bindLog(logs.items, admins.items); bindDb(); }
+>>>>>>> 22ce5e1c919997e9a41b7c06bb833f1c801c86d8
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
     const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team", volcerts: "/volcert" }[tab];
     const items = tab === "scholarships" ? sch : news;
@@ -2607,8 +2673,16 @@
       if (sub) { await api("/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
       localStorage.removeItem("pushOn");
     }
-    // Keep the server copy fresh (levels can change, browsers rotate subscriptions).
-    if (ok && Notification.permission === "granted") current().then((s) => s && save(s).catch(() => {})).catch(() => {});
+    // Keep the server copy fresh (levels can change, browsers rotate subscriptions), but at most once a
+    // week per browser, or when the subscription or levels changed. (Saving on every page load used up
+    // the storage write quota.)
+    if (ok && Notification.permission === "granted") current().then((s) => {
+      if (!s) return;
+      const sig = s.endpoint + "|" + levels().join(",") + "|" + (user ? user.id : "");
+      let last = {}; try { last = JSON.parse(localStorage.getItem("pushSync") || "{}"); } catch {}
+      if (last.sig === sig && Date.now() - (last.at || 0) < 7 * 864e5) return;
+      save(s).then(() => localStorage.setItem("pushSync", JSON.stringify({ sig, at: Date.now() }))).catch(() => {});
+    }).catch(() => {});
     return { ok, isIOS, standalone, state, enable, disable, key };
   })();
 

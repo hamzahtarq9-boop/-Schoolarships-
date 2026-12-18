@@ -36,8 +36,16 @@ The production site runs on **Vercel** from the `web/` folder: fast, always on, 
 - `web/public/`: the website (HTML/CSS/JS, logo).
 - `web/api/index.js`: the API (scholarships, news, contact, admin login), one Vercel function.
 - Data is stored as JSON in a **private Vercel Blob store** (`tawjihi-channel-data`). No database server to maintain.
-- Vercel env vars: `BLOB_READ_WRITE_TOKEN` (set automatically by the Blob store), `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (used only when the admin account is first created; change the password later from the dashboard).
+- Vercel env vars: `BLOB_READ_WRITE_TOKEN` (set automatically by the Blob store), `BLOB_WRITES` (see below), `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (used only when the admin account is first created; change the password later from the dashboard).
 - Admin panel: `/#/admin`.
+- **Blob quota switch (`BLOB_WRITES`)**: the Hobby plan allows 2,000 Blob Advanced Operations a month (put / copy / list, and browsing the store in the Vercel dashboard). If it runs out, Blob is blocked for 30 days, so writes are **paused by default**:
+  - `BLOB_WRITES=off` (default, also when not set): nothing is written or listed on Blob. The site keeps reading (memory cache, `BLOB_CACHE_SECONDS`, default 300). Scholarships/news added in `lib/imports.js` still appear (added in memory with fixed ids). Sign-up, favourites, contact form, volunteer form, ratings, certificate requests and admin edits answer "الحفظ متوقف مؤقتاً". Translation cache, activity log and admin last-login are kept in memory only. Import notifications wait.
+  - `BLOB_WRITES=essential`: saves a person asks for work again; automatic saves stay in memory.
+  - `BLOB_WRITES=on`: everything as before (giveaway entry listing included).
+  - To change it: Vercel > tawjihi-scholarships > Settings > Environment Variables, set `BLOB_WRITES`, then Redeploy.
+  - If Blob cannot be reached, reads fall back to the last copy in memory, then `web/data/<name>.json`, then starter content; `/api/health` shows `storage`.
+  - Moving to a database (e.g. Supabase) or static files later: add a backend in `web/lib/store.js` with `read`/`write` (see the comment at the top), or set `STORE_BACKEND=static` with JSON files in `web/data/`.
+- **Supabase database (`STORE_BACKEND=supabase`)**: the long-term fix for the Blob limit. Tables: `web/supabase/schema.sql`; code: `web/lib/supabase.js`; moving the old data: owner dashboard > 📜 activity log > 🗄️ (or `web/scripts/migrate-to-supabase.js`). Step by step (Arabic): `web/supabase/README.md`. Env vars: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `STORE_BACKEND=supabase` (keep `BLOB_READ_WRITE_TOKEN` until the move is done). Checks that never print a key: owner dashboard button 🩺 (`GET /api/dbcheck`), `web/supabase/verify.sql`, and `npm run check:supabase` (`--compare` to compare with Blob).
 - Local preview: `cd web && npm install && node dev-server.js` (data kept in `web/.local-data`, admin password `admin12345`).
 
 The Spring Boot code under `src/` is the earlier version of the API and is no longer deployed.

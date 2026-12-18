@@ -132,7 +132,8 @@ async function translate(list, lang, { html = false } = {}) {
     }
     if (Object.keys(fresh).length) {
       Object.assign(c, fresh);
-      await update(cacheName(lang), () => ({}), (d) => { Object.assign(d, fresh); }).catch((e) => console.error("i18n cache save failed", e));
+      // Background save: kept in memory only while Blob writes are paused (BLOB_WRITES=off/essential).
+      await update(cacheName(lang), () => ({}), (d) => { Object.assign(d, fresh); }, { kind: "background" }).catch((e) => console.error("i18n cache save failed", e));
     }
   }
   return { map, complete };
