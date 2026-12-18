@@ -201,7 +201,7 @@ async function audit(who, req, action, target, details) {
   } catch (e) { console.error("audit failed", e); }
 }
 
-// ---------- application-service bookings (5 applications + CV + motivation letter + language pledge) ----------
+// ---------- application-service bookings (one scholarship application + CV + motivation letter + language pledge) ----------
 const BOOKINGS = "bookings";
 const initBookings = () => ({ nextId: 1, items: [], settings: { capacity: 7, price: 80, promoCount: 3, promoPrice: 50, deposit: 20, open: true } });
 const bkTaken = (d) => d.items.filter((x) => x.status === "approved" || x.status === "done").length;

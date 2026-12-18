@@ -331,14 +331,14 @@
     el.innerHTML = `
       <div class="bk-head"><span class="bk-badge">${p.open ? "🔥 الحجز مفتوح · أماكن محدودة" : "⛔ تم الاكتفاء بالعدد حالياً"}</span>
         <h2>🎓 خدمة التقديم على المنح</h2>
-        <p>منقدّم عنك على <b>5 منح</b>، ومنجهّزلك الملف كامل: <b>سيرة ذاتية احترافية</b> + <b>رسالة دافع</b> + <b>تعهد لغة</b>.</p></div>
+        <p>منقدّم عنك على <b>منحة وحدة</b>، ومنجهّزلك الملف كامل: <b>سيرة ذاتية احترافية</b> + <b>رسالة دافع</b> + <b>تعهد لغة</b>.</p></div>
       <div class="bk-price">
         <div class="bk-p ${p.promoLeft ? "on" : "off"}"><small>عرض أول ${p.promoCount} طلاب</small><b>${p.promoPrice} ₪</b>${p.promoLeft ? `<em>باقي ${p.promoLeft}</em>` : "<em>خلص العرض</em>"}</div>
-        <div class="bk-p"><small>السعر العادي</small><b>${p.price} ₪</b><em>لـ 5 طلبات</em></div>
+        <div class="bk-p"><small>السعر العادي</small><b>${p.price} ₪</b><em>للتقديم على منحة وحدة</em></div>
         <div class="bk-p"><small>عربون تثبيت الحجز</small><b>${p.deposit} ₪</b><em>من أصل الرسوم</em></div>
       </div>
       <div class="bk-seats"><div><span>المقاعد المحجوزة</span><b>${p.taken} / ${p.capacity}</b></div><i><em style="width:${pct}%"></em></i>${p.open ? `<small>باقي <b>${p.remaining}</b> ${p.remaining === 1 ? "مكان" : "أماكن"}</small>` : ""}</div>
-      <ul class="bk-incl"><li>✅ تقديم على 5 منح تختارها معنا</li><li>✅ CV احترافي (أكاديمي / Europass)</li><li>✅ رسالة دافع مخصصة</li><li>✅ تعهد لغة بالصيغة الرسمية</li></ul>
+      <ul class="bk-incl"><li>✅ تقديم على منحة وحدة تختارها معنا</li><li>✅ CV احترافي (أكاديمي / Europass)</li><li>✅ رسالة دافع مخصصة</li><li>✅ تعهد لغة بالصيغة الرسمية</li></ul>
       ${p.open ? `<button class="btn btn-gold bk-go" id="bkGo">📝 احجز مكانك الآن</button><p class="muted bk-note">الحجز بيتثبت بعد دفع عربون ${p.deposit} ₪، والأماكن بتنحسب حسب ترتيب تثبيت الحجز.</p>`
         : `<p class="bk-full">تم الاكتفاء بالعدد حالياً. تابع قنواتنا عشان تعرف أول ما نفتح دفعة جديدة 💚</p>`}`;
     const go = $("#bkGo"); if (!go) return;
@@ -350,7 +350,7 @@
         <div><label>رقم الواتساب *</label><input class="field" name="phone" type="tel" dir="ltr" required maxlength="25" placeholder="+970 59..."></div></div>
         <div class="form-row"><div><label>المرحلة</label><select class="field" name="level"><option>بكالوريوس (توجيهي)</option><option>ماجستير</option><option>دكتوراه</option></select></div>
         <div><label>الإيميل (اختياري)</label><input class="field" name="email" type="email" dir="ltr" maxlength="200" value="${esc(user ? user.email || "" : "")}"></div></div>
-        <div><label>المنح أو الدول اللي بدك تقدّم عليها</label><input class="field" name="target" maxlength="300" placeholder="مثال: هنغاريا، تركيا، UCD..."></div>
+        <div><label>المنحة اللي بدك تقدّم عليها</label><input class="field" name="target" maxlength="300" placeholder="مثال: منحة هنغاريا"></div>
         <div><label>ملاحظات (معدلك، تخصصك، شهادة لغة...)</label><textarea class="field" name="notes" maxlength="1500"></textarea></div>
         <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
         <button class="btn btn-gold" style="width:100%">احجز مكاني</button></form>`;
@@ -1846,7 +1846,6 @@
 
     $("#logout").onclick = () => { localStorage.removeItem("adminToken"); adminMe = null; store.scholarships = store.news = null; AdminLogin(); };
     if (tab === "admins") bindAdmins(admins);
-<<<<<<< HEAD
     if (tab === "bookings") {
       const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); Admin("bookings"); } catch (e) { toast((e.data && e.data.message) || (e.message === "noperm" ? "ما عندك صلاحية" : "صار خطأ"), 4000); Admin("bookings"); } };
       const f = $("#bkSet"); if (f) f.onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); d.open = f.open.checked; act(() => api("/booking/settings", { method: "PATCH", auth: true, body: JSON.stringify(d) }), "انحفظت الإعدادات"); };
@@ -1855,10 +1854,7 @@
       $$("[data-bst]").forEach((b) => (b.onchange = () => act(() => api(`/booking/${b.dataset.bst}`, { method: "PATCH", auth: true, body: JSON.stringify({ status: b.value }) }), "تم التحديث")));
       $$("[data-bkdel]").forEach((b) => (b.onclick = () => confirm("حذف الحجز نهائياً؟") && act(() => api(`/booking/${b.dataset.bkdel}`, { method: "DELETE", auth: true }), "انحذف")));
     }
-    if (tab === "log") bindLog(logs.items, admins.items);
-=======
     if (tab === "log") { bindLog(logs.items, admins.items); bindDb(); }
->>>>>>> 22ce5e1c919997e9a41b7c06bb833f1c801c86d8
     $$("[data-tab]").forEach((b) => (b.onclick = () => Admin(b.dataset.tab)));
     const path = { scholarships: "/scholarships", news: "/announcements", messages: "/contact", users: "/users", ratings: "/ratings", team: "/team", volcerts: "/volcert" }[tab];
     const items = tab === "scholarships" ? sch : news;
