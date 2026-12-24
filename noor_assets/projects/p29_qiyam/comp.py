@@ -1,6 +1,7 @@
 # P29 «قيام الليل في الشتاء» — compositor over Blender plates
 import sys, os, math, functools, subprocess
 import numpy as np, cv2
+sys.path.insert(0, '/home/user/-Schoolarships-/.claude/skills/3d-compositing-color-grade/scripts'); import grade as SG
 from PIL import Image, ImageDraw, ImageFont
 W, H, FPS = 1080, 1920, 30
 D = os.path.dirname(os.path.abspath(__file__)); A = '/home/user/-Schoolarships-/noor_assets/'
@@ -75,6 +76,14 @@ def cam(img, u, z0=1.0, z1=1.08, fx=540, fy=960, dx=0, dy=0):
     z = z0 + (z1 - z0) * u
     M = np.float32([[z, 0, (1 - z) * fx + dx * u], [0, z, (1 - z) * fy + dy * u]])
     return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+@functools.lru_cache(maxsize=8)
+def char(name):
+    im = cv2.imread(D + '/char/' + name + '.png'); return cv2.resize(im, (W, H))[..., ::-1].astype(np.float32) / 255
+@functools.lru_cache(maxsize=2)
+def winmask(dawn=False):
+    m = np.zeros((H, W), np.float32); cv2.rectangle(m, (660, 20), (1080, 700 if dawn else 950), 1.0, -1)
+    return cv2.GaussianBlur(m, (0, 0), 25)
+CHAR_SC = ('prayer_wide', 'prayer_close', 'prayer_wide2', 'dawn')
 # ---------------- fx
 R = np.random.default_rng(29)
 FLAKES = np.stack([R.uniform(0, W, 420), R.uniform(0, H, 420), R.uniform(40, 160, 420), R.uniform(1.2, 4.5, 420), R.uniform(0, 6.28, 420)], 1)
@@ -191,26 +200,30 @@ def scene(name, t, a, b):
         img = cam(plate('wudu'), u, 1.0, 1.08, 640, 900); hx, hy = hot('wudu')
         drops(img, t, hx - 120, hy + 10, 0.9); wisps(img, t, 520, 900, 0.6, cold=True)
     elif name in ('prayer_wide', 'prayer_wide2', 'dawn'):
-        pl = 'prayer_wide_dawn' if name == 'dawn' else 'prayer_wide'; p = plate(pl); hx, hy = hot('prayer_wide')
-        fl = flicker(t); img = cam(p, u, 1.0 if name != 'prayer_wide2' else 1.1, 1.1 if name != 'prayer_wide2' else 1.2, hx - 150, hy - 200)
-        img *= (0.92 + 0.08 * fl)
-        z = 1.0 + 0.1 * u if name != 'prayer_wide2' else 1.1 + 0.1 * u
-        sx, sy = 520, 1180
-        seq = SHSEQ if name != 'dawn' else [(53.0, 'dua')]
-        shadow(img, t, seq, (sx - (hx - 150)) * z + (hx - 150), (sy - (hy - 200)) * z + (hy - 200), 1.25 * z, 1.0, 1 + (fl - 1) * 0.5)
+        fl = flicker(t)
+        if name == 'prayer_wide':
+            img = cam(char('stand'), ease(u), 1.0, 1.09, 520, 700)
+        elif name == 'dawn':
+            img = cam(char('dua'), ease(u), 1.0, 1.08, 560, 760)
+        else:   # ruku -> sujud, same room so the crossfade reads as one motion
+            k = ease(seg(t, 43.55, 44.15))
+            img = cam(char('ruku') * (1 - k) + char('sujud') * k, u, 1.0, 1.1, 560, 1150)
+        img *= 1 + 0.06 * (fl - 1)
+        radial_glow(img, 100, 1380, 230, (1.0, 0.62, 0.28), 0.10 * fl)
+        if name != 'dawn': snow(img, t, 0.9, 50, mask=winmask())
         if name == 'prayer_wide2':
-            kj = seg(t, 41.0, 42.0) * (1 - seg(t, 44.2, 44.8)); radial_glow(img, 540, 400, 420, (1.0, 0.78, 0.4), 0.35 * kj)
-            kf = seg(t, 45.4, 45.9) * (1 - seg(t, 47.5, 48.3)); img *= np.array([1 - 0.25 * kf, 1 - 0.1 * kf, 1 + 0.1 * kf], np.float32)
-        motes(img, t, hx, hy - 200, 0.7, 50, 400)
-        if name == 'dawn': radial_glow(img, 540, 300, 600, (1.0, 0.75, 0.5), 0.18 * u)
+            kj = seg(t, 41.0, 42.0) * (1 - seg(t, 44.2, 44.8)); radial_glow(img, 540, 400, 420, (1.0, 0.78, 0.4), 0.30 * kj)
+            kf = seg(t, 45.4, 45.9) * (1 - seg(t, 47.5, 48.3)); img *= np.array([1 - 0.2 * kf, 1 - 0.08 * kf, 1 + 0.1 * kf], np.float32)
+        motes(img, t, 400, 900, 0.6, 50, 500)
+        if name == 'dawn': radial_glow(img, 900, 450, 500, (1.0, 0.72, 0.45), 0.16 * u)
     elif name == 'prayer_close':
-        p = plate('prayer_close'); hx, hy = hot('prayer_close')
-        img = cam(p, u, 1.0, 1.12, hx, hy) * (0.92 + 0.08 * flicker(t))
+        img = cam(char('close'), ease(u), 1.0, 1.1, 600, 640) * (0.95 + 0.05 * flicker(t))
+        snow(img, t, 0.6, 40, mask=winmask())
         r = np.random.default_rng(6); lay = np.zeros((H, W), np.float32)
-        for i in range(70):
-            v = (t * 0.12 + r.random()) % 1; x = r.uniform(150, 930) + math.sin(t + i) * 15; y = 1500 - v * 1300
+        for i in range(60):
+            v = (t * 0.12 + r.random()) % 1; x = r.uniform(150, 930) + math.sin(t + i) * 15; y = 1700 - v * 1500
             cv2.circle(lay, (int(x), int(y)), int(r.uniform(2, 4)), math.sin(v * math.pi), -1, cv2.LINE_AA)
-        img += cv2.GaussianBlur(lay, (0, 0), 1.5)[..., None] * np.array([1.0, 0.85, 0.55], np.float32) * 0.8
+        img += cv2.GaussianBlur(lay, (0, 0), 1.5)[..., None] * np.array([1.0, 0.85, 0.55], np.float32) * 0.7
     elif name == 'witness':
         p = plate('town_wide'); hx, hy = hot('town_wide')
         img = cam(p, u, 1.0, 1.15, hx, hy); snow(img, t, 0.7, 60)
@@ -262,13 +275,15 @@ def frame(fi):
     if t >= VOICE_END - 0.5 and t < VOICE_END: pass
     # gold flash for أشهدكم
     fk = seg(t, 50.45, 50.55) * (1 - seg(t, 50.55, 51.1))
+    img = SG.halation(SG.bloom(img, 0.82, 20, 0.16), 0.78, 16, 0.22)
     img = grade(img) * vign() + fk * 0.5 * np.array([1.0, 0.85, 0.55], np.float32)
     # captions
     if t < VOICE_END:
         for (c0, c1, s, keys, e) in CAP:
             if c0 - 0.05 <= t < c1 + 0.25:
-                ko = 1 - seg(t, c1, c1 + 0.25); backing(img, 280, 520, ko)
-                tmp = img.copy(); ar_line(tmp, s, 360, 68, t, c0, c1 - c0, keys); en_line(tmp, e, 470, 40, seg(t, c0 + 0.3, c0 + 0.7))
+                low = SC[i][2] in CHAR_SC; ya, ye = (1330, 1440) if low else (360, 470)
+                ko = 1 - seg(t, c1, c1 + 0.25); backing(img, ya - 80, ye + 50, ko * (1.25 if low else 1))
+                tmp = img.copy(); ar_line(tmp, s, ya, 68, t, c0, c1 - c0, keys); en_line(tmp, e, ye, 40, seg(t, c0 + 0.3, c0 + 0.7))
                 img = img * (1 - ko) + tmp * ko
         if 50.45 <= t < 53.0:   # «أشهدكم» hero
             ko = 1 - seg(t, 52.75, 53.0); backing(img, 300, 640, ko)

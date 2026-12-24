@@ -26,7 +26,7 @@ description: Plan and build 3D cinematic scenes for a vertical 9:16 Reel — sho
 - Camera height: eye level 1.4–1.6 m for interiors; low 0.4–0.6 m for "humble/sacred" props (prayer mat, lantern); high 7–14 m for "the whole town/ummah".
 - Moves: dolly-in 8–12 % over the shot; one move per shot; never reverse direction between adjacent shots.
 - Lighting continuity: one motivated warm key (lantern/candle 1800–2200 K, `(1.0,0.62,0.28)`), one cool fill (moon `(0.45,0.6,1.0)`), key:fill 4:1 at night. Exposure (AgX) 0.5–0.7 for night. Same light rig across all shots of one location.
-- Characters: brand rule — no faces. Show a person as a **shadow on a wall**, silhouette, hands, or implied (empty bed, footprints). Never depict prophets/angels/Allah.
+- Characters: use the approved character in `noor_assets/character/CHARACTER.md` (consistent face, reference images, prompt descriptor). Never depict prophets/angels/Allah.
 - Vertical composition: subject in the middle third (y 700–1450); top 230–700 kept calm for captions.
 
 ## Failure modes → fix
