@@ -1,0 +1,11 @@
+from comp import *
+p = plate('prayer_wide'); hx, hy = hot('prayer_wide')
+img = cam(p, 0.0, 1.06, 1.06, hx - 150, hy - 200)
+z = 1.06; shadow(img, 99, [(0, 'sujud')], (520 - (hx - 150)) * z + (hx - 150), (1180 - (hy - 200)) * z + (hy - 200), 1.25 * z, 1.0)
+motes(img, 3.0, hx, hy - 200, 0.8, 60, 400); radial_glow(img, hx, hy, 260, (1.0, 0.7, 0.35), 0.08)
+img = grade(img) * vign(); backing(img, 260, 700, 1.0)
+ar_line(img, 'تترك دِفا فراشك', 380, 120, 9, 0, 0.01, keys=('دِفا',), kind='rq', glow=0.5, col=CREAM)
+ar_line(img, 'الليلة، لله؟', 540, 120, 9, 0, 0.01, keys=('لله؟',), kind='rq', glow=0.6, col=LGOLD)
+en_line(img, 'Would you leave a warm bed tonight, for Allah?', 660, 44, 1)
+over(img, logo_s(140), W - 246, 108, 0.9)
+Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8)).save('../delivery24/cover.jpg', quality=93)
