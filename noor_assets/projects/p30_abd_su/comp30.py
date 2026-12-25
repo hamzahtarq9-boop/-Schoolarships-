@@ -182,7 +182,12 @@ def scene(n, t, a, b):
         pop(img, 'لا تنتظر النداء', 540, 940, 95, CRc, t, VOICE_END + 0.5, wght=600)
         pop(img, 'كُن السابق', 540, 1100, 170, WHc, t, VOICE_END + 0.9, shadow=True)
         en(img, "Don't wait to be called — be the one who comes first", 1270, t, VOICE_END + 1.3, CRc)
-        pop(img, 'شارِك تُؤجَر  •  @noor.wasakina', 540, 1420, 46, CRc, t, VOICE_END + 1.8, wght=500)
+        pop(img, 'شارِك تُؤجَر', 540, 1400, 54, CRc, t, VOICE_END + 1.8, wght=600)
+        k3 = eout(seg(t, VOICE_END + 2.1, VOICE_END + 2.5))
+        if k3 > 0:
+            im = txt('@noor.wasakina', 44, CRc, kind='en'); pw = im.shape[1] + 50
+            cv2.rectangle(img, (540 - pw // 2, 1470), (540 + pw // 2, 1550), tuple((CREAM * k3 + RED * (1 - k3)).tolist()), 3, cv2.LINE_AA)
+            over(img, im, 540 - im.shape[1] / 2, 1510 - im.shape[0] / 2, k3)
     else: img = bg('cream')
     if n not in ('end',): img = cam(img, settle)   # cut settle
     return img
