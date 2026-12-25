@@ -46,7 +46,7 @@ def word(base, s, cx, cy, size, col, t, t0, t1, wght=800, mode='pop', glow=0.0):
 # ---------------- layers
 @functools.lru_cache(maxsize=64)
 def spk(fi):   # speaker cut-out, warm-desaturated, soft bottom
-    a = cv2.imread(f'{D}/fr/{max(1, fi + 1):04d}.png', -1)
+    a = cv2.imread(f"{D}/fr/{min(3586, max(1, fi + 1)):04d}.png", -1)
     if a is None: a = np.zeros((1280, 720, 4), np.uint8)
     a = a.astype(np.float32) / 255; rgb = a[..., :3][..., ::-1]; g = rgb.mean(2, keepdims=True)
     rgb = g + (rgb - g) * 0.55; rgb = np.clip((rgb - 0.03) * 1.25, 0, 1) * np.array([1.04, 1.0, 0.93], np.float32)
