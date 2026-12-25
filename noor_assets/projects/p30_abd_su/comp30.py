@@ -89,7 +89,7 @@ def head_cx(a, b):   # median head centre (source px) over a scene -> keeps the 
         al = spk(fi)[:560, :, 3]
         if al.sum() > 1000: xs.append((al.sum(0) * np.arange(720)).sum() / al.sum())
     return float(np.median(xs)) if xs else 360.0
-def speaker(img, t, u, scale=1.5, dy=520, dx=0, z0=1.0, z1=1.05, rng=None, rng=(a, b)):
+def speaker(img, t, u, scale=1.5, dy=520, dx=0, z0=1.0, z1=1.05, rng=None):
     fi = int(t * FPS); a = spk(fi); z = scale * (z0 + (z1 - z0) * ease(u))
     a = cv2.resize(a, (int(720 * z), int(1280 * z)), interpolation=cv2.INTER_LINEAR)
     if rng: dx += (360 - head_cx(*rng)) * z
