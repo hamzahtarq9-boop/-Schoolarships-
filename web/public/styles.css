@@ -1238,7 +1238,8 @@ html[dir="ltr"] .hs-go svg { transform: scaleX(-1); }
 .bk-set { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
 .bk-set label { display: grid; gap: 4px; font-size: .85rem; font-weight: 700; } .bk-set .field { width: 100px; padding: 8px; } .bk-chk { display: inline-flex !important; gap: 6px; align-items: center; }
 /* booking wizard */
-.bkw { max-width: 560px; padding: 0; overflow: hidden; }
+.bkw { max-width: 560px; padding: 0; overflow-x: hidden; overflow-y: auto; max-height: 90vh; max-height: 90dvh; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.bkw .bkw-steps { position: sticky; top: 0; z-index: 2; }
 .bkw-steps { display: flex; background: linear-gradient(135deg, #0A1F44, #173a78); padding: 18px 16px 14px; gap: 4px; }
 .bkw-steps div { flex: 1; display: grid; justify-items: center; gap: 6px; color: #9fb0cf; font-size: .8rem; font-weight: 800; position: relative; }
 .bkw-steps div:not(:last-child)::after { content: ""; position: absolute; top: 15px; inset-inline-start: calc(50% + 20px); width: calc(100% - 40px); height: 2px; background: rgba(255,255,255,.18); }
