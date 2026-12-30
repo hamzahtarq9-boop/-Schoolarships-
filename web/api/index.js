@@ -208,30 +208,43 @@ const bkTaken = (d) => d.items.filter((x) => x.status === "approved" || x.status
 function bkPublic(d) {
   const s = d.settings, taken = bkTaken(d), remaining = Math.max(0, s.capacity - taken);
   return { capacity: s.capacity, taken, remaining, open: !!s.open && remaining > 0, price: s.price, promoCount: s.promoCount, promoPrice: s.promoPrice,
-    promoLeft: Math.max(0, s.promoCount - taken), deposit: s.deposit };
+    promoLeft: Math.max(0, s.promoCount - taken), deposit: s.deposit, pay: { wallet: "بال باي PalPay", number: s.payNumber || "0567312105", name: s.payName || "حمزة النباهين" } };
 }
+const RECEIPT_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1, "application/pdf": 1 };
 // Volunteers see contact details only after they "take" the booking; that is recorded and shown to the owner.
 function bkView(x, who) {
   const mine = who.owner || (x.claimedBy && x.claimedBy.id === who.id);
-  return { ...x, phone: mine ? x.phone : null, email: mine ? x.email : null, locked: !mine };
+  return { ...x, phone: mine ? x.phone : null, email: mine ? x.email : null, payer: mine ? x.payer : null, locked: !mine };
 }
 async function bookingsRoute(req, res, parts) {
   const id = parts[1] && /^\d+$/.test(parts[1]) ? Number(parts[1]) : null;
   if (req.method === "GET" && !parts[1] && !req.headers.authorization) return send(res, 200, bkPublic(await load(BOOKINGS, initBookings)), NO_STORE);
   if (req.method === "POST" && !parts[1]) {
-    const b = await readBody(req);
+    const b = await readBody(req, 4_000_000);
     if (b.website) return send(res, 201, {});
-    const name = str(b.name, 120), phone = (str(b.phone, 30) || "").replace(/[^\d+\s-]/g, "").trim(), email = str(b.email, 200);
-    if (!name || phone.replace(/\D/g, "").length < 8 || (email && !EMAIL_RE.test(email))) throw fail(400, "عبّي الاسم ورقم واتساب صحيح");
+    const name = str(b.name, 120), phone = (str(b.phone, 30) || "").replace(/[^\d+\s-]/g, "").trim(), email = (str(b.email, 200) || "").toLowerCase(), payer = str(b.payer, 120);
+    if (!name || phone.replace(/\D/g, "").length < 8) throw fail(400, "عبّي الاسم ورقم واتساب فعّال");
+    if (!email || !EMAIL_RE.test(email)) throw fail(400, "اكتب إيميل صحيح عشان يوصلك تأكيد الطلب");
+    if (!payer) throw fail(400, "اكتب الاسم اللي انبعت منه التحويل");
+    const rc = b.receipt || {}, rdata = typeof rc.data === "string" ? rc.data.replace(/^data:[^,]+,/, "") : "", rbytes = Math.floor(rdata.length * 3 / 4);
+    if (!RECEIPT_TYPES[rc.type] || !/^[A-Za-z0-9+/=]+$/.test(rdata) || rbytes < 2_000 || rbytes > 2_900_000) throw fail(400, "ارفع صورة إشعار التحويل (صورة أو PDF لحد 3MB)");
     let out;
     await update(BOOKINGS, initBookings, (d) => {
       const p = bkPublic(d);
       if (!p.open) throw fail(409, "تم الاكتفاء بالعدد حالياً", { full: true });
       if (d.items.some((x) => x.phone === phone && ["pending", "approved"].includes(x.status))) throw fail(409, "عندك حجز مسجّل بهالرقم، تواصل معنا ع الواتساب");
-      const it = { id: d.nextId++, name, phone, email: email || null, level: str(b.level, 60), target: str(b.target, 300), notes: str(b.notes, 1500),
+      const it = { id: d.nextId++, name, phone, email, payer, receipt: true, level: str(b.level, 60), target: str(b.target, 300), notes: str(b.notes, 1500),
         status: "pending", deposit: false, createdAt: new Date().toISOString(), claimedBy: null, views: [] };
       d.items.push(it); out = { ref: it.id, ...p };
     });
+    await update(`bkr${out.ref}`, () => ({}), (d) => { d.type = rc.type; d.data = rdata; d.at = new Date().toISOString(); });
+    if (mail.enabled()) {
+      try {
+        await mail.sendOne(email, mail.receiptEmail({ name, kind: "service", ref: out.ref, service: "خدمة التقديم على المنح (حجز مقعد)",
+          details: `المنحة: ${str(b.target, 300) || "—"}\nعربون الحجز: ${out.deposit} ₪ عبر محفظة بال باي (بيخصم من الرسوم)\nاسم المحوِّل: ${payer}\nواتساب: ${phone}\n\nطلبك قيد المراجعة، والإدارة رح تتأكد من التحويل وتتواصل معك ع الواتساب.` }));
+        out.mailed = true;
+      } catch (e) { console.error("booking mail failed", out.ref, e); }
+    }
     return send(res, 201, out);
   }
   // ---- dashboard ----
@@ -254,6 +267,14 @@ async function bookingsRoute(req, res, parts) {
     return send(res, 200, { settings: d.settings, stats: bkPublic(d), items: d.items.slice().reverse().map((x) => bkView(x, who)) }, NO_STORE);
   }
   if (id == null) throw fail(404, "Not found");
+  if (req.method === "GET" && parts[2] === "receipt") {
+    const d = await load(BOOKINGS, initBookings, { fresh: true }), x = d.items.find((y) => y.id === id);
+    if (!x) throw fail(404, "Not found");
+    if (!who.owner && (!x.claimedBy || x.claimedBy.id !== who.id)) throw fail(403, "استلم الطلب أول", { noPerm: true });
+    const r = await load(`bkr${id}`, () => ({}), { fresh: true });
+    if (!r.data) throw fail(404, "ما في إشعار");
+    return send(res, 200, { type: r.type, data: r.data }, NO_STORE);
+  }
   if (req.method === "DELETE") {
     if (!who.owner) throw fail(403, "الحذف للمدير العام بس", { noPerm: true });
     let gone;

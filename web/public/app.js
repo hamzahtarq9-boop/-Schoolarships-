@@ -339,39 +339,99 @@
       </div>
       <div class="bk-seats"><div><span>المقاعد المحجوزة</span><b>${p.taken} / ${p.capacity}</b></div><i><em style="width:${pct}%"></em></i>${p.open ? `<small>باقي <b>${p.remaining}</b> ${p.remaining === 1 ? "مكان" : "أماكن"}</small>` : ""}</div>
       <ul class="bk-incl"><li>✅ تقديم على منحة وحدة تختارها معنا</li><li>✅ CV احترافي (أكاديمي / Europass)</li><li>✅ رسالة دافع مخصصة</li><li>✅ تعهد لغة بالصيغة الرسمية</li></ul>
-      ${p.open ? `<button class="btn btn-gold bk-go" id="bkGo">📝 احجز مكانك الآن</button><p class="muted bk-note">الحجز بيتثبت بعد دفع عربون ${p.deposit} ₪، والأماكن بتنحسب حسب ترتيب تثبيت الحجز.</p>`
+      ${p.open ? `<button class="btn btn-gold bk-go" id="bkGo">📝 احجز مكانك الآن</button><p class="muted bk-note">الحجز بيتثبت بعربون ${p.deposit} ₪ عبر بال باي (بينخصم من الرسوم)، والأماكن بتنحسب حسب ترتيب تثبيت الحجز.</p>`
         : `<p class="bk-full">تم الاكتفاء بالعدد حالياً. تابع قنواتنا عشان تعرف أول ما نفتح دفعة جديدة 💚</p>`}`;
     const go = $("#bkGo"); if (!go) return;
-    go.onclick = () => {
-      const bg = document.createElement("div"); bg.className = "modal-bg";
-      bg.innerHTML = `<form class="modal" id="bkForm" style="max-width:520px"><button type="button" class="modal-x" aria-label="إغلاق">✕</button>
-        <h2 style="margin-bottom:6px">📝 حجز خدمة التقديم على المنح</h2><p class="muted" style="margin-bottom:14px">عبّي بياناتك، وبعدها ثبّت الحجز بعربون ${p.deposit} ₪.</p>
-        <div class="form-row"><div><label>الاسم الكامل *</label><input class="field" name="name" required maxlength="80" value="${esc(user ? user.name : "")}"></div>
-        <div><label>رقم الواتساب *</label><input class="field" name="phone" type="tel" dir="ltr" required maxlength="25" placeholder="+970 59..."></div></div>
-        <div class="form-row"><div><label>المرحلة</label><select class="field" name="level"><option>بكالوريوس (توجيهي)</option><option>ماجستير</option><option>دكتوراه</option></select></div>
-        <div><label>الإيميل (اختياري)</label><input class="field" name="email" type="email" dir="ltr" maxlength="200" value="${esc(user ? user.email || "" : "")}"></div></div>
-        <div><label>المنحة اللي بدك تقدّم عليها</label><input class="field" name="target" maxlength="300" placeholder="مثال: منحة هنغاريا"></div>
-        <div><label>ملاحظات (معدلك، تخصصك، شهادة لغة...)</label><textarea class="field" name="notes" maxlength="1500"></textarea></div>
+    go.onclick = () => bookWizard(p);
+  }
+
+  // Booking wizard: 1) details  2) pay the deposit by PalPay  3) upload the transfer receipt.
+  function shrinkImage(file) {
+    return new Promise((ok, no) => {
+      if (file.type === "application/pdf") { const r = new FileReader(); r.onload = () => ok({ type: file.type, data: r.result, url: null }); r.onerror = no; r.readAsDataURL(file); return; }
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        ok({ type: "image/jpeg", data: c.toDataURL("image/jpeg", 0.82), url });
+      };
+      img.onerror = () => no(new Error("bad image")); img.src = url;
+    });
+  }
+  function bookWizard(p) {
+    const pay = p.pay || { wallet: "بال باي PalPay", number: "0567312105", name: "حمزة النباهين" };
+    const d = { name: user ? user.name : "", phone: "", email: user ? user.email || "" : "", level: "بكالوريوس (توجيهي)", target: "", notes: "", payer: "", receipt: null, website: "" };
+    let step = 1, rfile = null;
+    const bg = document.createElement("div"); bg.className = "modal-bg";
+    bg.innerHTML = `<div class="modal bkw" role="dialog" aria-modal="true"><button type="button" class="modal-x" aria-label="إغلاق">✕</button><div id="bkwIn"></div></div>`;
+    document.body.appendChild(bg);
+    const close = () => bg.remove();
+    bg.onclick = (e) => { if (e.target === bg) close(); }; bg.querySelector(".modal-x").onclick = close;
+    const box = bg.querySelector("#bkwIn");
+    const steps = ["بياناتك", "دفع العربون", "إشعار التحويل"];
+    const bar = () => `<div class="bkw-steps">${steps.map((t, i) => `<div class="${i + 1 < step ? "done" : i + 1 === step ? "on" : ""}"><i>${i + 1 < step ? "✓" : i + 1}</i><span>${t}</span></div>`).join("")}</div>`;
+    const save = (f) => Object.assign(d, Object.fromEntries(new FormData(f)));
+    const render = () => {
+      if (step === 1) box.innerHTML = `${bar()}<form id="bkw1" class="bkw-body">
+        <h2>📝 احجز خدمة التقديم على المنح</h2><p class="muted">تقديم على منحة وحدة + CV + رسالة دافع + تعهد لغة.</p>
+        <div class="form-row"><div><label>الاسم الكامل *</label><input class="field" name="name" required maxlength="80" value="${esc(d.name)}"></div>
+        <div><label>رقم واتساب فعّال *</label><input class="field" name="phone" type="tel" dir="ltr" required maxlength="25" placeholder="+970 59..." value="${esc(d.phone)}"><small class="muted">الإدارة رح تتواصل معك عليه</small></div></div>
+        <div class="form-row"><div><label>الإيميل *</label><input class="field" name="email" type="email" dir="ltr" required maxlength="200" value="${esc(d.email)}"><small class="muted">بيوصلك عليه تأكيد استلام الطلب</small></div>
+        <div><label>المرحلة</label><select class="field" name="level">${["بكالوريوس (توجيهي)", "ماجستير", "دكتوراه"].map((o) => `<option ${o === d.level ? "selected" : ""}>${o}</option>`).join("")}</select></div></div>
+        <div><label>المنحة اللي بدك تقدّم عليها</label><input class="field" name="target" maxlength="300" placeholder="مثال: منحة هنغاريا" value="${esc(d.target)}"></div>
+        <div><label>ملاحظات (معدلك، تخصصك، شهادة لغة...)</label><textarea class="field" name="notes" maxlength="1500">${esc(d.notes)}</textarea></div>
         <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
-        <button class="btn btn-gold" style="width:100%">احجز مكاني</button></form>`;
-      document.body.appendChild(bg);
-      const close = () => bg.remove();
-      bg.onclick = (e) => { if (e.target === bg) close(); }; bg.querySelector(".modal-x").onclick = close;
-      bg.querySelector("#bkForm").onsubmit = async (e) => {
-        e.preventDefault(); const btn = e.target.querySelector("button.btn-gold"); btn.disabled = true;
-        const d = Object.fromEntries(new FormData(e.target));
+        <button class="btn btn-gold bkw-next">التالي: دفع العربون ←</button></form>`;
+      if (step === 2) box.innerHTML = `${bar()}<div class="bkw-body">
+        <h2>💳 ثبّت مقعدك بعربون ${p.deposit} ₪</h2><p class="muted">العربون <b>بينخصم من الرسوم الأساسية</b>، يعني مش مبلغ زيادة.</p>
+        <div class="bkw-pay"><div class="bkw-pay-top"><span class="bkw-wallet">📱 ${esc(pay.wallet)} فقط</span><b>${p.deposit} ₪</b></div>
+          <div class="bkw-num"><span dir="ltr">${esc(pay.number)}</span><button type="button" class="btn btn-sm" id="bkwCopy">📋 نسخ الرقم</button></div>
+          <div class="bkw-to">باسم: <b>${esc(pay.name)}</b></div></div>
+        <ol class="bkw-how"><li>افتح تطبيق بال باي وحوّل <b>${p.deposit} ₪</b> على الرقم فوق.</li><li>خذ صورة (سكرين شوت) لإشعار التحويل.</li><li>ارفعها بالخطوة الجاية واكتب باسم مين انبعت التحويل.</li></ol>
+        <p class="bkw-warn">⚠️ التحويل على محفظة بال باي فقط. الأماكن محدودة وبتنحسب حسب ترتيب تأكيد الحجز.</p>
+        <div class="bkw-nav"><button type="button" class="btn btn-ghost" id="bkwBack">→ رجوع</button><button type="button" class="btn btn-gold" id="bkwNext">حوّلت ✅ التالي ←</button></div></div>`;
+      if (step === 3) box.innerHTML = `${bar()}<form id="bkw3" class="bkw-body">
+        <h2>🧾 ارفع إشعار التحويل</h2><p class="muted">صورة الإشعار من بال باي، أو ملف PDF.</p>
+        <label class="bkw-drop ${d.receipt ? "has" : ""}" id="bkwDrop"><input type="file" id="bkwFile" accept="image/*,application/pdf" hidden>
+          ${d.receipt ? (d.receipt.url ? `<img src="${d.receipt.url}" alt="">` : `<span class="bkw-pdf">📄 ${esc(rfile ? rfile.name : "PDF")}</span>`) + `<small>اضغط لتغيير الملف</small>` : `<span class="bkw-up">⬆️</span><b>اضغط لرفع صورة الإشعار</b><small>JPG · PNG · PDF</small>`}</label>
+        <div><label>التحويل انبعت باسم مين؟ *</label><input class="field" name="payer" required maxlength="80" placeholder="الاسم زي ما بيطلع بالإشعار" value="${esc(d.payer)}"></div>
+        <div class="bkw-sum"><div><span>الاسم</span><b>${esc(d.name)}</b></div><div><span>واتساب</span><b dir="ltr">${esc(d.phone)}</b></div><div><span>الإيميل</span><b dir="ltr">${esc(d.email)}</b></div><div><span>المنحة</span><b>${esc(d.target || "—")}</b></div></div>
+        <div class="bkw-nav"><button type="button" class="btn btn-ghost" id="bkwBack">→ رجوع</button><button class="btn btn-gold" id="bkwSend">📨 إرسال الطلب</button></div></form>`;
+      const f1 = box.querySelector("#bkw1");
+      if (f1) f1.onsubmit = (e) => { e.preventDefault(); save(f1); if (String(d.phone).replace(/\D/g, "").length < 8) return toast("اكتب رقم واتساب صحيح"); step = 2; render(); };
+      const back = box.querySelector("#bkwBack"); if (back) back.onclick = () => { const f = box.querySelector("form"); if (f) save(f); step--; render(); };
+      const nx = box.querySelector("#bkwNext"); if (nx) nx.onclick = () => { step = 3; render(); };
+      const cp = box.querySelector("#bkwCopy"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pay.number); toast("انسخ الرقم ✅"); } catch { toast(pay.number); } };
+      const fi = box.querySelector("#bkwFile");
+      if (fi) fi.onchange = async () => {
+        const file = fi.files[0]; if (!file) return;
+        if (!/^image\/|application\/pdf/.test(file.type)) return toast("لازم صورة أو PDF");
+        if (file.type === "application/pdf" && file.size > 2_800_000) return toast("ملف الـ PDF كبير، ارفع صورة بدالو", 4000);
+        const f = box.querySelector("form"); save(f);
+        try { d.receipt = await shrinkImage(file); rfile = file; render(); } catch { toast("ما قدرنا نقرأ الصورة، جرّب وحدة تانية"); }
+      };
+      const f3 = box.querySelector("#bkw3");
+      if (f3) f3.onsubmit = async (e) => {
+        e.preventDefault(); save(f3);
+        if (!d.receipt) return toast("ارفع صورة إشعار التحويل أول");
+        const btn = box.querySelector("#bkwSend"); btn.disabled = true; btn.textContent = "⏳ عم نرسل...";
         try {
-          const r = await api("/booking", { method: "POST", body: JSON.stringify(d) });
-          const msg = `مرحباً 👋 حجزت خدمة التقديم على المنح من موقع منح بلس.\n🔖 رقم الحجز: ${r.ref}\n👤 الاسم: ${d.name}\n📱 ${d.phone}\nبدي أثبّت الحجز وأدفع العربون (${p.deposit} ₪).`;
-          bg.querySelector(".modal").innerHTML = `<div style="text-align:center"><div style="font-size:3rem">🎉</div><h2>تم تسجيل حجزك!</h2>
-            <p style="margin:8px 0">رقم الحجز: <b style="font-size:1.4rem">#${r.ref}</b></p>
-            <p class="muted" style="margin-bottom:16px">⚠️ الحجز ما بيتثبت إلا بعد دفع العربون <b>${p.deposit} ₪</b>. الأماكن محدودة وبتنحسب حسب ترتيب التثبيت.</p>
-            ${num ? `<a class="btn btn-wa" style="width:100%" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">${ICONS.whatsapp} ثبّت الحجز وادفع العربون</a>` : ""}
-            <button type="button" class="btn btn-ghost" style="width:100%;margin-top:8px" id="bkClose">تمام</button></div>`;
-          bg.querySelector("#bkClose").onclick = () => { close(); bookingBox(); };
-        } catch (err) { btn.disabled = false; const m = (err.data && err.data.message) || "صار خطأ، جرّب كمان مرة"; toast(m, 4000); if (err.data && err.data.full) { close(); bookingBox(); } }
+          const r = await api("/booking", { method: "POST", body: JSON.stringify({ ...d, receipt: { type: d.receipt.type, data: d.receipt.data } }) });
+          box.innerHTML = `<div class="bkw-done"><div class="bkw-ok">✓</div><h2>تم استلام طلبك!</h2>
+            <p>رقم الطلب: <b class="bkw-ref">#${r.ref}</b></p>
+            <p>طلبك <b>قيد المراجعة</b>. الإدارة رح تتأكد من التحويل وتتواصل معك على الواتساب <b dir="ltr">${esc(d.phone)}</b>.</p>
+            ${r.mailed ? `<p class="muted">📧 بعتنالك تأكيد على <b dir="ltr">${esc(d.email)}</b> (شيك على الـ Spam كمان).</p>` : ""}
+            <button type="button" class="btn btn-gold" style="width:100%;margin-top:12px" id="bkClose">تمام 💚</button></div>`;
+          box.querySelector("#bkClose").onclick = () => { close(); bookingBox(); };
+        } catch (err) {
+          btn.disabled = false; btn.textContent = "📨 إرسال الطلب";
+          toast((err.data && err.data.message) || "صار خطأ، جرّب كمان مرة", 4500);
+          if (err.data && err.data.full) { close(); bookingBox(); }
+        }
       };
     };
+    render();
   }
 
   function Services(params) {
@@ -1744,7 +1804,7 @@
           <td style="white-space:nowrap">${x.locked ? (x.claimedBy ? `<span class="muted">🔒 مع ${esc(x.claimedBy.name)}</span>` : `<button class="btn btn-gold btn-sm" data-claim="${x.id}">🔓 استلام والتواصل</button>`)
             : `<a href="${wa(x)}" target="_blank" rel="noopener" dir="ltr">📱 ${esc(x.phone)}</a>${x.email ? `<br><small dir="ltr">${esc(x.email)}</small>` : ""}${!x.claimedBy ? `<br><button class="btn btn-ghost btn-sm" data-claim="${x.id}">استلام</button>` : ""}`}</td>
           <td style="font-size:.9rem;max-width:300px">${x.level ? `🎓 ${esc(x.level)}<br>` : ""}${x.target ? `🎯 ${esc(x.target)}<br>` : ""}${x.notes ? `<span class="muted" style="white-space:pre-line">${esc(x.notes)}</span>` : ""}</td>
-          <td>${x.locked ? (x.deposit ? "✅" : "—") : `<label class="bk-chk"><input type="checkbox" data-dep="${x.id}" ${x.deposit ? "checked" : ""}> مدفوع</label>`}</td>
+          <td>${x.locked ? (x.deposit ? "✅" : "—") : `<label class="bk-chk"><input type="checkbox" data-dep="${x.id}" ${x.deposit ? "checked" : ""}> مدفوع</label>${x.payer ? `<br><small>👤 ${esc(x.payer)}</small>` : ""}${x.receipt ? `<br><button class="btn btn-ghost btn-sm" data-rcpt="${x.id}">🧾 الإشعار</button>` : ""}`}</td>
           <td><span class="tag ${BST[x.status][1]}">${BST[x.status][0]}</span>${x.locked ? "" : `<br><select class="field" data-bst="${x.id}" style="margin-top:6px;padding:6px">${Object.entries(BST).map(([k, v]) => `<option value="${k}" ${k === x.status ? "selected" : ""}>${v[0]}</option>`).join("")}</select>`}</td>
           <td style="font-size:.85rem">${x.claimedBy ? `👤 <b>${esc(x.claimedBy.name)}</b><br><small class="muted">${fmtDate(x.claimedBy.at)}</small>` : `<span class="muted">لسا ما حدا</span>`}
             ${adminMe.owner && (x.views || []).length ? `<details><summary>👁️ شاف الرقم ${x.views.length} مرة</summary>${x.views.map((v) => `<div>${esc(v.name)} · ${new Date(v.at).toLocaleString("ar-EG")}</div>`).join("")}</details>` : ""}</td>
@@ -1853,6 +1913,13 @@
       $$("[data-claim]").forEach((b) => (b.onclick = () => confirm("رح ينسجّل إنك استلمت هالطلب وشفت رقم الطالب، وبيبين للمدير. متأكد؟") && act(() => api(`/booking/${b.dataset.claim}/claim`, { method: "POST", auth: true }), "استلمت الطلب ✅")));
       $$("[data-dep]").forEach((b) => (b.onchange = () => act(() => api(`/booking/${b.dataset.dep}`, { method: "PATCH", auth: true, body: JSON.stringify({ deposit: b.checked }) }))));
       $$("[data-bst]").forEach((b) => (b.onchange = () => act(() => api(`/booking/${b.dataset.bst}`, { method: "PATCH", auth: true, body: JSON.stringify({ status: b.value }) }), "تم التحديث")));
+      $$("[data-rcpt]").forEach((b) => (b.onclick = async () => {
+        try { const r = await api(`/booking/${b.dataset.rcpt}/receipt`, { auth: true }); const u = `data:${r.type};base64,${r.data}`;
+          const bg = document.createElement("div"); bg.className = "modal-bg";
+          bg.innerHTML = `<div class="modal" style="max-width:620px"><button type="button" class="modal-x">✕</button><h2>🧾 إشعار التحويل · #${b.dataset.rcpt}</h2>${r.type === "application/pdf" ? `<iframe src="${u}" style="width:100%;height:70vh;border:0"></iframe>` : `<img src="${u}" style="width:100%;border-radius:12px">`}</div>`;
+          document.body.appendChild(bg); bg.onclick = (e) => { if (e.target === bg || e.target.classList.contains("modal-x")) bg.remove(); };
+        } catch (e) { toast((e.data && e.data.message) || "ما قدرنا نفتح الإشعار", 4000); }
+      }));
       $$("[data-bkdel]").forEach((b) => (b.onclick = () => confirm("حذف الحجز نهائياً؟") && act(() => api(`/booking/${b.dataset.bkdel}`, { method: "DELETE", auth: true }), "انحذف")));
     }
     if (tab === "log") { bindLog(logs.items, admins.items); bindDb(); }
