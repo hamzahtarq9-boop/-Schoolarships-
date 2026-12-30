@@ -2424,7 +2424,7 @@
 
   // ---------- Init ----------
   $("#menuBtn").onclick = () => $("#navLinks").classList.toggle("open");
-  $("#year").textContent = new Date().getFullYear();
+  $("#year").textContent = Math.max(new Date().getFullYear(), 2027);
   $("#footSocial").innerHTML = SOCIALS.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="f-soc"><span>${ICONS[x.icon]}</span>${x.name}</a>`).join("");
   // First visit: invite the student to sign in, create an account, or continue as a guest.
   // Not shown to signed-in students, search engines, or on the sign-in pages themselves.

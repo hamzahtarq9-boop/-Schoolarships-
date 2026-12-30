@@ -56,7 +56,7 @@ function layout(inner, footer = "") {
 <div style="margin:12px 0 10px">${pills}</div>
 <div>📱 واتساب: <a href="https://wa.me/${WHATSAPP}" style="color:${NAVY};text-decoration:none" dir="ltr">+${WHATSAPP}</a>
 &nbsp;•&nbsp; 🌐 <a href="${SITE_URL}" style="color:${NAVY};font-weight:bold;text-decoration:none">${host}</a></div>
-<div style="margin-top:12px;color:#97a1b1;font-size:11px">${footer}© ${new Date().getFullYear()} منح بلس. جميع الحقوق محفوظة.</div>
+<div style="margin-top:12px;color:#97a1b1;font-size:11px">${footer}© ${Math.max(new Date().getFullYear(), 2027)} منح بلس. جميع الحقوق محفوظة.</div>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
