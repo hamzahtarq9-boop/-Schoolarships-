@@ -1,19 +1,20 @@
-# extract frames, remove burned captions (inpaint), cut out speaker (rembg) -> fr/NNNN.png (RGBA, 720x1280)
-import cv2, numpy as np, subprocess, os, glob, sys
-from rembg import new_session, remove
-os.makedirs('raw', exist_ok=True); os.makedirs('fr', exist_ok=True)
-if not glob.glob('raw/*.png'):
-    subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', 'src.mp4', 'raw/%04d.png'], check=True)
-S = new_session('u2net_human_seg')
+# usage: prep.py <a> <b> [cut|clean] — remove burned captions (tophat text + shadow), then rembg cut-out -> fr/ or cleaned plate -> clean/
+import cv2, numpy as np, os, glob, sys
+mode = sys.argv[3] if len(sys.argv) > 3 else 'cut'
+os.makedirs('fr', exist_ok=True); os.makedirs('clean', exist_ok=True)
+if mode == 'cut':
+    from rembg import new_session, remove; S = new_session('u2net_human_seg')
+def decap(im):
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); band = g[600:780]
+    th = cv2.morphologyEx(band, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (13, 13)))
+    m = ((th > 22) & (band > 120)).astype(np.uint8) * 255; n, lab, st, _ = cv2.connectedComponentsWithStats(m); keep = np.zeros_like(m)
+    for k in range(1, n):
+        if st[k, 4] < 1500 and st[k, 3] < 45: keep[lab == k] = 255
+    keep = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)), 2)
+    full = np.zeros(g.shape, np.uint8); full[600:780] = keep; return cv2.inpaint(im, full, 7, cv2.INPAINT_TELEA)
 files = sorted(glob.glob('raw/*.png')); a, b = int(sys.argv[1]), int(sys.argv[2])
 for f in files[a:b]:
-    out = 'fr/' + os.path.basename(f)
-    if os.path.exists(out): continue
-    im = cv2.imread(f)
-    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); band = g[620:760]
-    th = cv2.morphologyEx(band, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11)))
-    m = ((th > 40) & (band > 150)).astype(np.uint8) * 255; m = cv2.dilate(m, np.ones((3, 3), np.uint8), 2)
-    full = np.zeros(im.shape[:2], np.uint8); full[620:760] = m
-    big = cv2.inpaint(im, full, 4, cv2.INPAINT_TELEA)
-    rgba = remove(cv2.cvtColor(big, cv2.COLOR_BGR2RGB), session=S, post_process_mask=True)
-    cv2.imwrite(out, cv2.cvtColor(np.asarray(rgba), cv2.COLOR_RGBA2BGRA))
+    im = decap(cv2.imread(f)); name = os.path.basename(f)
+    if mode == 'clean': cv2.imwrite('clean/' + name, im); continue
+    rgba = remove(cv2.cvtColor(im, cv2.COLOR_BGR2RGB), session=S, post_process_mask=True)
+    cv2.imwrite('fr/' + name, cv2.cvtColor(np.asarray(rgba), cv2.COLOR_RGBA2BGRA))
