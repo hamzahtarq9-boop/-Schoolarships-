@@ -1270,3 +1270,6 @@ html[dir="ltr"] .hs-go svg { transform: scaleX(-1); }
 @keyframes bkwPop { from { transform: scale(.3); } to { transform: scale(1); } }
 .bkw-ref { font-size: 1.5rem; color: #b8860b; }
 @media (max-width: 520px) { .bkw-body { padding: 18px 16px 20px; } .bkw-num span { font-size: 1.35rem; } .bkw-sum { grid-template-columns: 1fr; } .bkw-steps span { font-size: .72rem; } }
+/* winter snow */
+.snow-cv { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 110; }
+.snow-btn { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 111; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(212,175,55,.5); background: rgba(10,31,68,.75); backdrop-filter: blur(6px); font-size: 1.1rem; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.2); }

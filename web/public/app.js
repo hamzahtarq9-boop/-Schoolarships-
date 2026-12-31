@@ -2425,6 +2425,38 @@
   // ---------- Init ----------
   $("#menuBtn").onclick = () => $("#navLinks").classList.toggle("open");
   $("#year").textContent = Math.max(new Date().getFullYear(), 2027);
+  // ---- Winter snow (canvas, behind clicks). Off for reduced motion; the ❄️ button turns it off/on. ----
+  (function snow() {
+    if (/bot|crawl|spider/i.test(navigator.userAgent) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const btn = document.createElement("button"); btn.className = "snow-btn"; btn.type = "button";
+    document.body.appendChild(btn);
+    let cv = null, raf = 0;
+    const start = () => {
+      cv = document.createElement("canvas"); cv.className = "snow-cv"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv);
+      const ctx = cv.getContext("2d"); let W, H, dpr;
+      const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+      size(); addEventListener("resize", size);
+      const N = innerWidth < 600 ? 45 : 90;
+      const mk = (top) => ({ x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 1 + Math.random() * 3, v: 0.4 + Math.random() * 1.1, a: Math.random() * 6.28, s: 0.01 + Math.random() * 0.02, o: 0.5 + Math.random() * 0.5 });
+      const f = Array.from({ length: N }, () => mk(false));
+      const tick = () => {
+        ctx.clearRect(0, 0, W, H);
+        for (const p of f) {
+          p.y += p.v; p.a += p.s; p.x += Math.sin(p.a) * 0.6;
+          if (p.y > H + 10) Object.assign(p, mk(true));
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28);
+          ctx.fillStyle = `rgba(255,255,255,${p.o})`; ctx.shadowColor = "rgba(80,120,190,.55)"; ctx.shadowBlur = 4; ctx.fill();
+        }
+        raf = document.hidden ? 0 : requestAnimationFrame(tick);
+      };
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && cv && !raf) raf = requestAnimationFrame(tick); });
+      raf = requestAnimationFrame(tick);
+    };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; if (cv) cv.remove(); cv = null; };
+    const set = (on) => { btn.textContent = on ? "❄️" : "☀️"; btn.title = on ? "إيقاف الثلج" : "تشغيل الثلج"; btn.setAttribute("aria-label", btn.title); on ? (cv || start()) : stop(); };
+    let on = localStorage.getItem("snowOff") !== "1"; set(on);
+    btn.onclick = () => { on = !on; localStorage.setItem("snowOff", on ? "0" : "1"); set(on); };
+  })();
   $("#footSocial").innerHTML = SOCIALS.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="f-soc"><span>${ICONS[x.icon]}</span>${x.name}</a>`).join("");
   // First visit: invite the student to sign in, create an account, or continue as a guest.
   // Not shown to signed-in students, search engines, or on the sign-in pages themselves.
