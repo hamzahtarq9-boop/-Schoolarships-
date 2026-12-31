@@ -9,8 +9,14 @@ import comp31 as C, comp32 as Q
 sys.argv = _argv
 from comp31 import W, H, FPS, seg, ease, eout, back, over, shadow_of, word, camz, GOLDc, IVc, SG, A
 D = '/tmp/claude-0/s/165850043902/scratchpad/p34'; P33 = '/tmp/claude-0/s/165850043902/scratchpad/p33'; CH = '/home/user/-Schoolarships-/noor_assets/character/'
-radial, figure, rays, dust, sky, moon, stamp = Q.radial, Q.figure, Q.rays, Q.dust, Q.sky, Q.moon, Q.stamp
+radial, figure, rays, dust, sky, moon = Q.radial, Q.figure, Q.rays, Q.dust, Q.sky, Q.moon
 RED = (226, 60, 66)
+TEXTQ = []   # text is queued and composited AFTER the grade (3d-compositing-color-grade rule)
+def word(img, *a, **k): TEXTQ.append((C.word, a, k))
+def stamp(img, *a, **k): TEXTQ.append((Q.stamp, a, k))
+import comp31b; _quran = comp31b.quran
+def _q(img, *a, **k): TEXTQ.append((_quran, a, k))
+comp31b.quran = _q
 # ---------------- fireworks (particle bursts with gravity, trails and glow)
 PAL = [(1.0, 0.25, 0.3), (1.0, 0.78, 0.35), (1.0, 0.45, 0.8), (1.0, 0.95, 0.8), (0.95, 0.3, 0.2)]
 def bursts(seed, n, area, t0=0.0, t1=60.0):
@@ -134,7 +140,7 @@ OBJ = [(0.2, 520, 1, 70), (0.6, 600, -1, 50), (1.0, 480, 1, 60), (1.5, 560, -1, 
 def dawn(u, k):
     yy = np.linspace(0, 1, H)[:, None, None]; top = np.array([0.02, 0.03, 0.07], np.float32); hor = np.array([0.95, 0.55, 0.22], np.float32)
     g = np.clip((yy - 0.35) / 0.5, 0, 1) ** 1.6; img = (top * (1 - g) + hor * g * (0.35 + 0.65 * k)).astype(np.float32) * np.ones((1, W, 1), np.float32)
-    img += radial(540, 1650 - 120 * k, 380, 260)[..., None] * np.array([1, .7, .35], np.float32) * (0.4 + 0.6 * k); return img
+    img += radial(540, 1650 - 120 * k, 300, 220)[..., None] * np.array([1, .7, .35], np.float32) * (0.4 + 0.6 * k); return img
 # ======================= shots (u = seconds into shot, d = shot length, t = absolute time)
 def A1(u, d, t):   # ليلة راس السنة في شهر حرام
     img = night_sky(t, 1.3) * 1.3; img += fireworks(t, B_MAIN, 1.3, 1.4); city(img, t, 1.3)
@@ -258,9 +264,10 @@ LOGO = None
 def frame(fo):
     global LOGO
     t = fo / FPS; a, b, n = [s for s in SEGS if s[0] <= t < s[1]][0] if t < DUR else SEGS[-1]; u = t - a
-    img = globals()[n](u, b - a, t)
+    TEXTQ.clear(); img = globals()[n](u, b - a, t)
     if u < 0.06 and a > 0: img = img + 0.12 * (1 - u / 0.06)
-    img = np.clip(img, 0, 4); img = SG.halation(SG.bloom(img, 0.8, 18, 0.14), 0.75, 14, 0.14); img = SG.vignette(img, 0.5)
+    img = np.clip(img, 0, 4); img = SG.halation(SG.bloom(img, 0.8, 18, 0.14), 0.75, 14, 0.14); img = SG.vignette(SG.split_tone(img), 0.5)
+    for f, a_, k_ in TEXTQ: f(img, *a_, **k_)
     if LOGO is None: LOGO = cv2.resize(cv2.imread(A + 'logo/logo_transparent.png', -1)[..., [2, 1, 0, 3]].astype(np.float32) / 255, (140, 140), interpolation=cv2.INTER_AREA)
     if n != 'END': over(img, LOGO, W - 246, 108, 0.85 * seg(t, 0, 0.5))
     bw = int(W * t / DUR); img[150:156, :bw] = img[150:156, :bw] * 0.2 + np.array([0.93, 0.75, 0.41]) * 0.8

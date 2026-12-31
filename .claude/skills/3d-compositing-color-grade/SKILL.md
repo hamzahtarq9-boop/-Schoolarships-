@@ -31,3 +31,8 @@ Every 3D/AI-generated Reel before captions; any request for "cinematic", "film l
 - Washed-out frame after bloom → threshold too low; raise to 0.85.
 - Banding in dark gradients → keep float32 until the final 8-bit conversion; grain before quantisation.
 - Shots don't match → one global grade; differences come from plates, fix in Blender exposure.
+
+## Compliance checklist (skill-doctor, P34)
+- Text after grade: queue every `word()/stamp()/quran()` call during the shot (`TEXTQ`) and replay it after `bloom → halation → split_tone → vignette` (see `noor_assets/projects/p34_rajab/comp34.py`, `frame()`).
+- `split_tone()` is part of the chain; don't skip it.
+- Check large radial glows: radius ≤ 0.3 × W (324 px).
