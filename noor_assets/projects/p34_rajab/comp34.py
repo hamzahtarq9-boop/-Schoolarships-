@@ -39,7 +39,7 @@ def fireworks(t, B, scale=1.0, k=1.0, shape=(H, W)):
             px, py = x + dx[k2] * rr, y + dy[k2] * rr + 110 * u * u
             qx, qy = x + dx[k2] * rr * 0.82, y + dy[k2] * rr * 0.82 + 110 * (u * 0.9) ** 2
             cv2.line(lay, (int(qx / 2), int(qy / 2)), (int(px / 2), int(py / 2)), tuple(c * fade for c in col), 2, cv2.LINE_AA)
-        if u < 0.15: cv2.circle(lay, (int(x / 2), int(y / 2)), int(30 * (1 - u / 0.15)), (1, 0.9, 0.7), -1, cv2.LINE_AA)
+        if u < 0.15: cv2.circle(lay, (int(x / 2), int(y / 2)), int(14 * (1 - u / 0.15)), (0.6, 0.5, 0.4), -1, cv2.LINE_AA)
     glow = cv2.GaussianBlur(lay, (0, 0), 6) * 1.6 + cv2.GaussianBlur(lay, (0, 0), 22) * 1.2
     return cv2.resize(lay + glow, (shape[1], shape[0])) * k
 # ---------------- city skyline
@@ -199,12 +199,12 @@ def Hh(u, d, t):   # إن العبد ليُحرم الرزق بالذنب يصي
     img = Q.bgplate('dua', 1.12, 0, -60, 0.45); figure(img, 'dua', 1.08, 560, 2280, 1.0, 0.8); coins(img, u, 560, 1190, 1.0)
     img = camz(img, 1.04 + 0.05 * u / d, 560, 1150)
     word(img, 'إن العبد', 540, 300, 100, IVc, u, 0.05, 0.95, 600, 'rise'); word(img, 'ليُحرم الرزق', 540, 300, 150, GOLDc, u, 1.0, 1.95, 900, 'pop', glow=0.4)
-    word(img, 'بالذنب يصيبه', 540, 300, 130, RED, u, 2.0, 2.95, 900, 'rise'); word(img, 'ده ذنب', 540, 300, 150, RED, u, 3.0, d, 900, 'pop'); return img
+    word(img, 'بالذنب يصيبه', 540, 300, 115, RED, u, 2.0, 2.95, 900, 'rise'); word(img, 'ده ذنب', 540, 300, 150, RED, u, 3.0, d, 900, 'pop'); return img
 def I_(u, d, t):   # ومش أي ذنب، تبقاش ماشي وسط في معصية ربنا
     img = night_sky(t, 0.6) * 0.6; img += fireworks(t, B_RED, 1.0, 0.7); party(img, u, 1.0); figure(img, 'stand', 0.9, 540, 2100, 1.0, 0.75); party(img, u + 3, 0.5, -1)
     img = camz(img, 1.0 + 0.05 * u / d, 540, 1200)
     word(img, 'ومش أي ذنب', 540, 300, 120, IVc, u, 0.05, 0.95, 800, 'rise'); word(img, 'تبقاش ماشي وسط', 540, 300, 110, IVc, u, 1.0, 1.9, 700, 'rise')
-    word(img, 'في معصية ربنا', 540, 300, 140, RED, u, 1.95, d, 900, 'pop'); return img
+    word(img, 'في معصية ربنا', 540, 300, 120, RED, u, 1.95, d, 900, 'pop'); return img
 def J(u, d, t):    # بلاش… بلاش بالله عليك
     img = Q.bgplate('close', 1.1, 0, -40, 0.4); img += radial(900, 700, 500, 800)[..., None] * np.array([1, 0.15, 0.2], np.float32) * (0.18 + 0.06 * math.sin(t * 9))
     figure(img, 'close', 1.0 + 0.04 * u / d, 560, 2330, 1.0, 0.9); img = camz(img, 1.0 + 0.05 * u / d, 540, 1000)
@@ -212,13 +212,13 @@ def J(u, d, t):    # بلاش… بلاش بالله عليك
     word(img, 'بلاش تضيّع نفسك', 540, 330, 120, GOLDc, u, 2.0, d, 800, 'rise'); return img
 def K(u, d, t):    # اسمع اللي بقولك عليه: الليلة دي مالكش دعوة بيها
     img = room_shot('stand', t, 1.05 + 0.06 * u / d, 1000, B_WIN)
-    word(img, 'اسمع اللي بقولك عليه', 540, 1420, 90, IVc, u, 0.05, 1.45, 700, 'rise'); word(img, 'الليلة دي', 540, 1420, 110, IVc, u, 1.5, d, 700, 'rise')
-    word(img, 'مالكش دعوة بيها', 540, 1590, 140, GOLDc, u, 2.5, d, 900, 'pop', glow=0.4); return img
+    word(img, 'اسمع اللي بقولك عليه', 540, 1420, 80, IVc, u, 0.05, 1.45, 700, 'rise'); word(img, 'الليلة دي', 540, 1420, 110, IVc, u, 1.5, d, 700, 'rise')
+    word(img, 'مالكش دعوة بيها', 540, 1590, 115, GOLDc, u, 2.5, d, 900, 'pop', glow=0.4); return img
 def L_(u, d, t):   # كل المصايب والبلاوي اللي بتحصل دي
     img = night_sky(t, 1.2); img += fireworks(t, B_RED, 1.3, 1.6); city(img, t, 1.4, 1.0)
     sm = Q.radial(540, 1350, 700, 400) * (0.5 + 0.5 * math.sin(t * 2)); img = img * (1 - sm[..., None] * 0.2) + sm[..., None] * np.array([0.25, 0.05, 0.06], np.float32) * 0.3
     sh = int(math.sin(t * 50) * 6); img = np.roll(img, sh, 1); img = camz(img, 1.04 + 0.05 * u / d, 540, 1100)
-    word(img, 'كل المصايب', 540, 330, 150, RED, u, 0.05, d, 900, 'pop'); word(img, 'والبلاوي', 540, 520, 130, IVc, u, 0.7, d, 800, 'rise'); return img
+    word(img, 'كل المصايب', 540, 330, 130, RED, u, 0.05, d, 900, 'pop'); word(img, 'والبلاوي', 540, 520, 130, IVc, u, 0.7, d, 800, 'rise'); return img
 def M(u, d, t):    # ولا ترمي حاجات من الشباك… عشان ممكن تنزل على دماغ حد
     img = facade().copy(); img = camz(img, 1.0, 540, 960 - 60 * u)
     for (dl, x, s, sz) in OBJ:
@@ -228,7 +228,7 @@ def M(u, d, t):    # ولا ترمي حاجات من الشباك… عشان م
         cv2.fillPoly(img, [pts], (0.35, 0.25, 0.18), cv2.LINE_AA); cv2.polylines(img, [pts], True, (0.6, 0.45, 0.3), 2, cv2.LINE_AA)
     img += fireworks(t, B_MAIN, 0.7, 0.35)
     word(img, 'ولا ترمي حاجات', 540, 1450, 120, IVc, u, 0.05, 1.45, 800, 'rise'); word(img, 'من الشبّاك', 540, 1620, 150, RED, u, 0.8, 1.95, 900, 'pop')
-    word(img, 'عشان ممكن تنزل على دماغ حد', 540, 1500, 80, IVc, u, 2.5, d, 700, 'rise'); return img
+    word(img, 'عشان ممكن تنزل على دماغ حد', 540, 1500, 64, IVc, u, 2.5, d, 700, 'rise'); return img
 def N_(u, d, t):   # ولا تكسر عربية… يعني بلاش… بلاش الأذى
     img = night_sky(t, 1.0); img += fireworks(t, B_RED, 1.0, 0.8); city(img, t, 1.2, 1.0); shards(img, max(0, u - 0.2), 540, 1150, 1.0)
     img += (seg(u, 0.2, 0.24) * (1 - seg(u, 0.24, 0.5))) * 0.4; img = camz(img, 1.0 + 0.05 * u / d, 540, 1100)
