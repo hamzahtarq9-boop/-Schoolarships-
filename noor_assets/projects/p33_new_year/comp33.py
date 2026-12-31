@@ -119,7 +119,7 @@ def s4(u, d, fi):   # آنَ لك أن تدرك معنى الحياة — the mo
     img = camz(broll(fi).copy(), 1.05 + 0.08 * u / d, 540, 1100); lk = ease(seg(u, 1.6, 2.6))
     img += radial(540, 1150, 420, 520)[..., None] * np.array([1, .78, .45], np.float32) * 0.22 * lk; dust(img, u + 3, 0.6 + lk)
     word(img, 'آنَ لك أن تدرك', 540, 330, 110, IVc, u, 0.05, d, 600, 'rise')
-    word(img, 'معنى الحياة', 540, 530, 160, GOLDc, u, 1.75, d, 900, 'rise', glow=0.5)
+    word(img, 'معنى الحياة', 540, 530, 135, GOLDc, u, 1.75, d, 900, 'rise', glow=0.5)
     return img
 @functools.lru_cache(maxsize=1)
 def hourglass():
@@ -172,7 +172,7 @@ def endc(u, d, fi):
     over(img, sj2, 540 - sj.shape[1] / 2, 1660 - sj.shape[0], ease(seg(u, 0, 0.5)))
     lg = cv2.resize(cv2.imread(A + 'logo/logo_transparent.png', -1)[..., [2, 1, 0, 3]].astype(np.float32) / 255, (260, 260), interpolation=cv2.INTER_AREA)
     over(img, lg, 410, 300, ease(seg(u, 0.2, 0.7)))
-    word(img, 'ابدأ 2027 بسجدة', 540, 720, 120, GOLDc, u, 0.3, d + 1, 900, 'rise', glow=0.4)
+    word(img, 'ابدأ 2027 بسجدة', 540, 720, 100, GOLDc, u, 0.3, d + 1, 900, 'rise', glow=0.4)
     word(img, 'نور وسكينة', 540, 880, 80, IVc, u, 0.6, d + 1, 600, 'rise')
     f = ImageFont.truetype(A + 'fonts/CormorantGaramond[wght].ttf', 56); im = Image.new('RGBA', (600, 100), (0, 0, 0, 0)); ImageDraw.Draw(im).text((300, 50), '@noor.wasakina', font=f, fill=IVc + (255,), anchor='mm')
     over(img, np.asarray(im, np.float32) / 255, 240, 960, ease(seg(u, 0.8, 1.2))); return camz(img, 1.0 + 0.03 * u / d, 540, 960)
